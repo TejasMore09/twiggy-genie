@@ -17,7 +17,7 @@ from app.seed import seed
 
 ALEMBIC = Config(REPO_ROOT / "backend" / "alembic.ini")
 SERVER = make_url(
-    os.environ.get("TEST_DATABASE_URL", "postgresql://postgres@127.0.0.1:5433/postgres")
+    os.environ.get("TEST_DATABASE_URL", "postgresql://postgres@127.0.0.1:25432/postgres")
 )
 NAME = "twiggy_test"
 

@@ -13,7 +13,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # The database started by compose.yaml. It accepts local connections without a password.
-LOCAL_DATABASE = "127.0.0.1:5433/twiggy"
+LOCAL_DATABASE = "127.0.0.1:25432/twiggy"
 
 
 class BaseTwiggySettings(BaseSettings):
