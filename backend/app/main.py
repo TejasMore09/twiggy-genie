@@ -1,0 +1,35 @@
+"""Application factory. Run with: uvicorn app.main:create_app --factory"""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from app.config import Settings
+from app.mcp_server.auth import SkeletonTokenVerifier
+from app.mcp_server.server import create_mcp_http_app, create_mcp_server
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or Settings()
+    mcp = create_mcp_server(settings, SkeletonTokenVerifier(settings.skeleton_mcp_token))
+    mcp_http_app = create_mcp_http_app(mcp, settings)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        # A mounted app's own lifespan never runs, so the MCP session manager is
+        # started here. Without this, every /mcp request fails.
+        async with mcp.session_manager.run():
+            yield
+
+    app = FastAPI(title="Twiggy API", lifespan=lifespan)
+
+    @app.get("/healthz")
+    async def healthz() -> dict[str, str]:
+        """Liveness check used by the keepalive ping. It must never touch the database."""
+        return {"status": "ok"}
+
+    # Keep this last. A mount at "/" matches every path, so any route added after it is
+    # unreachable. The MCP app itself serves /mcp.
+    app.mount("/", mcp_http_app)
+    return app

@@ -1,0 +1,59 @@
+"""The Twiggy MCP server and how it is served over HTTP."""
+
+from mcp.server import MCPServer
+from mcp.server.auth.provider import TokenVerifier
+from mcp.server.auth.settings import AuthSettings
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.transport_security import TransportSecuritySettings
+from mcp.types import ToolAnnotations
+from pydantic import AnyHttpUrl, BaseModel
+from starlette.applications import Starlette
+
+from app.config import Settings
+from app.identity import NotAuthenticatedError, require_user_id
+
+
+class WhoAmI(BaseModel):
+    user_id: str
+
+
+def create_mcp_server(settings: Settings, token_verifier: TokenVerifier) -> MCPServer:
+    mcp = MCPServer(
+        "Twiggy",
+        token_verifier=token_verifier,
+        auth=AuthSettings(
+            # The SDK requires an issuer, but we have no OAuth server. With no
+            # resource_server_url it publishes no OAuth metadata, so clients are not
+            # sent to a login page that does not exist.
+            issuer_url=AnyHttpUrl(f"https://{settings.public_api_host}"),
+            resource_server_url=None,
+        ),
+    )
+
+    @mcp.tool(
+        description="Skeleton tool: returns the user id behind the bearer token.",
+        annotations=ToolAnnotations(
+            read_only_hint=True, idempotent_hint=True, open_world_hint=False
+        ),
+    )
+    def whoami() -> WhoAmI:
+        try:
+            return WhoAmI(user_id=require_user_id())
+        except NotAuthenticatedError as error:
+            raise ToolError("Not authenticated.") from error
+
+    return mcp
+
+
+def create_mcp_http_app(mcp: MCPServer, settings: Settings) -> Starlette:
+    hosts = [settings.public_api_host, f"{settings.public_api_host}:*"]
+    if settings.environment == "development":
+        hosts += ["localhost:*", "127.0.0.1:*"]
+    return mcp.streamable_http_app(
+        stateless_http=True,
+        json_response=True,
+        transport_security=TransportSecuritySettings(
+            allowed_hosts=hosts,
+            allowed_origins=[settings.web_origin],
+        ),
+    )
