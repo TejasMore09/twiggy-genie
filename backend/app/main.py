@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.api import spike
 from app.config import Settings
 from app.mcp_server.auth import SkeletonTokenVerifier
 from app.mcp_server.server import create_mcp_http_app, create_mcp_server
@@ -28,6 +29,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def healthz() -> dict[str, str]:
         """Liveness check used by the keepalive ping. It must never touch the database."""
         return {"status": "ok"}
+
+    app.include_router(spike.router)
 
     # Keep this last. A mount at "/" matches every path, so any route added after it is
     # unreachable. The MCP app itself serves /mcp.

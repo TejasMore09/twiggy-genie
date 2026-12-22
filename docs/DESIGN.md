@@ -103,7 +103,7 @@ An import test enforces this, so the rule survives late-night edits.
   - Behind a real hostname every request gets a `421` until `transport_security.allowed_hosts` includes the Render host.
 - **Stateless and JSON responses.** `stateless_http=True, json_response=True`. All state is in Postgres, so a restart loses nothing.
 - **Genie uses the real MCP tools.** The agent opens the SDK's in-process client, `Client(mcp)`, so schemas, validation and errors match what an external client sees, without a network hop. That client skips HTTP auth **[verified]**, so the user identity is set in a context variable by whichever door was used. If the variable is empty, tools refuse. **[verified]** by `test_in_process_identity.py`, including 20 users at once.
-- **The browser talks only to Vercel.** Vercel and Render are different sites, and incognito windows block third-party cookies. Next.js therefore rewrites `/api/*` to Render, which makes the session cookie first-party. Vercel allows an external target 120 s to respond **[verified]**. **[spike]** Prove that SSE is not buffered. Fallback: stream directly from Render using a one-time stream ticket.
+- **The browser talks only to Vercel.** Vercel and Render are different sites, and incognito windows block third-party cookies. Next.js therefore rewrites `/api/*` to Render, which makes the session cookie first-party. Vercel allows an external target 120 s to respond **[verified]**. Next.js gzips proxied responses, which held every event back until the stream ended, so all event streams send `Cache-Control: no-transform` **[verified locally]**. **[spike]** Prove the same on Vercel. Fallback: stream directly from Render using a one-time stream ticket.
 
 ---
 
@@ -713,7 +713,7 @@ Each step ends with passing tests, a commit made by you, and a working deploymen
 | # | Question | Result |
 |---|---|---|
 | 1 | Does the user identity reach tools through the in-process MCP client? | **Passed** (22 Dec) |
-| 2 | Does SSE stream through the Vercel rewrite without buffering? | Open, needs the web deployment |
+| 2 | Does SSE stream through the Vercel rewrite without buffering? | **Passed locally** (22 Dec) through the Next.js proxy, once `no-transform` was added. To repeat on Vercel, including a stream longer than 120 s |
 | 3 | Does `/mcp` work on the Render hostname (no `421`), without OAuth metadata? | **Passed locally** (22 Dec) with a non-local host name and with MCP Inspector. To repeat on Render |
 | 4 | Does Claude Desktop connect with a fixed bearer key? | Open, needs the live URL |
 | 5 | What are the real Gemini free limits? | Open, read from AI Studio |
