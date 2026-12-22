@@ -5,18 +5,47 @@ become part of an API key or URL and fail in confusing ways.
 """
 
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, Self
 
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
+# The database started by compose.yaml. It accepts local connections without a password.
+LOCAL_DATABASE = "127.0.0.1:5433/twiggy"
 
-class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=REPO_ROOT / ".env", extra="ignore")
+
+class BaseTwiggySettings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=REPO_ROOT / ".env",
+        extra="ignore",
+        # A validation error normally prints the input, which here would be every secret.
+        hide_input_in_errors=True,
+    )
 
     environment: Literal["development", "production"] = "development"
+
+    @model_validator(mode="before")
+    @classmethod
+    def strip_text(cls, values: Any) -> Any:
+        """Strip every text value and treat blank ones as not set."""
+        if not isinstance(values, dict):
+            return values
+        stripped = {k: v.strip() if isinstance(v, str) else v for k, v in values.items()}
+        return {k: v for k, v in stripped.items() if v != ""}
+
+    def require_in_production(self, field: str) -> None:
+        """Refuse to start on a local default. Names the variable, never its value."""
+        if self.environment == "production" and field not in self.model_fields_set:
+            raise ValueError(f"{field.upper()} is not set")
+
+
+class Settings(BaseTwiggySettings):
+    """What the running app needs."""
+
+    # Connects as twiggy_app, which is bound by row-level security.
+    database_url: SecretStr = SecretStr(f"postgresql://twiggy_app@{LOCAL_DATABASE}")
 
     # Hostname clients use to reach this API, without scheme or path.
     # The MCP transport rejects requests for any other host with a 421.
@@ -29,11 +58,18 @@ class Settings(BaseSettings):
     # Leave it unset and every /mcp request is refused.
     skeleton_mcp_token: SecretStr | None = None
 
-    @model_validator(mode="before")
-    @classmethod
-    def strip_text(cls, values: Any) -> Any:
-        """Strip every text value and treat blank ones as not set."""
-        if not isinstance(values, dict):
-            return values
-        stripped = {k: v.strip() if isinstance(v, str) else v for k, v in values.items()}
-        return {k: v for k, v in stripped.items() if v != ""}
+    @model_validator(mode="after")
+    def check_required(self) -> Self:
+        self.require_in_production("database_url")
+        return self
+
+
+class MigrationSettings(BaseTwiggySettings):
+    """What migrations and the seed need. The app never loads the owner's connection string."""
+
+    migration_database_url: SecretStr = SecretStr(f"postgresql://postgres@{LOCAL_DATABASE}")
+
+    @model_validator(mode="after")
+    def check_required(self) -> Self:
+        self.require_in_production("migration_database_url")
+        return self

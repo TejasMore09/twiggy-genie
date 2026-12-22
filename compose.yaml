@@ -1,0 +1,15 @@
+# A local database for development and tests:  docker compose up -d
+# It only listens on this computer, so it needs no password.
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: twiggy
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - db:/var/lib/postgresql
+
+volumes:
+  db:

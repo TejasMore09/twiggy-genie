@@ -1,0 +1,98 @@
+"""Rows for database tests."""
+
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from uuid import UUID, uuid4
+
+from app.db.engine import Database
+from app.db.models import (
+    Base,
+    Cart,
+    CartItem,
+    ChatMessage,
+    ChatSession,
+    Order,
+    OrderConfirmation,
+    OrderItem,
+    Profile,
+    User,
+)
+
+NOW = datetime.now(UTC)
+
+
+def profile(user_id: UUID, **changes: Any) -> Profile:
+    values: dict[str, Any] = {
+        "display_name": "Test User",
+        "diet": "veg",
+        "city": "Bengaluru",
+        "address_line": "MG Road",
+        "lat": 12.97,
+        "lng": 77.59,
+    }
+    return Profile(user_id=user_id, **(values | changes))
+
+
+def confirmation(user_id: UUID, cart_id: UUID, **changes: Any) -> OrderConfirmation:
+    values: dict[str, Any] = {
+        "id": f"conf_{uuid4().hex}",
+        "cart_hash": "hash",
+        "total_paise": 34300,
+        "stage": 1,
+        "expires_at": NOW + timedelta(minutes=10),
+    }
+    return OrderConfirmation(user_id=user_id, cart_id=cart_id, **(values | changes))
+
+
+def order(user_id: UUID, confirmation_id: str) -> Order:
+    return Order(
+        id=f"ord_{uuid4().hex}",
+        user_id=user_id,
+        restaurant_id="R001",
+        confirmation_id=confirmation_id,
+        total_paise=34300,
+        address_snapshot={"line": "MG Road"},
+        prep_minutes=10,
+        travel_minutes=20,
+        sim_speed=6,
+        placed_at=NOW,
+    )
+
+
+async def create_user(database: Database) -> UUID:
+    user_id = uuid4()
+    async with database.for_user(user_id) as session:
+        session.add(User(id=user_id, is_eval=True))
+        await session.flush()
+        session.add(profile(user_id))
+    return user_id
+
+
+async def create_user_with_history(database: Database) -> UUID:
+    """A user who owns one row in every user-owned table."""
+    user_id = await create_user(database)
+    cart = Cart(id=uuid4(), user_id=user_id, restaurant_id="R001")
+    preview = confirmation(user_id, cart.id)
+    placed = order(user_id, preview.id)
+    chat = ChatSession(id=uuid4(), user_id=user_id)
+    rows: list[Base] = [
+        cart,
+        CartItem(cart_id=cart.id, user_id=user_id, dish_id="D0001", quantity=1),
+        preview,
+        placed,
+        OrderItem(
+            order_id=placed.id,
+            user_id=user_id,
+            dish_id="D0001",
+            dish_name="Mysore Masala Dosa",
+            quantity=1,
+            unit_price_paise=34300,
+        ),
+        chat,
+        ChatMessage(session_id=chat.id, user_id=user_id, role="user", content="hi"),
+    ]
+    async with database.for_user(user_id) as session:
+        for row in rows:
+            session.add(row)
+            await session.flush()
+    return user_id

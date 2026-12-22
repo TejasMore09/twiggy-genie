@@ -5,14 +5,17 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import spike
+from app.api import health, spike
 from app.config import Settings
+from app.db.engine import Database, create_engine
 from app.mcp_server.auth import SkeletonTokenVerifier
 from app.mcp_server.server import create_mcp_http_app, create_mcp_server
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
+    # This only prepares the pool. The first query opens the first connection.
+    database = Database(create_engine(settings.database_url))
     mcp = create_mcp_server(settings, SkeletonTokenVerifier(settings.skeleton_mcp_token))
     mcp_http_app = create_mcp_http_app(mcp, settings)
 
@@ -22,14 +25,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # started here. Without this, every /mcp request fails.
         async with mcp.session_manager.run():
             yield
+        await database.close()
 
     app = FastAPI(title="Twiggy API", lifespan=lifespan)
-
-    @app.get("/healthz")
-    async def healthz() -> dict[str, str]:
-        """Liveness check used by the keepalive ping. It must never touch the database."""
-        return {"status": "ok"}
-
+    app.state.database = database
+    app.include_router(health.router)
     app.include_router(spike.router)
 
     # Keep this last. A mount at "/" matches every path, so any route added after it is

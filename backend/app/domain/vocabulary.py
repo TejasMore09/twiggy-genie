@@ -1,0 +1,42 @@
+"""The fixed words Twiggy uses. The database constraints and the API schemas both use these."""
+
+from enum import StrEnum
+
+
+class City(StrEnum):
+    BENGALURU = "Bengaluru"
+    CHENNAI = "Chennai"
+    DELHI = "Delhi"
+    HYDERABAD = "Hyderabad"
+    MUMBAI = "Mumbai"
+    PUNE = "Pune"
+
+
+class Diet(StrEnum):
+    """What a user eats."""
+
+    VEG = "veg"
+    EGGETARIAN = "eggetarian"
+    JAIN = "jain"
+    NONVEG = "nonveg"
+
+
+class VegType(StrEnum):
+    """What a dish is."""
+
+    VEG = "veg"
+    EGG = "egg"
+    NONVEG = "nonveg"
+
+
+class Allergen(StrEnum):
+    """Allergens we can check. Anything else a user names is stored as unverified."""
+
+    DAIRY = "dairy"
+    EGG = "egg"
+    FISH = "fish"
+    GLUTEN = "gluten"
+    PEANUT = "peanut"
+    SHELLFISH = "shellfish"
+    SOY = "soy"
+    TREE_NUT = "tree_nut"

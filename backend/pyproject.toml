@@ -4,9 +4,12 @@ version = "0.1.0"
 description = "Twiggy commerce API, MCP server and Genie agent"
 requires-python = ">=3.13,<3.14"
 dependencies = [
+  "alembic>=1.14,<2",
+  "asyncpg>=0.32",
   "fastapi>=0.115",
   "mcp>=2.4,<3",
   "pydantic-settings>=2.6",
+  "sqlalchemy[asyncio]>=2.1,<2.2",
   "uvicorn>=0.32",
 ]
 
@@ -29,6 +32,8 @@ select = ["E", "F", "I", "B", "UP", "S", "ASYNC", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101", "S105", "S106"]
+# Migrations are fixed text. No input ever reaches their SQL.
+"migrations/versions/*" = ["E501", "S608"]
 
 [tool.mypy]
 strict = true

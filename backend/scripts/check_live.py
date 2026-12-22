@@ -78,6 +78,7 @@ async def main(api: str, web: str, long: bool) -> bool:
         metadata = f"{api}/.well-known/oauth-protected-resource"
         results = [
             await check_status(http, "API is up", "GET", f"{api}/healthz", 200),
+            await check_status(http, "Database is ready", "GET", f"{api}/readyz", 200),
             await check_status(http, "MCP refuses a missing token", "POST", f"{api}/mcp", 401),
             await check_status(http, "No OAuth metadata", "GET", metadata, 404),
             await check_mcp_tool(api),
