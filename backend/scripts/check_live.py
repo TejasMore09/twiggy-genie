@@ -1,0 +1,100 @@
+"""Check a deployment from the outside, the way real clients reach it.
+
+    uv run python -m scripts.check_live --api https://API_HOST --web https://WEB_HOST
+
+The MCP token is read from SKELETON_MCP_TOKEN in .env and is never printed.
+Add --long to check that a stream longer than 120 seconds is not cut off by the web host.
+"""
+
+import argparse
+import sys
+import time
+from collections.abc import Generator
+
+import anyio
+import httpx2
+from mcp import Client
+
+from app.config import Settings
+
+
+class BearerAuth(httpx2.Auth):
+    def __init__(self, token: str) -> None:
+        self._token = token
+
+    def auth_flow(self, request: httpx2.Request) -> Generator[httpx2.Request, httpx2.Response]:
+        request.headers["Authorization"] = f"Bearer {self._token}"
+        yield request
+
+
+def report(name: str, passed: bool, detail: str) -> bool:
+    print(f"{'PASS' if passed else 'FAIL'}  {name}: {detail}")
+    return passed
+
+
+async def check_status(
+    http: httpx2.AsyncClient, name: str, method: str, url: str, expected: int
+) -> bool:
+    response = await http.request(method, url)
+    return report(name, response.status_code == expected, f"HTTP {response.status_code}")
+
+
+async def check_mcp_tool(api: str) -> bool:
+    token = Settings().skeleton_mcp_token
+    if token is None:
+        return report("MCP tool call", False, "SKELETON_MCP_TOKEN is not set in .env")
+    try:
+        async with Client(f"{api}/mcp", auth=BearerAuth(token.get_secret_value())) as client:
+            names = [tool.name for tool in (await client.list_tools()).tools]
+            result = await client.call_tool("whoami")
+    except Exception:  # the SDK wraps HTTP errors in several exception types
+        hint = "refused. Is the token in .env the same as on the server?"
+        return report("MCP tool call", False, hint)
+    return report("MCP tool call", not result.is_error, f"tools {names}")
+
+
+async def check_stream(http: httpx2.AsyncClient, web: str, ticks: int) -> bool:
+    """One event is sent per second, so buffering shows up as events arriving together."""
+    arrivals: list[float] = []
+    async with http.stream("POST", f"{web}/api/spike/stream?ticks={ticks}") as response:
+        try:
+            async for line in response.aiter_lines():
+                if line.startswith("data: "):
+                    arrivals.append(time.monotonic())
+        except httpx2.TransportError as error:
+            print(f"      stream ended early: {type(error).__name__}")
+    seconds = arrivals[-1] - arrivals[0] if arrivals else 0.0
+    passed = len(arrivals) == ticks and seconds >= (ticks - 1) * 0.8
+    return report(
+        f"{ticks} s stream through the web app",
+        passed,
+        f"HTTP {response.status_code}, {len(arrivals)} of {ticks} events over {seconds:.1f} s",
+    )
+
+
+async def main(api: str, web: str, long: bool) -> bool:
+    # Generous timeout: a sleeping free instance needs about a minute to wake up.
+    async with httpx2.AsyncClient(timeout=90) as http:
+        metadata = f"{api}/.well-known/oauth-protected-resource"
+        results = [
+            await check_status(http, "API is up", "GET", f"{api}/healthz", 200),
+            await check_status(http, "MCP refuses a missing token", "POST", f"{api}/mcp", 401),
+            await check_status(http, "No OAuth metadata", "GET", metadata, 404),
+            await check_mcp_tool(api),
+            await check_status(http, "Web page loads", "GET", web, 200),
+            await check_status(http, "Web app reaches the API", "GET", f"{web}/healthz", 200),
+            await check_stream(http, web, 8),
+        ]
+        if long:
+            results.append(await check_stream(http, web, 150))
+    return all(results)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Check a live deployment.")
+    parser.add_argument("--api", required=True, help="for example https://name.onrender.com")
+    parser.add_argument("--web", required=True, help="for example https://name.vercel.app")
+    parser.add_argument("--long", action="store_true", help="also run a 150 second stream")
+    args = parser.parse_args()
+    passed = anyio.run(main, args.api.rstrip("/"), args.web.rstrip("/"), args.long)
+    sys.exit(0 if passed else 1)

@@ -33,7 +33,7 @@ select = ["E", "F", "I", "B", "UP", "S", "ASYNC", "RUF"]
 [tool.mypy]
 strict = true
 plugins = ["pydantic.mypy"]
-files = ["app", "tests"]
+files = ["app", "scripts", "tests"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
