@@ -1,0 +1,22 @@
+# Used by the "secrets" job in CI. Adds the secrets that are specific to this project.
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "neon-password"
+description = "Neon database password"
+regex = '''npg_[A-Za-z0-9]{8,}'''
+keywords = ["npg_"]
+
+[[rules]]
+id = "neon-connection-string"
+description = "Neon connection string with a password"
+regex = '''postgres(?:ql)?(?:\+[a-z0-9]+)?://[^:\s/]+:[^@\s]+@[^\s/]+\.neon\.tech'''
+keywords = ["neon.tech"]
+
+[[rules]]
+id = "twiggy-token"
+description = "Twiggy API token"
+regex = '''twg_[A-Za-z0-9_-]{43}'''
+keywords = ["twg_"]

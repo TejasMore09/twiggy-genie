@@ -182,7 +182,7 @@ An idempotent upsert from `data/*.json` that keeps all ids and validates every r
 - Tokens use a fast hash on purpose. They are long and random, so there is nothing to brute-force, and argon2 on every MCP call would be slow.
 - Cookies are `HttpOnly; Secure; SameSite=Lax`. State-changing requests also need a JSON body and a matching `Origin`.
 - Opaque tokens were chosen over JWTs because revocation must be immediate and a lookup is one indexed read.
-- **Claude Desktop** custom connectors accept a fixed key sent as `Authorization: Bearer` **[verified]**, so no OAuth server is needed. Cursor and MCP Inspector accept a header.
+- **Claude Desktop** custom connectors accept a fixed key sent as `Authorization: Bearer` **[verified]**, so no OAuth server is needed. Claude connects from Anthropic's servers, not from the user's computer, so it can only reach the live URL. Cursor and MCP Inspector accept a header.
 - The SDK's `TokenVerifier` needs an `AuthSettings` issuer. We leave `resource_server_url` unset so that we do not advertise an OAuth server we don't have. **[verified]** by `test_mcp_http.py`: a 401 carries no metadata link and the OAuth discovery paths return 404.
 
 **`POST /api/eval/token`** follows the brief exactly: profile in, new user, `{"token": "…"}` out. It is public by contract, so it is limited per IP and creates users that cannot log in to the web app. Details:
@@ -623,11 +623,13 @@ Task success, constraint violations (target **0**), average tool calls, p50 and 
 |---|---|---|
 | Backend | Render free web service, Singapore | Sleeps after 15 idle minutes, about 1 minute to wake, 750 hours a month per workspace |
 | Database | Neon free, Singapore | 100 compute-hours a month (400 hours at the smallest size), sleeps after 5 idle minutes |
-| Web | Vercel Hobby | 120 s for an external rewrite to respond |
+| Web | Vercel Hobby | 120 s for an external rewrite to respond. A stream that has started may run longer: 150 s passed on the live site |
+
+Live addresses: web `https://twiggy-genie-delta-sable.vercel.app`, API and MCP `https://twiggy-genie-api-i07x.onrender.com`. Both hosts are configured in their dashboards.
 
 **Dedicated accounts.** Render counts the 750 free hours per workspace, so Twiggy runs in its own Render workspace with no other service in it. The spare is only 6 hours in a 31-day month, so nothing else may be added there, including preview or staging services. The database is likewise a new, separate Neon project, because Neon counts compute hours per project.
 
-**The keepalive trap.** A ping every 10 minutes keeps Render awake. A full month is at most 744 hours, which fits in 750 only because this is the only free service in its workspace (see below). If that ping touched the database, Neon would also stay awake and use up its 400 hours in about 17 days, taking the site down before 31 January. So:
+**The keepalive trap.** A ping every 10 minutes keeps Render awake. A full month is at most 744 hours, which fits in 750 only because this is the only free service in its workspace. If that ping touched the database, Neon would also stay awake and use up its 400 hours in about 17 days, taking the site down before 31 January. So:
 
 - `GET /healthz` does **not** touch the database. The keepalive (cron-job.org or UptimeRobot) uses this one.
 - `GET /readyz` checks the database and migration version. It is used after deploys and by hand.
@@ -662,9 +664,11 @@ Only `.env.example` is committed. CI runs `gitleaks` on the full history.
 
 ### 12.4 CI (GitHub Actions)
 
-- **Backend:** `ruff check`, `ruff format --check`, `mypy --strict` on `domain` and `services`, `pytest` with a Postgres service container, and an Alembic check that models match migrations.
-- **Web:** ESLint, `tsc --noEmit`, build.
-- **Security:** `gitleaks`.
+Three jobs run in parallel on every push to `main` and on pull requests. They need no secrets.
+
+- **Backend:** lockfile check, `ruff check`, `ruff format --check`, strict `mypy` on all Python code, `pytest`. A Postgres service container and an Alembic check that models match migrations are added together with the database.
+- **Web:** ESLint, `tsc --noEmit`, unit tests, build.
+- **Security:** `gitleaks` on the full history, with extra rules in `.gitleaks.toml` for Neon passwords and Twiggy tokens.
 - **Manual workflow:** contract suite and evals against the live URL. These are not run on every push, because they would use up the LLM allowance.
 
 ---
@@ -694,7 +698,7 @@ twiggy-genie/
 ├─ data/                    provided dataset, unchanged
 ├─ docs/
 ├─ .github/workflows/
-├─ render.yaml
+├─ .gitleaks.toml
 ├─ .env.example
 └─ README.md
 ```
@@ -717,8 +721,8 @@ Each step ends with passing tests, a commit made by you, and a working deploymen
 | # | Question | Result |
 |---|---|---|
 | 1 | Does the user identity reach tools through the in-process MCP client? | **Passed** (22 Dec) |
-| 2 | Does SSE stream through the Vercel rewrite without buffering? | **Passed locally** (22 Dec) through the Next.js proxy, once `no-transform` was added. To repeat on Vercel, including a stream longer than 120 s |
-| 3 | Does `/mcp` work on the Render hostname (no `421`), without OAuth metadata? | **Passed locally** (22 Dec) with a non-local host name and with MCP Inspector. To repeat on Render |
+| 2 | Does SSE stream through the Vercel rewrite without buffering? | **Passed on the live site** (22 Dec), including a 150 s stream through Vercel. It needs `Cache-Control: no-transform`; without it the Next.js proxy held every event back until the end |
+| 3 | Does `/mcp` work on the Render hostname (no `421`), without OAuth metadata? | **Passed on the live site** (22 Dec): a tool call with the token works, a missing token gets 401, and the OAuth metadata path returns 404 |
 | 4 | Does Claude Desktop connect with a fixed bearer key? | Open, needs the live URL |
 | 5 | What are the real Gemini free limits? | Open, read from AI Studio |
 
