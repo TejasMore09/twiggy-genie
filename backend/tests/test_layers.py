@@ -11,6 +11,7 @@ FORBIDDEN = {
     "services": ("fastapi", "mcp", "langgraph", "app.api", "app.mcp_server", "app.agent"),
     "api": ("sqlalchemy", "app.db.models"),
     "mcp_server": ("sqlalchemy", "app.db.models", "app.api"),
+    "agent": ("sqlalchemy", "fastapi", "app.db.models", "app.api"),
 }
 # It reports on the database itself.
 ALLOWED = {APP / "api" / "health.py"}

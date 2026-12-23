@@ -527,12 +527,16 @@ Free-tier limits, read from the project's own AI Studio and Groq consoles on 23 
 - **The client never knowingly exceeds a limit.** For each model it counts requests and tokens over the last 60 seconds, and requests and tokens for the day.
   - Before a call it reserves the estimated input plus the output cap. Afterwards it replaces that with the real token count.
   - If the model has no room now but will have within 4 seconds, the call waits. Otherwise it goes to the next model at once, because a person is watching.
-  - A 429 means our count was wrong or something else used the key. The client follows the provider's retry time and uses the next model until then.
-  - Daily counts are rebuilt from `llm_calls` at startup, so a restart does not forget them.
+  - A 429 means our count was wrong or something else used the key. The client follows the provider's retry time and uses the next model until then. When a day is used up, Gemini's retry time is the hours until its reset.
+  - "A minute" is counted as 62 seconds, because a request reaches the provider a little later than we count it.
+  - Counts are rebuilt from `llm_calls` before the first model call, so a restart does not forget them.
+  - Groq does not say when its day begins, so its day is the last 24 hours.
 - **Not planned:** Gemma 4 26B and 31B on the Gemini API (30 requests/min, 16K tokens/min, 14.4K requests/day). They could come after Groq as a last resort, if a prompt fits 16K tokens and tool calling proves reliable.
-- Gemini 3.5 Flash-Lite costs $0.30 in and $2.50 out per million tokens on the paid tier **[verified]**.
-- Both providers offer OpenAI-compatible endpoints, so one small client covers all three. Model names are environment variables.
-- Switch model on 429, 5xx, timeout (15 s) or invalid tool arguments after one repair attempt. After a failure without a retry time, skip that model for 60 s.
+- Paid list prices per million tokens, in and out: Gemini 3.5 Flash-Lite $0.30 and $2.50, Gemini 3.1 Flash-Lite $0.25 and $1.50, gpt-oss-120b on Groq $0.33 and $0.71 **[verified 23 Dec]**. Gemini cannot stop thinking completely. Its thinking is paid for as output, so it is counted from the total.
+- Both providers offer OpenAI-compatible endpoints, so one small client covers all three. The list of models is an environment variable, but a model needs an entry with its limits and prices in the code.
+- **Changing models in the middle of a turn.** Gemini signs its tool calls and refuses one that comes back without its signature. The client keeps the signature for the model that made the call, sends the placeholder Google documents when another model made it, and sends neither to Groq.
+- Switch model on 429, 5xx, timeout (15 s) or an unusable answer (empty, cut off, unknown tool, invalid arguments) after one repair attempt. A 400 is about that one request, so the model is not skipped afterwards. The server log keeps the finish reason of every unusable answer, never its text.
+- **A tool call is not an empty answer.** It has no text, but it is a valid step. In tests Gemini 3.5 Flash-Lite searched again when a search result left out the diet or spice the user asked for, so tool results must be complete. When Genie needs words, it sends `tool_choice: none`, and a tool call then counts as an unusable answer. After a failure without a retry time, skip that model for 60 s.
 - If every provider fails, Genie says so. The cart, Confirm button, tracking and MCP still work, because they don't use our LLM.
 - **Target: 2,500 input tokens per call.** Search returns 5 restaurants with 3 dishes each, history is the last 6 messages, and old tool results are dropped.
 - Free-tier Gemini content may be used to improve Google's products **[verified]**. Name, email and address are therefore never put in a prompt. The model sees only city, diet, allergens and budget. Cart and preview results contain `delivery_address`, so the agent removes it before the model sees them.

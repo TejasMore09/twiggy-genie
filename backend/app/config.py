@@ -58,6 +58,13 @@ class Settings(BaseTwiggySettings):
     # placed with.
     sim_speed: Annotated[int, Field(ge=1, le=60)] = 6
 
+    # Without a key the models of that provider are skipped. Everything except Genie's chat
+    # works without any.
+    gemini_api_key: SecretStr | None = None
+    groq_api_key: SecretStr | None = None
+    # In the order they are tried. Each needs an entry in app/agent/llm/models.py.
+    llm_models: str = "gemini-3.5-flash-lite,gemini-3.1-flash-lite,openai/gpt-oss-120b"
+
     @model_validator(mode="after")
     def check_required(self) -> Self:
         self.require_in_production("database_url")

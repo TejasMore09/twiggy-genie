@@ -32,6 +32,7 @@ STATUS = {
     "CANNOT_CANCEL": 409,
     "EMAIL_TAKEN": 409,
     "RATE_LIMITED": 429,
+    "LLM_UNAVAILABLE": 503,
 }
 
 

@@ -22,6 +22,14 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption("--wait-for-expiry", action="store_true", help="adds a ten-minute test")
 
 
+@pytest.fixture(autouse=True)
+def no_real_keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A key in the developer's own environment must never reach a test, or it could call a
+    real model."""
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+
+
 @pytest.fixture
 def anyio_backend() -> str:
     return "asyncio"
