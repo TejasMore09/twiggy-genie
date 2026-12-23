@@ -59,9 +59,18 @@ async def confirmation_of(database: Database, user_id: UUID) -> dict[str, Any]:
     return {"confirmation_id": preview.confirmation_id}
 
 
+async def order_id_of(database: Database, user_id: UUID) -> dict[str, Any]:
+    arguments = await confirmation_of(database, user_id)
+    result = await place_order(database, user_id, arguments["confirmation_id"], sim_speed=1)
+    assert result.order is not None
+    return {"order_id": result.order.id}
+
+
 # How user B gets the arguments of a tool, and the error user A must see.
 TOOLS: dict[str, tuple[Callable[[Database, UUID], Awaitable[dict[str, Any]]], str]] = {
     "place_order": (confirmation_of, "CONFIRMATION_INVALID"),
+    "track_order": (order_id_of, "ORDER_NOT_FOUND"),
+    "cancel_order": (order_id_of, "ORDER_NOT_FOUND"),
 }
 # Restaurants and dishes are the same for everyone.
 PUBLIC_IDS = {"restaurant_id", "dish_id", "replace_dish_id"}

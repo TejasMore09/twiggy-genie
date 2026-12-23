@@ -1,0 +1,2533 @@
+[
+  {
+    "name": "search_restaurants",
+    "description": "Find dishes and restaurants in the user's city. The user's saved diet and allergens are always applied. Tell the user about the warnings. If nothing is found, tell them the no_match_reason, and never suggest a dish that is not in a result.",
+    "input_schema": {
+      "type": "object",
+      "$defs": {
+        "City": {
+          "enum": [
+            "Bengaluru",
+            "Chennai",
+            "Delhi",
+            "Hyderabad",
+            "Mumbai",
+            "Pune"
+          ],
+          "title": "City",
+          "type": "string"
+        },
+        "SortBy": {
+          "enum": [
+            "relevance",
+            "rating",
+            "price",
+            "eta"
+          ],
+          "title": "SortBy",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "anyOf": [
+            {
+              "description": "Words from a dish name or cuisine, such as 'masala dosa', or a restaurant's full name. Use the other fields for price, spice, time and diet.",
+              "maxLength": 100,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "cuisine": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "city": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/City"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Leave out to use the user's own city."
+        },
+        "veg_only": {
+          "default": false,
+          "type": "boolean"
+        },
+        "max_price": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 1000000,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Per dish, in rupees."
+        },
+        "min_rating": {
+          "anyOf": [
+            {
+              "maximum": 5,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Of the restaurant."
+        },
+        "max_eta_minutes": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 600,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "min_spice": {
+          "anyOf": [
+            {
+              "maximum": 5,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "3 or more is spicy."
+        },
+        "max_spice": {
+          "anyOf": [
+            {
+              "maximum": 5,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "exclude_allergens": {
+          "default": [],
+          "description": "Avoided in addition to the allergens in the user's profile.",
+          "items": {
+            "maxLength": 40,
+            "pattern": "^[\\w \\-]*$",
+            "type": "string"
+          },
+          "maxItems": 20,
+          "type": "array"
+        },
+        "include_closed": {
+          "default": false,
+          "type": "boolean"
+        },
+        "sort": {
+          "$ref": "#/$defs/SortBy",
+          "default": "relevance"
+        },
+        "limit": {
+          "default": 5,
+          "maximum": 10,
+          "minimum": 1,
+          "type": "integer"
+        }
+      }
+    },
+    "output_schema": {
+      "$defs": {
+        "BlockedMatches": {
+          "description": "Dishes that match the words but are not allowed for this user.",
+          "properties": {
+            "count": {
+              "type": "integer"
+            },
+            "examples": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "reasons": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "count",
+            "examples",
+            "reasons"
+          ],
+          "title": "BlockedMatches",
+          "type": "object"
+        },
+        "City": {
+          "enum": [
+            "Bengaluru",
+            "Chennai",
+            "Delhi",
+            "Hyderabad",
+            "Mumbai",
+            "Pune"
+          ],
+          "title": "City",
+          "type": "string"
+        },
+        "Constraints": {
+          "description": "The saved rules that were applied, so an assistant can explain the results.",
+          "properties": {
+            "diet": {
+              "$ref": "#/$defs/Diet"
+            },
+            "allergens": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "unverified_allergens": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "budget": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "city": {
+              "$ref": "#/$defs/City"
+            }
+          },
+          "required": [
+            "diet",
+            "allergens",
+            "unverified_allergens",
+            "budget",
+            "city"
+          ],
+          "title": "Constraints",
+          "type": "object"
+        },
+        "Diet": {
+          "description": "What a user eats.",
+          "enum": [
+            "veg",
+            "eggetarian",
+            "jain",
+            "nonveg"
+          ],
+          "title": "Diet",
+          "type": "string"
+        },
+        "DishView": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "veg_type": {
+              "$ref": "#/$defs/VegType"
+            },
+            "jain_friendly": {
+              "type": "boolean"
+            },
+            "spice_level": {
+              "type": "integer"
+            },
+            "allergens": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "price": {
+              "type": "integer"
+            },
+            "prep_minutes": {
+              "type": "integer"
+            },
+            "rating": {
+              "type": "number"
+            },
+            "eta_minutes": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "orderable": {
+              "type": "boolean"
+            },
+            "blocked_reasons": {
+              "items": {
+                "$ref": "#/$defs/Notice"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "veg_type",
+            "jain_friendly",
+            "spice_level",
+            "allergens",
+            "price",
+            "prep_minutes",
+            "rating",
+            "eta_minutes",
+            "orderable",
+            "blocked_reasons"
+          ],
+          "title": "DishView",
+          "type": "object"
+        },
+        "FoundRestaurant": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "city": {
+              "$ref": "#/$defs/City"
+            },
+            "cuisine": {
+              "type": "string"
+            },
+            "summary": {
+              "type": "string"
+            },
+            "rating": {
+              "type": "number"
+            },
+            "is_open": {
+              "type": "boolean"
+            },
+            "open_hours": {
+              "type": "string"
+            },
+            "travel_minutes": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "eta_minutes": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "matching_dish_count": {
+              "type": "integer"
+            },
+            "matching_dishes": {
+              "items": {
+                "$ref": "#/$defs/DishView"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "city",
+            "cuisine",
+            "summary",
+            "rating",
+            "is_open",
+            "open_hours",
+            "travel_minutes",
+            "eta_minutes",
+            "matching_dish_count",
+            "matching_dishes"
+          ],
+          "title": "FoundRestaurant",
+          "type": "object"
+        },
+        "Notice": {
+          "description": "Something the user should know. The text is ours, never the restaurant's.",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "message"
+          ],
+          "title": "Notice",
+          "type": "object"
+        },
+        "VegType": {
+          "description": "What a dish is.",
+          "enum": [
+            "veg",
+            "egg",
+            "nonveg"
+          ],
+          "title": "VegType",
+          "type": "string"
+        }
+      },
+      "properties": {
+        "restaurants": {
+          "items": {
+            "$ref": "#/$defs/FoundRestaurant"
+          },
+          "type": "array"
+        },
+        "total_restaurants": {
+          "type": "integer"
+        },
+        "constraints_applied": {
+          "$ref": "#/$defs/Constraints"
+        },
+        "warnings": {
+          "items": {
+            "$ref": "#/$defs/Notice"
+          },
+          "type": "array"
+        },
+        "no_match_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "available_cuisines": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "blocked_matches": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BlockedMatches"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "restaurants",
+        "total_restaurants",
+        "constraints_applied",
+        "warnings"
+      ],
+      "title": "SearchResult",
+      "type": "object"
+    },
+    "annotations": {
+      "read_only_hint": true,
+      "idempotent_hint": true,
+      "open_world_hint": false
+    }
+  },
+  {
+    "name": "get_menu",
+    "description": "The menu of one restaurant. A dish with orderable false cannot be ordered by this user; blocked_reasons says why.",
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "restaurant_id": {
+          "description": "An id from search_restaurants.",
+          "type": "string"
+        },
+        "query": {
+          "anyOf": [
+            {
+              "description": "Words from a dish name or cuisine, such as 'masala dosa', or a restaurant's full name. Use the other fields for price, spice, time and diet.",
+              "maxLength": 100,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "orderable_only": {
+          "default": false,
+          "description": "Leave out dishes the user cannot order.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "restaurant_id"
+      ]
+    },
+    "output_schema": {
+      "$defs": {
+        "City": {
+          "enum": [
+            "Bengaluru",
+            "Chennai",
+            "Delhi",
+            "Hyderabad",
+            "Mumbai",
+            "Pune"
+          ],
+          "title": "City",
+          "type": "string"
+        },
+        "Constraints": {
+          "description": "The saved rules that were applied, so an assistant can explain the results.",
+          "properties": {
+            "diet": {
+              "$ref": "#/$defs/Diet"
+            },
+            "allergens": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "unverified_allergens": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "budget": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "city": {
+              "$ref": "#/$defs/City"
+            }
+          },
+          "required": [
+            "diet",
+            "allergens",
+            "unverified_allergens",
+            "budget",
+            "city"
+          ],
+          "title": "Constraints",
+          "type": "object"
+        },
+        "Diet": {
+          "description": "What a user eats.",
+          "enum": [
+            "veg",
+            "eggetarian",
+            "jain",
+            "nonveg"
+          ],
+          "title": "Diet",
+          "type": "string"
+        },
+        "DishView": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "veg_type": {
+              "$ref": "#/$defs/VegType"
+            },
+            "jain_friendly": {
+              "type": "boolean"
+            },
+            "spice_level": {
+              "type": "integer"
+            },
+            "allergens": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "price": {
+              "type": "integer"
+            },
+            "prep_minutes": {
+              "type": "integer"
+            },
+            "rating": {
+              "type": "number"
+            },
+            "eta_minutes": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "orderable": {
+              "type": "boolean"
+            },
+            "blocked_reasons": {
+              "items": {
+                "$ref": "#/$defs/Notice"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "veg_type",
+            "jain_friendly",
+            "spice_level",
+            "allergens",
+            "price",
+            "prep_minutes",
+            "rating",
+            "eta_minutes",
+            "orderable",
+            "blocked_reasons"
+          ],
+          "title": "DishView",
+          "type": "object"
+        },
+        "Notice": {
+          "description": "Something the user should know. The text is ours, never the restaurant's.",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "message"
+          ],
+          "title": "Notice",
+          "type": "object"
+        },
+        "RestaurantView": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "city": {
+              "$ref": "#/$defs/City"
+            },
+            "cuisine": {
+              "type": "string"
+            },
+            "summary": {
+              "type": "string"
+            },
+            "rating": {
+              "type": "number"
+            },
+            "is_open": {
+              "type": "boolean"
+            },
+            "open_hours": {
+              "type": "string"
+            },
+            "travel_minutes": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "city",
+            "cuisine",
+            "summary",
+            "rating",
+            "is_open",
+            "open_hours",
+            "travel_minutes"
+          ],
+          "title": "RestaurantView",
+          "type": "object"
+        },
+        "VegType": {
+          "description": "What a dish is.",
+          "enum": [
+            "veg",
+            "egg",
+            "nonveg"
+          ],
+          "title": "VegType",
+          "type": "string"
+        }
+      },
+      "properties": {
+        "restaurant": {
+          "$ref": "#/$defs/RestaurantView"
+        },
+        "dishes": {
+          "items": {
+            "$ref": "#/$defs/DishView"
+          },
+          "type": "array"
+        },
+        "constraints_applied": {
+          "$ref": "#/$defs/Constraints"
+        },
+        "warnings": {
+          "items": {
+            "$ref": "#/$defs/Notice"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "restaurant",
+        "dishes",
+        "constraints_applied",
+        "warnings"
+      ],
+      "title": "MenuResult",
+      "type": "object"
+    },
+    "annotations": {
+      "read_only_hint": true,
+      "idempotent_hint": true,
+      "open_world_hint": false
+    }
+  },
+  {
+    "name": "add_to_cart",
+    "description": "Add a dish to the cart, change its quantity, remove it or swap it. Returns the whole cart. A cart holds dishes from one restaurant.",
+    "input_schema": {
+      "type": "object",
+      "$defs": {
+        "Mode": {
+          "enum": [
+            "add",
+            "set"
+          ],
+          "title": "Mode",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "dish_id": {
+          "description": "An id from search_restaurants or get_menu.",
+          "type": "string"
+        },
+        "quantity": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "1 to 50, or 0 with mode 'set' to remove the dish. Left out, it is 1, or for a swap the quantity of the dish that is replaced."
+        },
+        "mode": {
+          "$ref": "#/$defs/Mode",
+          "default": "add",
+          "description": "'add' adds to what is in the cart. 'set' makes it exactly quantity."
+        },
+        "replace_dish_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Swap: a dish in the cart to take out as dish_id goes in."
+        },
+        "replace_cart": {
+          "default": false,
+          "description": "Remove everything already in the cart first. Only after the user agreed.",
+          "type": "boolean"
+        },
+        "exclude_allergens": {
+          "default": [],
+          "description": "Checked in addition to the allergens in the user's profile.",
+          "items": {
+            "maxLength": 40,
+            "pattern": "^[\\w \\-]*$",
+            "type": "string"
+          },
+          "maxItems": 20,
+          "type": "array"
+        }
+      },
+      "required": [
+        "dish_id"
+      ]
+    },
+    "output_schema": {
+      "$defs": {
+        "CartLine": {
+          "properties": {
+            "dish_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "quantity": {
+              "type": "integer"
+            },
+            "unit_price": {
+              "type": "integer"
+            },
+            "line_total": {
+              "type": "integer"
+            },
+            "veg_type": {
+              "$ref": "#/$defs/VegType"
+            },
+            "jain_friendly": {
+              "type": "boolean"
+            },
+            "spice_level": {
+              "type": "integer"
+            },
+            "allergens": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "prep_minutes": {
+              "type": "integer"
+            },
+            "blocked_reasons": {
+              "items": {
+                "$ref": "#/$defs/Notice"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "dish_id",
+            "name",
+            "quantity",
+            "unit_price",
+            "line_total",
+            "veg_type",
+            "jain_friendly",
+            "spice_level",
+            "allergens",
+            "prep_minutes",
+            "blocked_reasons"
+          ],
+          "title": "CartLine",
+          "type": "object"
+        },
+        "City": {
+          "enum": [
+            "Bengaluru",
+            "Chennai",
+            "Delhi",
+            "Hyderabad",
+            "Mumbai",
+            "Pune"
+          ],
+          "title": "City",
+          "type": "string"
+        },
+        "DeliveryAddress": {
+          "properties": {
+            "address_line": {
+              "type": "string"
+            },
+            "locality": {
+              "type": "string"
+            },
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "address_line",
+            "locality",
+            "city"
+          ],
+          "title": "DeliveryAddress",
+          "type": "object"
+        },
+        "Notice": {
+          "description": "Something the user should know. The text is ours, never the restaurant's.",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "message"
+          ],
+          "title": "Notice",
+          "type": "object"
+        },
+        "RestaurantView": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "city": {
+              "$ref": "#/$defs/City"
+            },
+            "cuisine": {
+              "type": "string"
+            },
+            "summary": {
+              "type": "string"
+            },
+            "rating": {
+              "type": "number"
+            },
+            "is_open": {
+              "type": "boolean"
+            },
+            "open_hours": {
+              "type": "string"
+            },
+            "travel_minutes": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "city",
+            "cuisine",
+            "summary",
+            "rating",
+            "is_open",
+            "open_hours",
+            "travel_minutes"
+          ],
+          "title": "RestaurantView",
+          "type": "object"
+        },
+        "VegType": {
+          "description": "What a dish is.",
+          "enum": [
+            "veg",
+            "egg",
+            "nonveg"
+          ],
+          "title": "VegType",
+          "type": "string"
+        }
+      },
+      "properties": {
+        "cart_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "restaurant": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RestaurantView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/CartLine"
+          },
+          "type": "array"
+        },
+        "subtotal": {
+          "type": "integer"
+        },
+        "discount": {
+          "type": "integer"
+        },
+        "total": {
+          "type": "integer"
+        },
+        "currency": {
+          "default": "INR",
+          "type": "string"
+        },
+        "budget": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "eta_minutes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "delivery_address": {
+          "$ref": "#/$defs/DeliveryAddress"
+        },
+        "warnings": {
+          "items": {
+            "$ref": "#/$defs/Notice"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "cart_id",
+        "restaurant",
+        "items",
+        "subtotal",
+        "discount",
+        "total",
+        "budget",
+        "eta_minutes",
+        "delivery_address",
+        "warnings"
+      ],
+      "title": "CartView",
+      "type": "object"
+    },
+    "annotations": {
+      "read_only_hint": false,
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false
+    }
+  },
+  {
+    "name": "view_cart",
+    "description": "The cart with its total, delivery time and warnings.",
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+    },
+    "output_schema": {
+      "$defs": {
+        "CartLine": {
+          "properties": {
+            "dish_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "quantity": {
+              "type": "integer"
+            },
+            "unit_price": {
+              "type": "integer"
+            },
+            "line_total": {
+              "type": "integer"
+            },
+            "veg_type": {
+              "$ref": "#/$defs/VegType"
+            },
+            "jain_friendly": {
+              "type": "boolean"
+            },
+            "spice_level": {
+              "type": "integer"
+            },
+            "allergens": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "prep_minutes": {
+              "type": "integer"
+            },
+            "blocked_reasons": {
+              "items": {
+                "$ref": "#/$defs/Notice"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "dish_id",
+            "name",
+            "quantity",
+            "unit_price",
+            "line_total",
+            "veg_type",
+            "jain_friendly",
+            "spice_level",
+            "allergens",
+            "prep_minutes",
+            "blocked_reasons"
+          ],
+          "title": "CartLine",
+          "type": "object"
+        },
+        "City": {
+          "enum": [
+            "Bengaluru",
+            "Chennai",
+            "Delhi",
+            "Hyderabad",
+            "Mumbai",
+            "Pune"
+          ],
+          "title": "City",
+          "type": "string"
+        },
+        "DeliveryAddress": {
+          "properties": {
+            "address_line": {
+              "type": "string"
+            },
+            "locality": {
+              "type": "string"
+            },
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "address_line",
+            "locality",
+            "city"
+          ],
+          "title": "DeliveryAddress",
+          "type": "object"
+        },
+        "Notice": {
+          "description": "Something the user should know. The text is ours, never the restaurant's.",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "message"
+          ],
+          "title": "Notice",
+          "type": "object"
+        },
+        "RestaurantView": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "city": {
+              "$ref": "#/$defs/City"
+            },
+            "cuisine": {
+              "type": "string"
+            },
+            "summary": {
+              "type": "string"
+            },
+            "rating": {
+              "type": "number"
+            },
+            "is_open": {
+              "type": "boolean"
+            },
+            "open_hours": {
+              "type": "string"
+            },
+            "travel_minutes": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "city",
+            "cuisine",
+            "summary",
+            "rating",
+            "is_open",
+            "open_hours",
+            "travel_minutes"
+          ],
+          "title": "RestaurantView",
+          "type": "object"
+        },
+        "VegType": {
+          "description": "What a dish is.",
+          "enum": [
+            "veg",
+            "egg",
+            "nonveg"
+          ],
+          "title": "VegType",
+          "type": "string"
+        }
+      },
+      "properties": {
+        "cart_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "restaurant": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RestaurantView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/CartLine"
+          },
+          "type": "array"
+        },
+        "subtotal": {
+          "type": "integer"
+        },
+        "discount": {
+          "type": "integer"
+        },
+        "total": {
+          "type": "integer"
+        },
+        "currency": {
+          "default": "INR",
+          "type": "string"
+        },
+        "budget": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "eta_minutes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "delivery_address": {
+          "$ref": "#/$defs/DeliveryAddress"
+        },
+        "warnings": {
+          "items": {
+            "$ref": "#/$defs/Notice"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "cart_id",
+        "restaurant",
+        "items",
+        "subtotal",
+        "discount",
+        "total",
+        "budget",
+        "eta_minutes",
+        "delivery_address",
+        "warnings"
+      ],
+      "title": "CartView",
+      "type": "object"
+    },
+    "annotations": {
+      "read_only_hint": true,
+      "idempotent_hint": true,
+      "open_world_hint": false
+    }
+  },
+  {
+    "name": "preview_order",
+    "description": "Check the cart and get a confirmation id for place_order. This does not order anything. Show the user the dishes, the total, the delivery time and the address, and wait for their yes.",
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_total": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 1000000,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The most the user said they want to pay for the whole order."
+        }
+      }
+    },
+    "output_schema": {
+      "$defs": {
+        "CartLine": {
+          "properties": {
+            "dish_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "quantity": {
+              "type": "integer"
+            },
+            "unit_price": {
+              "type": "integer"
+            },
+            "line_total": {
+              "type": "integer"
+            },
+            "veg_type": {
+              "$ref": "#/$defs/VegType"
+            },
+            "jain_friendly": {
+              "type": "boolean"
+            },
+            "spice_level": {
+              "type": "integer"
+            },
+            "allergens": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "prep_minutes": {
+              "type": "integer"
+            },
+            "blocked_reasons": {
+              "items": {
+                "$ref": "#/$defs/Notice"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "dish_id",
+            "name",
+            "quantity",
+            "unit_price",
+            "line_total",
+            "veg_type",
+            "jain_friendly",
+            "spice_level",
+            "allergens",
+            "prep_minutes",
+            "blocked_reasons"
+          ],
+          "title": "CartLine",
+          "type": "object"
+        },
+        "CartView": {
+          "properties": {
+            "cart_id": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "restaurant": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RestaurantView"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "items": {
+              "items": {
+                "$ref": "#/$defs/CartLine"
+              },
+              "type": "array"
+            },
+            "subtotal": {
+              "type": "integer"
+            },
+            "discount": {
+              "type": "integer"
+            },
+            "total": {
+              "type": "integer"
+            },
+            "currency": {
+              "default": "INR",
+              "type": "string"
+            },
+            "budget": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "eta_minutes": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "delivery_address": {
+              "$ref": "#/$defs/DeliveryAddress"
+            },
+            "warnings": {
+              "items": {
+                "$ref": "#/$defs/Notice"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "cart_id",
+            "restaurant",
+            "items",
+            "subtotal",
+            "discount",
+            "total",
+            "budget",
+            "eta_minutes",
+            "delivery_address",
+            "warnings"
+          ],
+          "title": "CartView",
+          "type": "object"
+        },
+        "City": {
+          "enum": [
+            "Bengaluru",
+            "Chennai",
+            "Delhi",
+            "Hyderabad",
+            "Mumbai",
+            "Pune"
+          ],
+          "title": "City",
+          "type": "string"
+        },
+        "DeliveryAddress": {
+          "properties": {
+            "address_line": {
+              "type": "string"
+            },
+            "locality": {
+              "type": "string"
+            },
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "address_line",
+            "locality",
+            "city"
+          ],
+          "title": "DeliveryAddress",
+          "type": "object"
+        },
+        "Notice": {
+          "description": "Something the user should know. The text is ours, never the restaurant's.",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "message"
+          ],
+          "title": "Notice",
+          "type": "object"
+        },
+        "PaymentMethod": {
+          "description": "Only a label on the order. Nothing is ever charged.",
+          "enum": [
+            "pay_on_delivery",
+            "upi_demo"
+          ],
+          "title": "PaymentMethod",
+          "type": "string"
+        },
+        "RestaurantView": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "city": {
+              "$ref": "#/$defs/City"
+            },
+            "cuisine": {
+              "type": "string"
+            },
+            "summary": {
+              "type": "string"
+            },
+            "rating": {
+              "type": "number"
+            },
+            "is_open": {
+              "type": "boolean"
+            },
+            "open_hours": {
+              "type": "string"
+            },
+            "travel_minutes": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "city",
+            "cuisine",
+            "summary",
+            "rating",
+            "is_open",
+            "open_hours",
+            "travel_minutes"
+          ],
+          "title": "RestaurantView",
+          "type": "object"
+        },
+        "VegType": {
+          "description": "What a dish is.",
+          "enum": [
+            "veg",
+            "egg",
+            "nonveg"
+          ],
+          "title": "VegType",
+          "type": "string"
+        }
+      },
+      "properties": {
+        "confirmation_id": {
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "cart": {
+          "$ref": "#/$defs/CartView"
+        },
+        "total": {
+          "type": "integer"
+        },
+        "eta_minutes": {
+          "type": "integer"
+        },
+        "delivery_address": {
+          "$ref": "#/$defs/DeliveryAddress"
+        },
+        "payment_method": {
+          "$ref": "#/$defs/PaymentMethod"
+        },
+        "payment_note": {
+          "default": "Demo: no real payment is taken.",
+          "type": "string"
+        },
+        "needs_second_confirmation": {
+          "type": "boolean"
+        },
+        "reasons": {
+          "items": {
+            "$ref": "#/$defs/Notice"
+          },
+          "type": "array"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "confirmation_id",
+        "expires_at",
+        "cart",
+        "total",
+        "eta_minutes",
+        "delivery_address",
+        "payment_method",
+        "needs_second_confirmation",
+        "reasons",
+        "message"
+      ],
+      "title": "PreviewView",
+      "type": "object"
+    },
+    "annotations": {
+      "read_only_hint": false,
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false
+    }
+  },
+  {
+    "name": "place_order",
+    "description": "Place the order that the user just approved. Call this only after the user said yes to the preview. If the status is reconfirmation_required, nothing was ordered: ask the user again and follow the message.",
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "confirmation_id": {
+          "description": "From preview_order. It works for 10 minutes.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "confirmation_id"
+      ]
+    },
+    "output_schema": {
+      "$defs": {
+        "DeliveryAddress": {
+          "properties": {
+            "address_line": {
+              "type": "string"
+            },
+            "locality": {
+              "type": "string"
+            },
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "address_line",
+            "locality",
+            "city"
+          ],
+          "title": "DeliveryAddress",
+          "type": "object"
+        },
+        "Notice": {
+          "description": "Something the user should know. The text is ours, never the restaurant's.",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "message"
+          ],
+          "title": "Notice",
+          "type": "object"
+        },
+        "OrderLine": {
+          "properties": {
+            "dish_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "quantity": {
+              "type": "integer"
+            },
+            "unit_price": {
+              "type": "integer"
+            },
+            "line_total": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "dish_id",
+            "name",
+            "quantity",
+            "unit_price",
+            "line_total"
+          ],
+          "title": "OrderLine",
+          "type": "object"
+        },
+        "OrderRestaurant": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "cuisine": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "cuisine"
+          ],
+          "title": "OrderRestaurant",
+          "type": "object"
+        },
+        "OrderStatus": {
+          "enum": [
+            "PLACED",
+            "ACCEPTED",
+            "PREPARING",
+            "OUT_FOR_DELIVERY",
+            "DELIVERED",
+            "CANCELLED"
+          ],
+          "title": "OrderStatus",
+          "type": "string"
+        },
+        "OrderView": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "status": {
+              "$ref": "#/$defs/OrderStatus"
+            },
+            "restaurant": {
+              "$ref": "#/$defs/OrderRestaurant"
+            },
+            "items": {
+              "items": {
+                "$ref": "#/$defs/OrderLine"
+              },
+              "type": "array"
+            },
+            "subtotal": {
+              "type": "integer"
+            },
+            "discount": {
+              "type": "integer"
+            },
+            "total": {
+              "type": "integer"
+            },
+            "currency": {
+              "default": "INR",
+              "type": "string"
+            },
+            "payment_method": {
+              "$ref": "#/$defs/PaymentMethod"
+            },
+            "payment_note": {
+              "default": "Demo: no real payment is taken.",
+              "type": "string"
+            },
+            "delivery_address": {
+              "$ref": "#/$defs/DeliveryAddress"
+            },
+            "placed_at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "eta_minutes": {
+              "type": "integer"
+            },
+            "minutes_remaining": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "timeline": {
+              "items": {
+                "$ref": "#/$defs/TimelineStep"
+              },
+              "type": "array"
+            },
+            "can_cancel": {
+              "type": "boolean"
+            },
+            "cancel_before": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "simulation_speed": {
+              "type": "integer"
+            },
+            "simulation_note": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "status",
+            "restaurant",
+            "items",
+            "subtotal",
+            "discount",
+            "total",
+            "payment_method",
+            "delivery_address",
+            "placed_at",
+            "eta_minutes",
+            "minutes_remaining",
+            "timeline",
+            "can_cancel",
+            "cancel_before",
+            "simulation_speed",
+            "simulation_note"
+          ],
+          "title": "OrderView",
+          "type": "object"
+        },
+        "PaymentMethod": {
+          "description": "Only a label on the order. Nothing is ever charged.",
+          "enum": [
+            "pay_on_delivery",
+            "upi_demo"
+          ],
+          "title": "PaymentMethod",
+          "type": "string"
+        },
+        "TimelineStep": {
+          "properties": {
+            "status": {
+              "$ref": "#/$defs/OrderStatus"
+            },
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "at"
+          ],
+          "title": "TimelineStep",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "status": {
+          "enum": [
+            "placed",
+            "reconfirmation_required"
+          ],
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "order": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OrderView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "idempotent_replay": {
+          "default": false,
+          "type": "boolean"
+        },
+        "confirmation_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "expires_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "total": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "reasons": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Notice"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "status",
+        "message"
+      ],
+      "title": "PlaceResult",
+      "type": "object"
+    },
+    "annotations": {
+      "read_only_hint": false,
+      "destructive_hint": true,
+      "idempotent_hint": true,
+      "open_world_hint": false
+    }
+  },
+  {
+    "name": "track_order",
+    "description": "The status of an order, the minutes left and whether it can still be cancelled.",
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "order_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Leave out for the user's latest order."
+        }
+      }
+    },
+    "output_schema": {
+      "$defs": {
+        "DeliveryAddress": {
+          "properties": {
+            "address_line": {
+              "type": "string"
+            },
+            "locality": {
+              "type": "string"
+            },
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "address_line",
+            "locality",
+            "city"
+          ],
+          "title": "DeliveryAddress",
+          "type": "object"
+        },
+        "OrderLine": {
+          "properties": {
+            "dish_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "quantity": {
+              "type": "integer"
+            },
+            "unit_price": {
+              "type": "integer"
+            },
+            "line_total": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "dish_id",
+            "name",
+            "quantity",
+            "unit_price",
+            "line_total"
+          ],
+          "title": "OrderLine",
+          "type": "object"
+        },
+        "OrderRestaurant": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "cuisine": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "cuisine"
+          ],
+          "title": "OrderRestaurant",
+          "type": "object"
+        },
+        "OrderStatus": {
+          "enum": [
+            "PLACED",
+            "ACCEPTED",
+            "PREPARING",
+            "OUT_FOR_DELIVERY",
+            "DELIVERED",
+            "CANCELLED"
+          ],
+          "title": "OrderStatus",
+          "type": "string"
+        },
+        "PaymentMethod": {
+          "description": "Only a label on the order. Nothing is ever charged.",
+          "enum": [
+            "pay_on_delivery",
+            "upi_demo"
+          ],
+          "title": "PaymentMethod",
+          "type": "string"
+        },
+        "TimelineStep": {
+          "properties": {
+            "status": {
+              "$ref": "#/$defs/OrderStatus"
+            },
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "at"
+          ],
+          "title": "TimelineStep",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/OrderStatus"
+        },
+        "restaurant": {
+          "$ref": "#/$defs/OrderRestaurant"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/OrderLine"
+          },
+          "type": "array"
+        },
+        "subtotal": {
+          "type": "integer"
+        },
+        "discount": {
+          "type": "integer"
+        },
+        "total": {
+          "type": "integer"
+        },
+        "currency": {
+          "default": "INR",
+          "type": "string"
+        },
+        "payment_method": {
+          "$ref": "#/$defs/PaymentMethod"
+        },
+        "payment_note": {
+          "default": "Demo: no real payment is taken.",
+          "type": "string"
+        },
+        "delivery_address": {
+          "$ref": "#/$defs/DeliveryAddress"
+        },
+        "placed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "eta_minutes": {
+          "type": "integer"
+        },
+        "minutes_remaining": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "timeline": {
+          "items": {
+            "$ref": "#/$defs/TimelineStep"
+          },
+          "type": "array"
+        },
+        "can_cancel": {
+          "type": "boolean"
+        },
+        "cancel_before": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "simulation_speed": {
+          "type": "integer"
+        },
+        "simulation_note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "restaurant",
+        "items",
+        "subtotal",
+        "discount",
+        "total",
+        "payment_method",
+        "delivery_address",
+        "placed_at",
+        "eta_minutes",
+        "minutes_remaining",
+        "timeline",
+        "can_cancel",
+        "cancel_before",
+        "simulation_speed",
+        "simulation_note"
+      ],
+      "title": "OrderView",
+      "type": "object"
+    },
+    "annotations": {
+      "read_only_hint": true,
+      "idempotent_hint": true,
+      "open_world_hint": false
+    }
+  },
+  {
+    "name": "cancel_order",
+    "description": "Cancel an order. Call this only when the user asked for it. It works until the kitchen starts to prepare the food.",
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "order_id": {
+          "description": "From place_order or track_order.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "order_id"
+      ]
+    },
+    "output_schema": {
+      "$defs": {
+        "DeliveryAddress": {
+          "properties": {
+            "address_line": {
+              "type": "string"
+            },
+            "locality": {
+              "type": "string"
+            },
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "address_line",
+            "locality",
+            "city"
+          ],
+          "title": "DeliveryAddress",
+          "type": "object"
+        },
+        "OrderLine": {
+          "properties": {
+            "dish_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "quantity": {
+              "type": "integer"
+            },
+            "unit_price": {
+              "type": "integer"
+            },
+            "line_total": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "dish_id",
+            "name",
+            "quantity",
+            "unit_price",
+            "line_total"
+          ],
+          "title": "OrderLine",
+          "type": "object"
+        },
+        "OrderRestaurant": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "cuisine": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "cuisine"
+          ],
+          "title": "OrderRestaurant",
+          "type": "object"
+        },
+        "OrderStatus": {
+          "enum": [
+            "PLACED",
+            "ACCEPTED",
+            "PREPARING",
+            "OUT_FOR_DELIVERY",
+            "DELIVERED",
+            "CANCELLED"
+          ],
+          "title": "OrderStatus",
+          "type": "string"
+        },
+        "PaymentMethod": {
+          "description": "Only a label on the order. Nothing is ever charged.",
+          "enum": [
+            "pay_on_delivery",
+            "upi_demo"
+          ],
+          "title": "PaymentMethod",
+          "type": "string"
+        },
+        "TimelineStep": {
+          "properties": {
+            "status": {
+              "$ref": "#/$defs/OrderStatus"
+            },
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "at"
+          ],
+          "title": "TimelineStep",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/OrderStatus"
+        },
+        "restaurant": {
+          "$ref": "#/$defs/OrderRestaurant"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/OrderLine"
+          },
+          "type": "array"
+        },
+        "subtotal": {
+          "type": "integer"
+        },
+        "discount": {
+          "type": "integer"
+        },
+        "total": {
+          "type": "integer"
+        },
+        "currency": {
+          "default": "INR",
+          "type": "string"
+        },
+        "payment_method": {
+          "$ref": "#/$defs/PaymentMethod"
+        },
+        "payment_note": {
+          "default": "Demo: no real payment is taken.",
+          "type": "string"
+        },
+        "delivery_address": {
+          "$ref": "#/$defs/DeliveryAddress"
+        },
+        "placed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "eta_minutes": {
+          "type": "integer"
+        },
+        "minutes_remaining": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "timeline": {
+          "items": {
+            "$ref": "#/$defs/TimelineStep"
+          },
+          "type": "array"
+        },
+        "can_cancel": {
+          "type": "boolean"
+        },
+        "cancel_before": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "simulation_speed": {
+          "type": "integer"
+        },
+        "simulation_note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "restaurant",
+        "items",
+        "subtotal",
+        "discount",
+        "total",
+        "payment_method",
+        "delivery_address",
+        "placed_at",
+        "eta_minutes",
+        "minutes_remaining",
+        "timeline",
+        "can_cancel",
+        "cancel_before",
+        "simulation_speed",
+        "simulation_note"
+      ],
+      "title": "OrderView",
+      "type": "object"
+    },
+    "annotations": {
+      "read_only_hint": false,
+      "destructive_hint": true,
+      "idempotent_hint": true,
+      "open_world_hint": false
+    }
+  }
+]

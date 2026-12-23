@@ -1,5 +1,8 @@
 """Errors a user or an assistant can act on. The REST API and the MCP tools both show them."""
 
+from collections.abc import Iterable, Mapping
+from typing import Any
+
 
 class ServiceError(Exception):
     code = "ERROR"
@@ -106,3 +109,13 @@ class RateLimitedError(ServiceError):
     def __init__(self, retry_after_seconds: int) -> None:
         super().__init__("Too many requests.", f"Try again in {retry_after_seconds} seconds.")
         self.retry_after_seconds = retry_after_seconds
+
+
+def describe_problems(problems: Iterable[Mapping[str, Any]]) -> str:
+    """What pydantic found wrong, without the values, because one could be a password."""
+    texts = []
+    for problem in problems:
+        field = ".".join(str(part) for part in problem["loc"] if part != "body")
+        text = problem["msg"].removeprefix("Value error, ")
+        texts.append(f"{field}: {text}" if field else text)
+    return "; ".join(texts)

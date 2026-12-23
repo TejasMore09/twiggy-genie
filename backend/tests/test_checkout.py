@@ -5,6 +5,7 @@ The 13 cases of DESIGN.md section 5.6 are marked with their number.
 
 import asyncio
 import itertools
+import json
 import re
 from collections.abc import AsyncIterator
 from datetime import datetime, timedelta
@@ -518,7 +519,9 @@ async def test_tool_errors_have_the_same_fields_as_the_api(
     assert result.is_error
     [content] = result.content
     assert content.type == "text"
-    assert '{"code": "CART_EMPTY", "message": "The cart is empty.", "hint": "' in content.text
+    error = json.loads(content.text)
+    assert set(error) == {"code", "message", "hint"}
+    assert (error["code"], error["message"]) == ("CART_EMPTY", "The cart is empty.")
 
 
 async def test_no_rest_route_places_an_order(client: httpx2.AsyncClient) -> None:

@@ -16,6 +16,17 @@ import anyio
 import httpx2
 from mcp import Client
 
+TOOLS = [
+    "search_restaurants",
+    "get_menu",
+    "add_to_cart",
+    "view_cart",
+    "preview_order",
+    "place_order",
+    "track_order",
+    "cancel_order",
+]
+
 
 class BearerAuth(httpx2.Auth):
     def __init__(self, token: str) -> None:
@@ -46,28 +57,26 @@ async def check_mcp_tool(http: httpx2.AsyncClient, api: str) -> bool:
     try:
         async with Client(f"{api}/mcp", auth=BearerAuth(reply.json()["token"])) as client:
             names = [tool.name for tool in (await client.list_tools()).tools]
-            result = await client.call_tool("whoami")
+            result = await client.call_tool("search_restaurants", {"limit": 10})
     except Exception as error:  # the SDK wraps HTTP errors in several exception types
-        return report("MCP tool call", False, type(error).__name__)
-    return report("MCP tool call", not result.is_error, f"tools {names}")
+        return report("MCP tools", False, type(error).__name__)
+    found = (result.structured_content or {}).get("restaurants", [])
+    dishes = [dish for restaurant in found for dish in restaurant["matching_dishes"]]
+    safe = all(d["veg_type"] == "veg" and "peanut" not in d["allergens"] for d in dishes)
+    detail = f"{len(names)} tools, {len(dishes)} dishes, all allowed: {safe}"
+    return report("MCP tools", names == TOOLS and bool(dishes) and safe, detail)
 
 
 async def check_order(http: httpx2.AsyncClient, api: str) -> bool:
     """Order over budget: the first yes must not be enough, and the second one must be."""
     profile = {"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}
     token = (await http.post(f"{api}/api/eval/token", json=profile)).json().get("token", "")
-    # Two Mysore Masala Dosas for 272 rupees each.
-    cart = await http.post(
-        f"{api}/api/cart/items",
-        json={"dish_id": "D2114", "quantity": 2},
-        headers={"Authorization": f"Bearer {token}"},
-    )
-    if cart.status_code != 200:
-        return report("Order with two confirmations", False, f"cart: HTTP {cart.status_code}")
     seen = []
     try:
         async with Client(f"{api}/mcp", auth=BearerAuth(token)) as client:
             made_up = await client.call_tool("place_order", {"confirmation_id": "conf_made_up"})
+            # Two Mysore Masala Dosas for 272 rupees each.
+            await client.call_tool("add_to_cart", {"dish_id": "D2114", "quantity": 2})
             reply = await client.call_tool("preview_order")
             for _ in range(2):
                 shown = reply.structured_content or {}

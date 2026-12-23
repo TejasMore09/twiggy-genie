@@ -6,11 +6,6 @@ from typing import Any
 import httpx2
 import pytest
 from mcp import Client
-from sqlalchemy import select
-
-from app.db.engine import Database
-from app.db.models import ApiToken
-from app.services.secrets import hash_token
 
 LIST_TOOLS: dict[str, Any] = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
 MCP_HEADERS = {"Accept": "application/json, text/event-stream"}
@@ -62,20 +57,31 @@ def test_no_oauth_metadata_is_published(live_url: str, path: str) -> None:
 
 @pytest.mark.anyio
 @pytest.mark.parametrize("mode", ["auto", "legacy"])
-async def test_client_lists_and_calls_tool(
-    live_url: str, token: str, database: Database, mode: Any
-) -> None:
+async def test_client_lists_and_calls_tool(live_url: str, token: str, mode: Any) -> None:
     async with Client(f"{live_url}/mcp", auth=BearerAuth(token), mode=mode) as client:
-        tools = (await client.list_tools()).tools
-        assert [tool.name for tool in tools] == ["whoami", "preview_order", "place_order"]
-        assert all(tool.output_schema is not None for tool in tools)
-        result = await client.call_tool("whoami")
-    assert not result.is_error
-    async with database.without_user() as session:
-        user_id = await session.scalar(
-            select(ApiToken.user_id).where(ApiToken.token_hash == hash_token(token))
-        )
-    assert result.structured_content == {"user_id": str(user_id)}
+        assert "Only after the user says yes, call place_order" in (client.instructions or "")
+        assert len((await client.list_tools()).tools) == 8
+        result = await client.call_tool("view_cart")
+    assert not result.is_error and result.structured_content is not None
+    # The profile the token was created with.
+    assert result.structured_content["delivery_address"]["city"] == "Pune"
+
+
+def test_limit_per_token(live_url: str, token: str) -> None:
+    def call(authorization: str) -> httpx2.Response:
+        headers = MCP_HEADERS | {"Authorization": authorization}
+        return http.post(f"{live_url}/mcp", json=LIST_TOOLS, headers=headers)
+
+    with httpx2.Client() as http:
+        assert {call(f"Bearer {token}").status_code for _ in range(120)} == {200}
+        # Writing the scheme differently does not give a fresh limit.
+        for scheme in ("Bearer", "bearer"):
+            refused = call(f"{scheme} {token}")
+            assert (refused.status_code, refused.json()["code"]) == (429, "RATE_LIMITED")
+            assert 1 <= int(refused.headers["Retry-After"]) <= 61
+        rules = {"diet": "veg", "city": "Pune"}
+        other = http.post(f"{live_url}/api/eval/token", json=rules).json()["token"]
+        assert call(f"Bearer {other}").status_code == 200
 
 
 @pytest.mark.parametrize(

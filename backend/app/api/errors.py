@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app.services.errors import RateLimitedError, ServiceError
+from app.services.errors import RateLimitedError, ServiceError, describe_problems
 
 STATUS = {
     "INVALID_ARGUMENT": 422,
@@ -49,13 +49,9 @@ async def service_error(_: Request, error: Exception) -> JSONResponse:
 
 async def validation_error(_: Request, error: Exception) -> JSONResponse:
     """FastAPI's own reply repeats the input, which could be a password."""
-    problems = []
-    for problem in cast(RequestValidationError, error).errors():
-        field = ".".join(str(part) for part in problem["loc"] if part != "body")
-        text = problem["msg"].removeprefix("Value error, ")
-        problems.append(f"{field}: {text}" if field else text)
+    message = describe_problems(cast(RequestValidationError, error).errors())
     return JSONResponse(
-        {"code": "INVALID_ARGUMENT", "message": "; ".join(problems), "hint": ""}, status_code=422
+        {"code": "INVALID_ARGUMENT", "message": message, "hint": ""}, status_code=422
     )
 
 

@@ -403,8 +403,9 @@ eta_minutes    = max(prep_minutes over cart items) + travel_minutes
 Shared rules:
 
 - Prices are whole rupees with `currency: "INR"`. Storage stays in paise.
-- Inputs and outputs are pydantic models, so clients receive JSON Schemas for both.
-- Business errors are tool errors (`isError: true`) with `{code, message, hint}`. The hint tells the assistant what to do next. "Needs a second confirmation" is **not** an error (§5.4).
+- Inputs and outputs are pydantic models, so clients receive JSON Schemas for both. Search and cart use the same input models as the REST API.
+- An unknown argument is an `INVALID_ARGUMENT` error. The SDK would ignore it, and a misspelled `max_total` would then order without the limit.
+- Business errors are tool errors (`isError: true`) with `{code, message, hint}` as plain JSON text. The hint tells the assistant what to do next. "Needs a second confirmation" is **not** an error (§5.4).
 - Results list the `constraints_applied`, so an external assistant knows the diet and allergens without a profile tool.
 - The server's `instructions` state the flow in four lines: search, add, preview, ask the user, then place.
 

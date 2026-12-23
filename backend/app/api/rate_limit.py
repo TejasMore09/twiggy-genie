@@ -4,8 +4,11 @@ import time
 from collections.abc import Callable
 
 from fastapi import Request
+from starlette.datastructures import Headers
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.services.errors import RateLimitedError
+from app.services.secrets import hash_token
 
 WINDOW_SECONDS = 60
 MAX_KEYS = 10_000
@@ -45,6 +48,23 @@ class Limits:
         # one has to be generous.
         self.accounts_per_address = RateLimiter(60)
         self.eval_per_address = RateLimiter(60)
+        self.mcp_per_token = RateLimiter(120)
+
+
+class LimitPerToken:
+    """Wraps the MCP app, which is not a FastAPI route. Genie does not pass through here."""
+
+    def __init__(self, app: ASGIApp, limiter: RateLimiter) -> None:
+        self._app = app
+        self._limiter = limiter
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http":
+            authorization = Headers(scope=scope).get("authorization", "")
+            # The scheme is left out of the key: "bearer" and "Bearer" are the same token.
+            if token := authorization[len("Bearer ") :]:
+                self._limiter.check(hash_token(token).hex())
+        await self._app(scope, receive, send)
 
 
 def client_address(request: Request) -> str:

@@ -7,7 +7,7 @@ from fastapi import FastAPI
 
 from app.api import accounts, cart, catalog, health, orders, spike
 from app.api.errors import add_error_handlers
-from app.api.rate_limit import Limits
+from app.api.rate_limit import LimitPerToken, Limits
 from app.config import Settings
 from app.db.engine import Database, create_engine
 from app.mcp_server.server import create_mcp_http_app, create_mcp_server
@@ -31,7 +31,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="Twiggy API", lifespan=lifespan)
     app.state.settings = settings
     app.state.database = database
-    app.state.limits = Limits()
+    app.state.limits = limits = Limits()
     add_error_handlers(app)
     app.include_router(health.router)
     app.include_router(accounts.router)
@@ -42,5 +42,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # Keep this last. A mount at "/" matches every path, so any route added after it is
     # unreachable. The MCP app itself serves /mcp.
-    app.mount("/", mcp_http_app)
+    app.mount("/", LimitPerToken(mcp_http_app, limits.mcp_per_token))
     return app
