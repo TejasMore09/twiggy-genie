@@ -764,3 +764,45 @@ Each step ends with passing tests, a commit made by you, and a working deploymen
 - An LLM-based injection detector or an LLM judge in evals.
 - Group orders and weather suggestions.
 - An admin panel for restaurants.
+
+---
+
+## 15. UI/UX: pending Tejas's direction
+
+The look, layout and interaction of the web app are **not decided**. This section lists what each screen has to show and which decisions are open. No UI is built until they are answered.
+
+### 15.1 Screens, states and data
+
+The web app and the MCP tools get the same objects from the same services. **Live** means deployed today.
+
+| Screen | States it must cover | API | Fields |
+|---|---|---|---|
+| Sign-up, login | Empty, submitting, field errors, email taken, wrong password, too many attempts (with a wait time), logged out | `POST /api/auth/signup`, `/login`, `/logout`; `GET /api/profile/options` (**live**) | Sends `email`, `password`, `profile`. Options: `diets[]`, `allergens[]`, `localities{city: []}` |
+| Profile (settings) | Loading, saved, field errors, an allergen the menu does not track | `GET /api/me`, `PUT /api/profile` (**live**) | `email`, `display_name`, `diet`, `allergens[]`, `unverified_allergens[]`, `budget`, `city`, `locality`, `address_line` |
+| API tokens (settings) | None yet, list, new token shown once, revoked, limit of 10 reached | `GET`/`POST /api/tokens`, `DELETE /api/tokens/{id}` (**live**) | `id`, `name`, `prefix`, `created_at`, `last_used_at`, `expires_at`; `token` only in the reply that creates it |
+| Genie chat | Empty with suggestions, sending, streaming, tool running, tool failed, question, offer, all models unavailable, connection lost, server waking up | `POST /api/chat`, `GET /api/chat/{session_id}` | The events in §10. Dish cards: `id`, `name`, `restaurant`, `price`, `veg_type`, `jain_friendly`, `spice_level`, `allergens[]`, `rating`, `eta_minutes` |
+| Cart panel | Empty, filled, warnings, restaurant closed, an item no longer allowed after a profile change, other city | `GET /api/cart`, `POST /api/cart/items` | `cart_id`, `restaurant` {`id`, `name`, `cuisine`, `rating`, `is_open`}, `items[]` {`dish_id`, `name`, `quantity`, `unit_price`, `line_total`, `veg_type`, `jain_friendly`, `spice_level`, `allergens[]`, `prep_minutes`, `blocked_reasons[]`}, `total`, `currency`, `budget`, `eta_minutes`, `delivery_address`, `warnings[]` {`code`, `message`} |
+| Confirmation | First preview, expired, cart changed since, placing | `POST /api/orders/preview`, `POST /api/orders`; the `preview` event in chat | `confirmation_id`, `expires_at`, `stage` (1 or 2), `cart`, `total`, `eta_minutes`, `delivery_address`, `needs_second_confirmation`, `reasons[]`, `message` |
+| Second warning | Above ₹2,000, over budget, untracked allergen, or several at once | Same, with `status: "reconfirmation_required"` | A new `confirmation_id`, `stage: 2`, `reasons[]`, `message`, `total`, `budget` |
+| Tracking | Five statuses, cancelled, cancel no longer possible, reconnecting | `GET /api/orders/{id}`, `GET /api/orders/{id}/events`, `POST /api/orders/{id}/cancel` | `id`, `status`, `restaurant`, `items[]`, `total`, `delivery_address`, `placed_at`, `timeline[]` {`status`, `at`}, `minutes_remaining`, `can_cancel`, `cancel_before`, `simulation_speed`, `simulation_note` |
+| Order history | None yet, list, more to load, cancelled orders | `GET /api/orders?before=&limit=` | The same order object, newest first, plus `next_before` |
+
+Rules for the APIs that follow from this:
+
+- A cart is always returned whole and priced, so the web app never calculates a total or a delivery time.
+- An item that the saved profile now forbids stays in the cart with `blocked_reasons`, and `preview_order` refuses the cart until it is removed.
+- `timeline[].at` and `cancel_before` are real times, so the web app can count down without polling.
+- Error replies are `{code, message, hint}` everywhere. `message` can be shown to the user as it is.
+
+### 15.2 Open decisions
+
+| # | Decision | Answer |
+|---|---|---|
+| U1 | Look and feel | Pending |
+| U2 | Colours, and light, dark or both | Pending |
+| U3 | Desktop layout | Pending |
+| U4 | Mobile layout | Pending |
+| U5 | How tool calls and results show in the chat | Pending |
+| U6 | Confirmation and second warning | Pending |
+| U7 | Tracking, and where history lives | Pending |
+| U8 | First screen for a visitor who is not logged in | Pending |
