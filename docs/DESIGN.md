@@ -30,11 +30,11 @@ Facts marked **[verified]** were checked against the dataset or the vendor's cur
 
 | ID | Requirement (short) | Component | Verified by |
 |---|---|---|---|
-| M1 | Sign-up, login, profile, ownership | `auth`, `profiles`, web `/signup` `/login` `/profile` | `test_auth.py`, `test_isolation.py` (two users, every endpoint and tool), RLS test |
+| M1 | Sign-up, login, profile, ownership | `auth`, `profiles`, web `/signup` `/login` `/profile` | `test_accounts.py`, `test_tokens.py`, `test_isolation.py` (two users, every endpoint and tool), RLS test |
 | M2 | Search filters, menus, carts, lifecycle, closed rule | `catalog`, `cart`, `orders`, `domain/eta.py`, `domain/lifecycle.py` | Filter tests against an oracle built from `data/*.json`; ETA unit tests; lifecycle tests with a fake clock; closed test on all 9 closed restaurants |
 | M3 | 8 typed tools, per-user auth, real client, confirmation required | `mcp_server` over the same services | Schema snapshot test; `test_checkout.py` (13 cases, §5); contract suite against the live URL; manual run in MCP Inspector and Claude Desktop |
 | M4 | Natural language, multi-turn, one question, preview then "yes" | `agent` (LangGraph), `web` chat | Policy table tests (no LLM); multi-turn scripts with a scripted LLM; live evals |
-| M5 | Allergen, diet, ₹2,000 and injection rules in code | `domain/guardrails.py`, `domain/checkout.py`, `domain/safe_text.py` | Property test over all 3,000 dishes × diets × allergens; "hostile LLM" test (§6.5); live evals |
+| M5 | Allergen, diet, ₹2,000 and injection rules in code | `domain/guardrails.py`, `domain/checkout.py`, `domain/menu_data.py` | `test_guardrails.py`: all 3,000 dishes × every diet × all 256 sets of allergens, with the expected answers taken straight from the provided file; "hostile LLM" test (§6.5); live evals |
 | M6 | At least 25 intents end to end with metrics | `evals/` | Runs all 40 against the deployed URL; report committed and copied to the README |
 | G1 | Streaming and tool trace | SSE events (§10), web trace panel | SSE schema test; Playwright smoke test |
 | G2 | Preference memory from past orders | `memory` query over orders | Test: 3 seeded orders lead to the right "usual"; a stale usual that breaks a new allergen is not offered |
@@ -367,6 +367,7 @@ An order stores `placed_at`, `prep_minutes`, `travel_minutes`, `sim_speed` and `
 | `DELIVERED` | `prep + travel` | 300 s |
 
 - The shortest prep time in the data is 10 minutes **[verified]**, so the steps are always in order.
+- The food must leave after the kitchen starts, so the seed refuses any dish that cooks in 8 minutes or less.
 - There is no worker or scheduler. A free instance can sleep or restart and the status is still correct when it wakes.
 - `sim_speed` is copied onto each order, so changing the setting never rewrites history.
 - `track_order` returns `simulation_speed: 6` and a `simulation_note`: "Simulated delivery running at 6x speed: 1 real minute = 6 delivery minutes." Without it, an assistant would tell the user to wait 30 minutes for an order that arrives in 5. The note is built from the order's own speed.

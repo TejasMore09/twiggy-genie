@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from app.config import REPO_ROOT, MigrationSettings
 from app.db.engine import create_engine
 from app.db.models import Dish, Restaurant
+from app.domain.lifecycle import PREPARING_AFTER_MINUTES
 from app.domain.menu_data import complete_allergens, has_unexpected_text
 from app.domain.vocabulary import Allergen, City, VegType
 
@@ -63,7 +64,8 @@ class DishRecord(BaseModel):
     spice_level: Annotated[int, Field(ge=0, le=5)]
     allergens: list[Allergen]
     price: Annotated[int, Field(gt=0)]
-    prep_minutes: Annotated[int, Field(gt=0)]
+    # Cooking has to end after it starts. See domain/lifecycle.py.
+    prep_minutes: Annotated[int, Field(gt=PREPARING_AFTER_MINUTES)]
     rating: Rating
 
     def to_row(self) -> dict[str, Any]:
