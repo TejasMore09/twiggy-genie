@@ -48,7 +48,8 @@ class Limits:
         # one has to be generous.
         self.accounts_per_address = RateLimiter(60)
         self.eval_per_address = RateLimiter(60)
-        self.mcp_per_token = RateLimiter(120)
+        # A script that calls one tool after another reaches about 400 a minute on the live site.
+        self.mcp_per_token = RateLimiter(600)
 
 
 class LimitPerToken:

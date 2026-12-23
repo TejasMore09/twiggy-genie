@@ -73,7 +73,7 @@ def test_limit_per_token(live_url: str, token: str) -> None:
         return http.post(f"{live_url}/mcp", json=LIST_TOOLS, headers=headers)
 
     with httpx2.Client() as http:
-        assert {call(f"Bearer {token}").status_code for _ in range(120)} == {200}
+        assert {call(f"Bearer {token}").status_code for _ in range(600)} == {200}
         # Writing the scheme differently does not give a fresh limit.
         for scheme in ("Bearer", "bearer"):
             refused = call(f"{scheme} {token}")
