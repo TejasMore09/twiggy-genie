@@ -324,6 +324,9 @@ async def test_routes(client: httpx2.AsyncClient) -> None:
     assert menu.json()["restaurant"]["id"] == "R001"
     missing = await client.get("/api/restaurants/R999/menu")
     assert (missing.status_code, missing.json()["code"]) == (404, "RESTAURANT_NOT_FOUND")
+    # Postgres cannot store this character.
+    nul = await client.get("/api/restaurants/R001%00/menu")
+    assert (nul.status_code, nul.json()["code"]) == (422, "INVALID_ARGUMENT")
 
 
 @pytest.mark.parametrize(

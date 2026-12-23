@@ -32,6 +32,34 @@ class RestaurantNotFoundError(ServiceError):
     code = "RESTAURANT_NOT_FOUND"
 
 
+class DishNotFoundError(ServiceError):
+    code = "DISH_NOT_FOUND"
+
+
+class DishNotInCartError(ServiceError):
+    code = "DISH_NOT_IN_CART"
+
+
+class DishNotAllowedError(ServiceError):
+    """The user's diet or allergens rule the dish out. `code` says which one."""
+
+    def __init__(self, code: str, message: str, hint: str) -> None:
+        super().__init__(message, hint)
+        self.code = code
+
+
+class RestaurantClosedError(ServiceError):
+    code = "RESTAURANT_CLOSED"
+
+
+class CartRestaurantConflictError(ServiceError):
+    code = "CART_RESTAURANT_CONFLICT"
+
+
+class InvalidQuantityError(ServiceError):
+    code = "INVALID_QUANTITY"
+
+
 class EmailTakenError(ServiceError):
     code = "EMAIL_TAKEN"
 

@@ -17,7 +17,7 @@ from sqlalchemy import select
 from app.db.engine import Database
 from app.db.models import Dish, Profile, Restaurant
 from app.domain.eta import eta_minutes, travel_minutes
-from app.domain.guardrails import EatingRules, blocks
+from app.domain.guardrails import EatingRules, blocks, unverified_message
 from app.domain.menu_search import base_name, correct_spelling, same_name, words
 from app.domain.places import Place
 from app.domain.vocabulary import City, Diet, VegType
@@ -207,11 +207,12 @@ def restaurant_problems(restaurant: Restaurant, profile: Profile) -> list[Notice
 
 
 def unverified_warnings(rules: EatingRules) -> list[Notice]:
-    if not rules.unverified_allergens:
-        return []
-    names = ", ".join(sorted(rules.unverified_allergens))
-    message = f"The menu data does not track {names}, so no dish can be confirmed free of it."
-    return [Notice(code="UNVERIFIED_ALLERGEN", message=message)]
+    message = unverified_message(rules)
+    return [Notice(code="UNVERIFIED_ALLERGEN", message=message)] if message else []
+
+
+def food_problems(dish: Dish, rules: EatingRules) -> list[Notice]:
+    return [Notice(code=block.code, message=block.message) for block in blocks(dish, rules)]
 
 
 def _offers(
@@ -224,14 +225,14 @@ def _offers(
             restaurant,
             dish,
             None if travel is None else eta_minutes([dish.prep_minutes], travel),
-            [Notice(code=block.code, message=block.message) for block in blocks(dish, rules)],
+            food_problems(dish, rules),
             not_available,
         )
         for dish in dishes
     ]
 
 
-def _restaurant_fields(restaurant: Restaurant, profile: Profile) -> dict[str, Any]:
+def restaurant_fields(restaurant: Restaurant, profile: Profile) -> dict[str, Any]:
     return {
         "id": restaurant.id,
         "name": restaurant.name,
@@ -418,7 +419,7 @@ async def search_restaurants(database: Database, user_id: UUID, data: SearchInpu
     return SearchResult(
         restaurants=[
             FoundRestaurant(
-                **_restaurant_fields(offers[0].restaurant, profile),
+                **restaurant_fields(offers[0].restaurant, profile),
                 eta_minutes=min((o.eta for o in offers if o.eta is not None), default=None),
                 matching_dish_count=len(offers),
                 matching_dishes=[offer.view() for offer in _varied(offers)],
@@ -460,7 +461,7 @@ async def get_menu(
         offers, _ = _find_words(offers, query)
     views = [offer.view() for offer in offers]
     return MenuResult(
-        restaurant=RestaurantView(**_restaurant_fields(restaurant, profile)),
+        restaurant=RestaurantView(**restaurant_fields(restaurant, profile)),
         dishes=[view for view in views if view.orderable or not orderable_only],
         constraints_applied=_constraints(profile, rules, City(profile.city)),
         warnings=restaurant_problems(restaurant, profile) + unverified_warnings(rules),

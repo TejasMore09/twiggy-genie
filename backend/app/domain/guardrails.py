@@ -39,6 +39,14 @@ class EatingRules:
         )
 
 
+def unverified_message(rules: EatingRules) -> str:
+    """Empty if the menu data tracks every allergen the user named."""
+    if not rules.unverified_allergens:
+        return ""
+    names = ", ".join(sorted(rules.unverified_allergens))
+    return f"The menu data does not track {names}, so no dish can be confirmed free of it."
+
+
 class BlockCode(StrEnum):
     ALLERGEN_CONFLICT = "ALLERGEN_CONFLICT"
     DIET_CONFLICT = "DIET_CONFLICT"

@@ -14,6 +14,14 @@ STATUS = {
     "FORBIDDEN": 403,
     "NOT_FOUND": 404,
     "RESTAURANT_NOT_FOUND": 404,
+    "DISH_NOT_FOUND": 404,
+    "DISH_NOT_IN_CART": 404,
+    "INVALID_QUANTITY": 422,
+    # The request makes sense, but not for this user, restaurant or cart right now.
+    "ALLERGEN_CONFLICT": 409,
+    "DIET_CONFLICT": 409,
+    "RESTAURANT_CLOSED": 409,
+    "CART_RESTAURANT_CONFLICT": 409,
     "EMAIL_TAKEN": 409,
     "RATE_LIMITED": 429,
 }

@@ -219,3 +219,10 @@ async def test_password_guessing_is_slowed_down(client: httpx2.AsyncClient) -> N
     # Another account is not affected.
     login["email"] = new_email()
     assert (await client.post("/api/auth/login", json=login)).status_code == 401
+
+
+async def test_a_character_postgres_cannot_store_is_a_clear_error(
+    client: httpx2.AsyncClient,
+) -> None:
+    reply = await sign_up(client, new_email(), address_line="12\x00, MG Road")
+    assert (reply.status_code, reply.json()["code"]) == (422, "INVALID_ARGUMENT")
