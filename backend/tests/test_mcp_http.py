@@ -30,7 +30,7 @@ def token(live_url: str) -> str:
 def test_healthz_needs_no_token(live_url: str) -> None:
     response = httpx2.get(f"{live_url}/healthz")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.json() == {"status": "ok", "commit": "local"}
 
 
 @pytest.mark.parametrize(

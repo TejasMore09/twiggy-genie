@@ -35,3 +35,9 @@ def test_layer_imports(layer: str) -> None:
         for name in imports(path):
             for banned in FORBIDDEN[layer]:
                 assert name != banned and not name.startswith(f"{banned}."), f"{path.name}: {name}"
+
+
+@pytest.mark.parametrize("path", sorted((APP.parent / "evals").glob("*.py")), ids=lambda p: p.name)
+def test_evals_judge_from_outside(path: Path) -> None:
+    """If the graders used our own rules, a mistake in a rule would grade itself as right."""
+    assert not [name for name in imports(path) if name == "app" or name.startswith("app.")]

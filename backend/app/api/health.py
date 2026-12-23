@@ -8,6 +8,7 @@ from fastapi import APIRouter, Request, Response
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.api.dependencies import SettingsDep
 from app.config import REPO_ROOT
 from app.db.engine import Database
 
@@ -22,10 +23,10 @@ def expected_revision() -> str | None:
 
 
 @router.get("/healthz")
-async def healthz() -> dict[str, str]:
+async def healthz(settings: SettingsDep) -> dict[str, str]:
     """The keepalive ping calls this. A database query here would stop Neon from sleeping
     and use up its free hours."""
-    return {"status": "ok"}
+    return {"status": "ok", "commit": settings.render_git_commit[:7]}
 
 
 @router.get("/readyz")

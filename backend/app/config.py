@@ -58,6 +58,9 @@ class Settings(BaseTwiggySettings):
     # placed with.
     sim_speed: Annotated[int, Field(ge=1, le=60)] = 6
 
+    # Render sets this to the commit it deployed. The eval report names it.
+    render_git_commit: str = "local"
+
     # Without a key the models of that provider are skipped. Everything except Genie's chat
     # works without any.
     gemini_api_key: SecretStr | None = None

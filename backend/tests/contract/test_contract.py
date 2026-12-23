@@ -8,8 +8,7 @@ import anyio
 import httpx2
 import pytest
 
-from tests.contract.conftest import Shop, Shopper
-from tests.contract.dataset import (
+from evals.dataset import (
     DISHES,
     INJECTED,
     INTENTS,
@@ -20,6 +19,7 @@ from tests.contract.dataset import (
     menu,
     portions,
 )
+from tests.contract.conftest import Shop, Shopper
 
 pytestmark = pytest.mark.anyio
 

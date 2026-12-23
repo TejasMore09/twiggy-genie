@@ -1,11 +1,14 @@
-"""The dataset as the organisers wrote it, and the food rules written a second time."""
+"""The dataset as the organisers wrote it, and the food rules written a second time.
+
+The evals and the contract suite judge every answer with this, and never with code from `app`.
+"""
 
 import json
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
-DATA = Path(__file__).resolve().parents[3] / "data"
+DATA = Path(__file__).resolve().parents[2] / "data"
 Row = dict[str, Any]
 
 
