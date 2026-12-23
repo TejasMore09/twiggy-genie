@@ -5,6 +5,8 @@ The answer must always be "not found", never "forbidden", so that ids cannot be 
 
 import re
 from collections.abc import Awaitable, Callable
+from typing import Any
+from uuid import UUID
 
 import httpx2
 import pytest
@@ -12,10 +14,15 @@ from fastapi import FastAPI
 from mcp import Client
 
 from app.config import Settings
+from app.db.engine import Database
+from app.identity import acting_as
 from app.main import create_app
-from app.mcp_server.auth import ApiTokenVerifier
 from app.mcp_server.server import create_mcp_server
+from app.services.checkout import preview_order
 from tests.test_accounts import new_email, sign_up
+from tests.test_cart import change
+from tests.test_catalog import user
+from tests.test_checkout import DOSA
 from tests.test_tokens import create_token
 
 pytestmark = pytest.mark.anyio
@@ -29,7 +36,18 @@ async def token_of_b(client: httpx2.AsyncClient) -> str:
 ROUTES: dict[str, Callable[[httpx2.AsyncClient], Awaitable[str]]] = {
     "DELETE /api/tokens/{token_id}": token_of_b,
 }
-TOOLS: set[str] = set()
+
+
+async def confirmation_of(database: Database, user_id: UUID) -> dict[str, Any]:
+    await change(database, user_id, DOSA)
+    preview = await preview_order(database, user_id)
+    return {"confirmation_id": preview.confirmation_id}
+
+
+# How user B gets the arguments of a tool, and the error user A must see.
+TOOLS: dict[str, tuple[Callable[[Database, UUID], Awaitable[dict[str, Any]]], str]] = {
+    "place_order": (confirmation_of, "CONFIRMATION_INVALID"),
+}
 # Restaurants and dishes are the same for everyone.
 PUBLIC_IDS = {"restaurant_id", "dish_id", "replace_dish_id"}
 
@@ -53,6 +71,23 @@ async def test_another_users_id_is_not_found(client: httpx2.AsyncClient, route: 
     assert (await client.request(method, url)).is_success
 
 
+@pytest.mark.parametrize("tool", TOOLS)
+async def test_another_users_id_is_not_found_by_a_tool(
+    settings: Settings, database: Database, tool: str
+) -> None:
+    get_arguments, code = TOOLS[tool]
+    owner, stranger = await user(database), await user(database)
+    arguments = await get_arguments(database, owner)
+    mcp = create_mcp_server(settings, database)
+    for caller in (stranger, owner):
+        with acting_as(caller):
+            async with Client(mcp) as client:
+                result = await client.call_tool(tool, arguments)
+        # It was a real id: its owner can still use it.
+        assert result.is_error == (caller == stranger)
+        assert (code in str(result.content)) == (caller == stranger)
+
+
 async def test_every_route_with_an_id_is_covered(settings: Settings) -> None:
     app: FastAPI = create_app(settings)
     paths = app.openapi()["paths"]
@@ -66,16 +101,15 @@ async def test_every_route_with_an_id_is_covered(settings: Settings) -> None:
     assert with_id == set(ROUTES)
 
 
-async def test_every_tool_with_a_private_id_is_covered(settings: Settings) -> None:
-    app = create_app(settings)
-    mcp = create_mcp_server(settings, ApiTokenVerifier(app.state.database))
-    async with Client(mcp) as client:
+async def test_every_tool_with_a_private_id_is_covered(
+    settings: Settings, database: Database
+) -> None:
+    async with Client(create_mcp_server(settings, database)) as client:
         tools = (await client.list_tools()).tools
-    await app.state.database.close()
     with_id = {
         tool.name
         for tool in tools
         for name in tool.input_schema.get("properties", {})
         if name.endswith("_id") and name not in PUBLIC_IDS
     }
-    assert with_id == TOOLS
+    assert with_id == set(TOOLS)

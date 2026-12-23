@@ -19,7 +19,8 @@ ALEMBIC = Config(REPO_ROOT / "backend" / "alembic.ini")
 SERVER = make_url(
     os.environ.get("TEST_DATABASE_URL", "postgresql://postgres@127.0.0.1:25432/postgres")
 )
-NAME = "twiggy_test"
+# Another name lets two test runs use the same server at the same time.
+NAME = os.environ.get("TEST_DATABASE_NAME", "twiggy_test")
 
 
 @dataclass(frozen=True)

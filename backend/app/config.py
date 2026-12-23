@@ -5,9 +5,9 @@ become part of an API key or URL and fail in confusing ways.
 """
 
 from pathlib import Path
-from typing import Any, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import SecretStr, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -53,6 +53,10 @@ class Settings(BaseTwiggySettings):
 
     # Origin of the web app. Browsers calling /mcp from any other origin are rejected.
     web_origin: str = "http://localhost:3000"
+
+    # How many delivery minutes pass in one real minute. Each order keeps the speed it was
+    # placed with.
+    sim_speed: Annotated[int, Field(ge=1, le=60)] = 6
 
     @model_validator(mode="after")
     def check_required(self) -> Self:

@@ -38,7 +38,10 @@ def confirmation(user_id: UUID, cart_id: UUID, **changes: Any) -> OrderConfirmat
     values: dict[str, Any] = {
         "id": f"conf_{uuid4().hex}",
         "cart_hash": "hash",
+        "subtotal_paise": 34300,
+        "discount_paise": 0,
         "total_paise": 34300,
+        "payment_method": "pay_on_delivery",
         "stage": 1,
         "expires_at": NOW + timedelta(minutes=10),
     }
@@ -51,7 +54,10 @@ def order(user_id: UUID, confirmation_id: str) -> Order:
         user_id=user_id,
         restaurant_id="R001",
         confirmation_id=confirmation_id,
+        subtotal_paise=34300,
+        discount_paise=0,
         total_paise=34300,
+        payment_method="pay_on_delivery",
         address_snapshot={"line": "MG Road"},
         prep_minutes=10,
         travel_minutes=20,

@@ -40,3 +40,10 @@ class Allergen(StrEnum):
     SHELLFISH = "shellfish"
     SOY = "soy"
     TREE_NUT = "tree_nut"
+
+
+class PaymentMethod(StrEnum):
+    """Only a label on the order. Nothing is ever charged."""
+
+    PAY_ON_DELIVERY = "pay_on_delivery"
+    UPI_DEMO = "upi_demo"

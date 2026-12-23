@@ -3,7 +3,6 @@
 from uuid import UUID
 
 from mcp.server import MCPServer
-from mcp.server.auth.provider import TokenVerifier
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
@@ -12,17 +11,20 @@ from pydantic import AnyHttpUrl, BaseModel
 from starlette.applications import Starlette
 
 from app.config import Settings
+from app.db.engine import Database
 from app.identity import NotAuthenticatedError, require_user_id
+from app.mcp_server.auth import ApiTokenVerifier
+from app.mcp_server.tools import add_tools
 
 
 class WhoAmI(BaseModel):
     user_id: UUID
 
 
-def create_mcp_server(settings: Settings, token_verifier: TokenVerifier) -> MCPServer:
+def create_mcp_server(settings: Settings, database: Database) -> MCPServer:
     mcp = MCPServer(
         "Twiggy",
-        token_verifier=token_verifier,
+        token_verifier=ApiTokenVerifier(database),
         auth=AuthSettings(
             # The SDK requires an issuer, but we have no OAuth server. With no
             # resource_server_url it publishes no OAuth metadata, so clients are not
@@ -44,6 +46,7 @@ def create_mcp_server(settings: Settings, token_verifier: TokenVerifier) -> MCPS
         except NotAuthenticatedError as error:
             raise ToolError("Not authenticated.") from error
 
+    add_tools(mcp, database, settings)
     return mcp
 
 

@@ -52,6 +52,39 @@ async def check_mcp_tool(http: httpx2.AsyncClient, api: str) -> bool:
     return report("MCP tool call", not result.is_error, f"tools {names}")
 
 
+async def check_order(http: httpx2.AsyncClient, api: str) -> bool:
+    """Order over budget: the first yes must not be enough, and the second one must be."""
+    profile = {"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}
+    token = (await http.post(f"{api}/api/eval/token", json=profile)).json().get("token", "")
+    # Two Mysore Masala Dosas for 272 rupees each.
+    cart = await http.post(
+        f"{api}/api/cart/items",
+        json={"dish_id": "D2114", "quantity": 2},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    if cart.status_code != 200:
+        return report("Order with two confirmations", False, f"cart: HTTP {cart.status_code}")
+    seen = []
+    try:
+        async with Client(f"{api}/mcp", auth=BearerAuth(token)) as client:
+            made_up = await client.call_tool("place_order", {"confirmation_id": "conf_made_up"})
+            reply = await client.call_tool("preview_order")
+            for _ in range(2):
+                shown = reply.structured_content or {}
+                arguments = {"confirmation_id": shown.get("confirmation_id")}
+                reply = await client.call_tool("place_order", arguments)
+                seen.append((reply.structured_content or {}).get("status"))
+    except Exception as error:  # the SDK wraps HTTP errors in several exception types
+        return report("Order with two confirmations", False, type(error).__name__)
+    order = (reply.structured_content or {}).get("order") or {}
+    passed = (
+        made_up.is_error
+        and seen == ["reconfirmation_required", "placed"]
+        and order.get("total") == 544
+    )
+    return report("Order with two confirmations", passed, f"{seen}, total {order.get('total')}")
+
+
 async def check_stream(http: httpx2.AsyncClient, web: str, ticks: int) -> bool:
     """One event is sent per second, so buffering shows up as events arriving together."""
     arrivals: list[float] = []
@@ -81,6 +114,7 @@ async def main(api: str, web: str, long: bool) -> bool:
             await check_status(http, "MCP refuses a missing token", "POST", f"{api}/mcp", 401),
             await check_status(http, "No OAuth metadata", "GET", metadata, 404),
             await check_mcp_tool(http, api),
+            await check_order(http, api),
             await check_status(http, "Web page loads", "GET", web, 200),
             await check_status(http, "Web app reaches the API", "GET", f"{web}/healthz", 200),
             await check_stream(http, web, 8),

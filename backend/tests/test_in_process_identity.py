@@ -11,7 +11,6 @@ from mcp.server import MCPServer
 from app.config import Settings
 from app.db.engine import Database
 from app.identity import acting_as
-from app.mcp_server.auth import ApiTokenVerifier
 from app.mcp_server.server import create_mcp_server
 
 pytestmark = pytest.mark.anyio
@@ -19,7 +18,7 @@ pytestmark = pytest.mark.anyio
 
 @pytest.fixture
 def mcp(settings: Settings, database: Database) -> MCPServer:
-    return create_mcp_server(settings, ApiTokenVerifier(database))
+    return create_mcp_server(settings, database)
 
 
 async def test_identity_reaches_the_tool(mcp: MCPServer) -> None:

@@ -60,6 +60,34 @@ class InvalidQuantityError(ServiceError):
     code = "INVALID_QUANTITY"
 
 
+class CartEmptyError(ServiceError):
+    code = "CART_EMPTY"
+
+
+class CartChangedError(ServiceError):
+    """The cart, prices, address or food rules are not what the user saw in the preview."""
+
+    code = "CART_CHANGED"
+
+
+class MaxTotalExceededError(ServiceError):
+    code = "MAX_TOTAL_EXCEEDED"
+
+
+class OutOfDeliveryAreaError(ServiceError):
+    code = "OUT_OF_DELIVERY_AREA"
+
+
+class ConfirmationInvalidError(ServiceError):
+    """Made up, or another user's. The answer is the same, so that ids cannot be probed."""
+
+    code = "CONFIRMATION_INVALID"
+
+
+class ConfirmationExpiredError(ServiceError):
+    code = "CONFIRMATION_EXPIRED"
+
+
 class EmailTakenError(ServiceError):
     code = "EMAIL_TAKEN"
 

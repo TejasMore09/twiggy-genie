@@ -1,6 +1,7 @@
 """The user's cart. Every dish is checked against the user's food rules before it goes in."""
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 from enum import StrEnum
 from typing import Annotated
 from uuid import UUID, uuid4
@@ -12,9 +13,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.engine import Database
 from app.db.models import Cart, CartItem, Dish, Profile, Restaurant
-from app.domain.checkout import second_confirmation_reasons
+from app.domain.checkout import Reason, second_confirmation_reasons
 from app.domain.eta import eta_minutes
 from app.domain.guardrails import EatingRules
+from app.domain.pricing import Bill, bill
 from app.domain.vocabulary import VegType
 from app.services.catalog import (
     Notice,
@@ -104,6 +106,9 @@ class CartView(BaseModel):
     cart_id: UUID | None
     restaurant: RestaurantView | None
     items: list[CartLine]
+    subtotal: int
+    discount: int
+    # What the user pays.
     total: int
     currency: str = "INR"
     budget: int | None
@@ -163,7 +168,7 @@ def _check_dish(dish: Dish, restaurant: Restaurant, rules: EatingRules) -> None:
         )
 
 
-async def _active_cart(session: AsyncSession, user_id: UUID, *, lock: bool = False) -> Cart | None:
+async def active_cart(session: AsyncSession, user_id: UUID, *, lock: bool = False) -> Cart | None:
     query = select(Cart).where(Cart.user_id == user_id, Cart.status == "active")
     found: Cart | None = await session.scalar(query.with_for_update() if lock else query)
     return found
@@ -171,7 +176,7 @@ async def _active_cart(session: AsyncSession, user_id: UUID, *, lock: bool = Fal
 
 async def lock_cart(session: AsyncSession, user_id: UUID) -> Cart:
     """The user's cart, created if needed. Changes to one cart wait here for each other."""
-    while (cart := await _active_cart(session, user_id, lock=True)) is None:
+    while (cart := await active_cart(session, user_id, lock=True)) is None:
         # Two requests may both get here. The unique index lets only one row in, and the
         # other request then finds that row.
         await session.execute(
@@ -184,65 +189,97 @@ async def lock_cart(session: AsyncSession, user_id: UUID) -> Cart:
     return cart
 
 
-async def _to_view(
-    session: AsyncSession, profile: Profile, rules: EatingRules, cart: Cart | None
-) -> CartView:
-    restaurant = None
-    lines: list[tuple[CartItem, Dish]] = []
-    if cart is not None and cart.restaurant_id is not None:
-        restaurant = await session.get_one(Restaurant, cart.restaurant_id)
-        rows = await session.execute(
-            select(CartItem, Dish)
-            .join(Dish, Dish.id == CartItem.dish_id)
-            .where(CartItem.cart_id == cart.id)
-            .order_by(CartItem.id)
-        )
-        lines = [(item, dish) for item, dish in rows]
+@dataclass(frozen=True)
+class CartContents:
+    """A cart as it is stored, with everything needed to price and check it."""
 
-    total_paise = sum(item.quantity * dish.price_paise for item, dish in lines)
-    travel = travel_to(restaurant, profile) if restaurant else None
-    warnings: list[Notice] = []
-    if restaurant is not None:
-        warnings = restaurant_problems(restaurant, profile) + [
-            Notice(code=reason.code, message=reason.message)
-            for reason in second_confirmation_reasons(total_paise, profile.budget_paise, rules)
-        ]
-    return CartView(
-        cart_id=cart.id if cart else None,
-        restaurant=RestaurantView(**restaurant_fields(restaurant, profile)) if restaurant else None,
-        items=[
-            CartLine(
-                dish_id=dish.id,
-                name=dish.name,
-                quantity=item.quantity,
-                unit_price=dish.price_paise // 100,
-                line_total=item.quantity * dish.price_paise // 100,
-                veg_type=VegType(dish.veg_type),
-                jain_friendly=dish.jain_friendly,
-                spice_level=dish.spice_level,
-                allergens=dish.allergens,
-                prep_minutes=dish.prep_minutes,
-                blocked_reasons=food_problems(dish, rules),
-            )
-            for item, dish in lines
-        ],
-        total=total_paise // 100,
-        budget=profile.budget_paise // 100 if profile.budget_paise else None,
-        eta_minutes=None
-        if travel is None
-        else eta_minutes([dish.prep_minutes for _, dish in lines], travel),
-        delivery_address=DeliveryAddress(
-            address_line=profile.address_line, locality=profile.locality, city=profile.city
-        ),
-        warnings=warnings,
+    cart: Cart | None
+    restaurant: Restaurant | None
+    lines: list[tuple[CartItem, Dish]]
+    profile: Profile
+    rules: EatingRules
+
+    @property
+    def bill(self) -> Bill:
+        return bill((item.quantity, dish.price_paise) for item, dish in self.lines)
+
+    @property
+    def prep_minutes(self) -> list[int]:
+        return [dish.prep_minutes for _, dish in self.lines]
+
+    @property
+    def travel(self) -> int | None:
+        """None for an empty cart, or if the restaurant is in another city."""
+        return travel_to(self.restaurant, self.profile) if self.restaurant else None
+
+    @property
+    def second_confirmation_reasons(self) -> list[Reason]:
+        return second_confirmation_reasons(
+            self.bill.total_paise, self.profile.budget_paise, self.rules
+        )
+
+    def view(self) -> CartView:
+        profile, restaurant = self.profile, self.restaurant
+        travel = self.travel
+        warnings: list[Notice] = []
+        if restaurant is not None:
+            warnings = restaurant_problems(restaurant, profile) + [
+                Notice(code=reason.code, message=reason.message)
+                for reason in self.second_confirmation_reasons
+            ]
+        return CartView(
+            cart_id=self.cart.id if self.cart else None,
+            restaurant=RestaurantView(**restaurant_fields(restaurant, profile))
+            if restaurant
+            else None,
+            items=[
+                CartLine(
+                    dish_id=dish.id,
+                    name=dish.name,
+                    quantity=item.quantity,
+                    unit_price=dish.price_paise // 100,
+                    line_total=item.quantity * dish.price_paise // 100,
+                    veg_type=VegType(dish.veg_type),
+                    jain_friendly=dish.jain_friendly,
+                    spice_level=dish.spice_level,
+                    allergens=dish.allergens,
+                    prep_minutes=dish.prep_minutes,
+                    blocked_reasons=food_problems(dish, self.rules),
+                )
+                for item, dish in self.lines
+            ],
+            subtotal=self.bill.subtotal_paise // 100,
+            discount=self.bill.discount_paise // 100,
+            total=self.bill.total_paise // 100,
+            budget=profile.budget_paise // 100 if profile.budget_paise else None,
+            eta_minutes=None if travel is None else eta_minutes(self.prep_minutes, travel),
+            delivery_address=DeliveryAddress(
+                address_line=profile.address_line, locality=profile.locality, city=profile.city
+            ),
+            warnings=warnings,
+        )
+
+
+async def load_contents(
+    session: AsyncSession, profile: Profile, rules: EatingRules, cart: Cart | None
+) -> CartContents:
+    if cart is None or cart.restaurant_id is None:
+        return CartContents(cart, None, [], profile, rules)
+    rows = await session.execute(
+        select(CartItem, Dish)
+        .join(Dish, Dish.id == CartItem.dish_id)
+        .where(CartItem.cart_id == cart.id)
+        .order_by(CartItem.id)
     )
+    restaurant = await session.get_one(Restaurant, cart.restaurant_id)
+    return CartContents(cart, restaurant, [(item, dish) for item, dish in rows], profile, rules)
 
 
 async def view_cart(database: Database, user_id: UUID) -> CartView:
     async with database.for_user(user_id) as session:
         profile = await load_profile(session, user_id)
-        cart = await _active_cart(session, user_id)
-        return await _to_view(session, profile, eating_rules(profile), cart)
+        cart = await active_cart(session, user_id)
+        return (await load_contents(session, profile, eating_rules(profile), cart)).view()
 
 
 async def change_cart(database: Database, user_id: UUID, change: CartChange) -> CartView:
@@ -288,4 +325,4 @@ async def change_cart(database: Database, user_id: UUID, change: CartChange) -> 
                     CartItem(cart_id=cart.id, user_id=user_id, dish_id=dish_id, quantity=quantity)
                 )
         await session.flush()
-        return await _to_view(session, profile, rules, cart)
+        return (await load_contents(session, profile, rules, cart)).view()

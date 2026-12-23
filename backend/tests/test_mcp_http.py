@@ -67,8 +67,8 @@ async def test_client_lists_and_calls_tool(
 ) -> None:
     async with Client(f"{live_url}/mcp", auth=BearerAuth(token), mode=mode) as client:
         tools = (await client.list_tools()).tools
-        assert [tool.name for tool in tools] == ["whoami"]
-        assert tools[0].output_schema is not None
+        assert [tool.name for tool in tools] == ["whoami", "preview_order", "place_order"]
+        assert all(tool.output_schema is not None for tool in tools)
         result = await client.call_tool("whoami")
     assert not result.is_error
     async with database.without_user() as session:

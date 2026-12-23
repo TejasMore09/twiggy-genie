@@ -10,7 +10,6 @@ from app.api.errors import add_error_handlers
 from app.api.rate_limit import Limits
 from app.config import Settings
 from app.db.engine import Database, create_engine
-from app.mcp_server.auth import ApiTokenVerifier
 from app.mcp_server.server import create_mcp_http_app, create_mcp_server
 
 
@@ -18,7 +17,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     # This only prepares the pool. The first query opens the first connection.
     database = Database(create_engine(settings.database_url))
-    mcp = create_mcp_server(settings, ApiTokenVerifier(database))
+    mcp = create_mcp_server(settings, database)
     mcp_http_app = create_mcp_http_app(mcp, settings)
 
     @asynccontextmanager

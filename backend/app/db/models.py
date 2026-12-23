@@ -32,7 +32,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from app.domain.vocabulary import Allergen, City, Diet, VegType
+from app.domain.vocabulary import Allergen, City, Diet, PaymentMethod, VegType
 
 
 class Base(DeclarativeBase):
@@ -74,6 +74,13 @@ def _created_at() -> Mapped[datetime]:
 
 def _empty_list() -> Mapped[list[str]]:
     return mapped_column(server_default=text("'{}'"))
+
+
+def _total_adds_up() -> CheckConstraint:
+    return CheckConstraint(
+        "discount_paise >= 0 AND total_paise = subtotal_paise - discount_paise",
+        name="total_adds_up",
+    )
 
 
 # --- Accounts -----------------------------------------------------------------------------
@@ -256,6 +263,8 @@ class OrderConfirmation(Base):
             name="stage_has_parent",
         ),
         CheckConstraint("total_paise > 0", name="total_positive"),
+        _total_adds_up(),
+        _one_of("payment_method", PaymentMethod),
         Index(None, "user_id", "expires_at"),
     )
 
@@ -263,7 +272,10 @@ class OrderConfirmation(Base):
     user_id: Mapped[UUID]
     cart_id: Mapped[UUID]
     cart_hash: Mapped[str]
+    subtotal_paise: Mapped[int]
+    discount_paise: Mapped[int]
     total_paise: Mapped[int]
+    payment_method: Mapped[str]
     stage: Mapped[int] = mapped_column(SmallInteger)
     # Why a second confirmation is needed, for example OVER_BUDGET.
     reasons: Mapped[list[str]] = _empty_list()
@@ -286,6 +298,8 @@ class Order(Base):
         UniqueConstraint("confirmation_id"),
         UniqueConstraint("id", "user_id"),
         CheckConstraint("total_paise > 0", name="total_positive"),
+        _total_adds_up(),
+        _one_of("payment_method", PaymentMethod),
         CheckConstraint("prep_minutes > 0", name="prep_positive"),
         CheckConstraint("travel_minutes >= 0", name="travel_not_negative"),
         CheckConstraint("sim_speed > 0", name="sim_speed_positive"),
@@ -297,7 +311,10 @@ class Order(Base):
     user_id: Mapped[UUID]
     restaurant_id: Mapped[str] = mapped_column(ForeignKey("restaurants.id"))
     confirmation_id: Mapped[str]
+    subtotal_paise: Mapped[int]
+    discount_paise: Mapped[int]
     total_paise: Mapped[int]
+    payment_method: Mapped[str]
     address_snapshot: Mapped[dict[str, Any]]
     prep_minutes: Mapped[int] = mapped_column(SmallInteger)
     travel_minutes: Mapped[int] = mapped_column(SmallInteger)
