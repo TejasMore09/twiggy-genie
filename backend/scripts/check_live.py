@@ -82,7 +82,25 @@ async def check_order(http: httpx2.AsyncClient, api: str) -> bool:
         and seen == ["reconfirmation_required", "placed"]
         and order.get("total") == 544
     )
-    return report("Order with two confirmations", passed, f"{seen}, total {order.get('total')}")
+    if not report("Order with two confirmations", passed, f"{seen}, total {order.get('total')}"):
+        return False
+    return await check_tracking(http, api, token, order["id"])
+
+
+async def check_tracking(http: httpx2.AsyncClient, api: str, token: str, order_id: str) -> bool:
+    """The order that was just placed can still be cancelled, and the history shows that."""
+    http.headers["Authorization"] = f"Bearer {token}"
+    try:
+        url = f"{api}/api/orders/{order_id}"
+        tracked = (await http.get(url)).json()
+        cancelled = (await http.post(f"{url}/cancel")).json()
+        history = (await http.get(f"{api}/api/orders")).json()
+    finally:
+        del http.headers["Authorization"]
+    seen = [tracked.get("status"), cancelled.get("status")]
+    listed = [(order["id"], order["status"]) for order in history.get("orders", [])]
+    passed = seen[0] in ("PLACED", "ACCEPTED") and listed == [(order_id, "CANCELLED")]
+    return report("Track, cancel and history", passed, f"{seen}, {len(listed)} order in history")
 
 
 async def check_stream(http: httpx2.AsyncClient, web: str, ticks: int) -> bool:

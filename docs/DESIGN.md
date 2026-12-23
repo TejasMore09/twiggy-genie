@@ -375,7 +375,7 @@ An order stores `placed_at`, `prep_minutes`, `travel_minutes`, `sim_speed` and `
 ### 7.2 Cancel
 
 - Allowed in `PLACED` and `ACCEPTED`. From `PREPARING` onwards it returns `CANNOT_CANCEL` with the current status.
-- It is one conditional `UPDATE`, so a cancel racing the clock has one winner.
+- The order row is locked first and the time is read after that. A cancel that had to wait is judged by the moment it runs, and two cancels give one result.
 - Cancelling twice returns the same cancelled order. `CANCELLED` is final.
 
 ### 7.3 ETA

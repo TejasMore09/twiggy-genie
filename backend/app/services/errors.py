@@ -88,6 +88,14 @@ class ConfirmationExpiredError(ServiceError):
     code = "CONFIRMATION_EXPIRED"
 
 
+class OrderNotFoundError(ServiceError):
+    code = "ORDER_NOT_FOUND"
+
+
+class CannotCancelError(ServiceError):
+    code = "CANNOT_CANCEL"
+
+
 class EmailTakenError(ServiceError):
     code = "EMAIL_TAKEN"
 

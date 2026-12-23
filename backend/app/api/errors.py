@@ -17,6 +17,7 @@ STATUS = {
     "DISH_NOT_FOUND": 404,
     "DISH_NOT_IN_CART": 404,
     "CONFIRMATION_INVALID": 404,
+    "ORDER_NOT_FOUND": 404,
     "INVALID_QUANTITY": 422,
     # The request makes sense, but not for this user, restaurant or cart right now.
     "ALLERGEN_CONFLICT": 409,
@@ -28,6 +29,7 @@ STATUS = {
     "MAX_TOTAL_EXCEEDED": 409,
     "OUT_OF_DELIVERY_AREA": 409,
     "CONFIRMATION_EXPIRED": 409,
+    "CANNOT_CANCEL": 409,
     "EMAIL_TAKEN": 409,
     "RATE_LIMITED": 429,
 }

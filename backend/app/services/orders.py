@@ -1,17 +1,28 @@
-"""A placed order, as the web app and the MCP tools show it."""
+"""Placed orders: tracking, history and cancelling.
 
+The status is never stored. It is calculated from the time the order was placed, see
+`domain/lifecycle.py`.
+"""
+
+from collections.abc import Iterable, Sequence
 from datetime import datetime
+from uuid import UUID
 
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db.engine import Database
 from app.db.models import Order, OrderItem, Restaurant
 from app.domain.lifecycle import Lifecycle, OrderStatus, simulation_note
 from app.domain.vocabulary import PaymentMethod
 from app.services.cart import DeliveryAddress
+from app.services.clock import utc_now
+from app.services.errors import CannotCancelError, OrderNotFoundError
 
 PAYMENT_NOTE = "Demo: no real payment is taken."
+# The id only decides between two orders of the same moment.
+NEWEST_FIRST = (Order.placed_at.desc(), Order.id.desc())
 
 
 class OrderRestaurant(BaseModel):
@@ -56,18 +67,28 @@ class OrderView(BaseModel):
     simulation_note: str
 
 
-async def order_view(session: AsyncSession, order: Order, now: datetime) -> OrderView:
-    restaurant = await session.get_one(Restaurant, order.restaurant_id)
-    items = await session.scalars(
-        select(OrderItem).where(OrderItem.order_id == order.id).order_by(OrderItem.id)
-    )
-    lifecycle = Lifecycle(
+class OrderPage(BaseModel):
+    """Newest first."""
+
+    orders: list[OrderView]
+    # Ask for the orders before this one to get the next page. None on the last page.
+    next_before: str | None
+
+
+def lifecycle_of(order: Order) -> Lifecycle:
+    return Lifecycle(
         placed_at=order.placed_at,
         prep_minutes=order.prep_minutes,
         travel_minutes=order.travel_minutes,
         sim_speed=order.sim_speed,
         cancelled_at=order.cancelled_at,
     )
+
+
+def _to_view(
+    order: Order, items: Iterable[OrderItem], restaurant: Restaurant, now: datetime
+) -> OrderView:
+    lifecycle = lifecycle_of(order)
     return OrderView(
         id=order.id,
         status=lifecycle.status(now),
@@ -98,3 +119,86 @@ async def order_view(session: AsyncSession, order: Order, now: datetime) -> Orde
         simulation_speed=order.sim_speed,
         simulation_note=simulation_note(order.sim_speed),
     )
+
+
+async def _views(session: AsyncSession, orders: Sequence[Order], now: datetime) -> list[OrderView]:
+    """Two queries, however many orders there are."""
+    items: dict[str, list[OrderItem]] = {order.id: [] for order in orders}
+    for item in await session.scalars(
+        select(OrderItem).where(OrderItem.order_id.in_(items)).order_by(OrderItem.id)
+    ):
+        items[item.order_id].append(item)
+    places = select(Restaurant).where(Restaurant.id.in_({order.restaurant_id for order in orders}))
+    restaurants = {row.id: row for row in await session.scalars(places)}
+    return [
+        _to_view(order, items[order.id], restaurants[order.restaurant_id], now) for order in orders
+    ]
+
+
+async def order_view(session: AsyncSession, order: Order, now: datetime) -> OrderView:
+    return (await _views(session, [order], now))[0]
+
+
+def _not_found() -> OrderNotFoundError:
+    return OrderNotFoundError(
+        "There is no order with this id.", "Leave the id out to get the user's latest order."
+    )
+
+
+async def track_order(database: Database, user_id: UUID, order_id: str | None = None) -> OrderView:
+    """One order as it is now. Without an id, the latest one."""
+    query = select(Order).where(Order.user_id == user_id)
+    if order_id is not None:
+        query = query.where(Order.id == order_id)
+    async with database.for_user(user_id) as session:
+        order = await session.scalar(query.order_by(*NEWEST_FIRST).limit(1))
+        if order is None and order_id is None:
+            raise OrderNotFoundError("The user has not ordered anything yet.")
+        if order is None:
+            raise _not_found()
+        return await order_view(session, order, utc_now())
+
+
+async def list_orders(
+    database: Database, user_id: UUID, limit: int = 10, before: str | None = None
+) -> OrderPage:
+    """`before` is an order id, so an order placed meanwhile does not shift the pages."""
+    query = select(Order).where(Order.user_id == user_id)
+    async with database.for_user(user_id) as session:
+        if before is not None:
+            last = await session.scalar(query.where(Order.id == before))
+            if last is None:
+                raise _not_found()
+            query = query.where(tuple_(Order.placed_at, Order.id) < (last.placed_at, last.id))
+        # One more than asked for shows whether there is another page.
+        found = (await session.scalars(query.order_by(*NEWEST_FIRST).limit(limit + 1))).all()
+        page = found[:limit]
+        return OrderPage(
+            orders=await _views(session, page, utc_now()),
+            next_before=page[-1].id if len(found) > limit else None,
+        )
+
+
+async def cancel_order(database: Database, user_id: UUID, order_id: str) -> OrderView:
+    """Works until the kitchen starts. Cancelling twice gives the same cancelled order."""
+    async with database.for_user(user_id) as session:
+        # The time is read after the lock, so a request that had to wait is judged by the
+        # moment it is handled.
+        order = await session.scalar(
+            select(Order).where(Order.id == order_id, Order.user_id == user_id).with_for_update()
+        )
+        if order is None:
+            raise _not_found()
+        now = utc_now()
+        lifecycle = lifecycle_of(order)
+        if order.cancelled_at is None:
+            if not lifecycle.can_cancel(now):
+                raise CannotCancelError(
+                    f"The order is already {lifecycle.status(now)}. It could only be cancelled "
+                    "until the kitchen started.",
+                    "Call track_order to see when it arrives.",
+                )
+            # Another server's clock may run slightly behind the one that placed the order.
+            order.cancelled_at = max(now, order.placed_at)
+            await session.flush()
+        return await order_view(session, order, now)
