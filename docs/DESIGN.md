@@ -40,7 +40,7 @@ Facts marked **[verified]** were checked against the dataset or the vendor's cur
 | G2 | Preference memory from past orders | `memory` query over orders | Test: 3 seeded orders lead to the right "usual"; a stale usual that breaks a new allergen is not offered |
 | G3 | Live order tracking in the chat | `orders/events` SSE | Fake-clock stream test; manual demo |
 | Bonus | Hinglish | Interpreter prompt and yes/no word list | 8 Hinglish scripts in `evals/extra/` |
-| Bonus | Voice | Browser Web Speech API (in and out) | Manual check in Chrome |
+| Bonus | Voice | Groq Whisper (speech to text) and Orpheus (text to speech), §9.7 | Manual check in Chrome and on a phone |
 | Bonus | Time-of-day suggestions | Code rule on the IST hour, shown as starter chips | Unit test |
 | Contract | `POST /api/eval/token` | `api/accounts.py`, `services/accounts.py` | Contract test, including aliases and a missing budget |
 
@@ -263,7 +263,7 @@ It is needed when any of these is true, and all reasons are combined into **one*
 |---|---|
 | `OVER_BUDGET` | Not placed yet. Total ₹686 exceeds the user's budget ₹500. Ask the user to confirm, then call place_order with confirmation_id `conf_…`. |
 | `HIGH_VALUE` | Not placed yet. Total ₹2,280 is above ₹2,000. Ask the user to confirm, then call place_order with confirmation_id `conf_…`. |
-| `UNVERIFIED_ALLERGEN` | Not placed yet. The menu data does not track sesame, so we cannot check for it. Ask the user to confirm, then call place_order with confirmation_id `conf_…`. |
+| `UNVERIFIED_ALLERGEN` | Not placed yet. The menu data does not track sesame, so no dish can be confirmed free of it. Ask the user to confirm, then call place_order with confirmation_id `conf_…`. |
 
 With several reasons, the middle sentences are joined and the instruction appears once. The text is built from numbers and our own words only, never from restaurant text.
 
@@ -410,10 +410,10 @@ Shared rules:
 
 | Tool | Input | Output | Main errors | Annotations |
 |---|---|---|---|---|
-| `search_restaurants` | `query?`, `cuisine?`, `city?`, `veg_only?`, `max_price?`, `min_rating?`, `max_eta_minutes?`, `min_spice?`, `max_spice?`, `exclude_allergens?`, `include_closed=false`, `sort?`, `limit=5` (max 10) | `restaurants[]` {id, name, city, cuisine, summary, rating, is_open, open_hours, eta_minutes, `matching_dishes[≤3]`}, `constraints_applied`, `no_match_reason?`, `available_cuisines?`, `blocked_matches?` | `INVALID_ARGUMENT` | read-only, idempotent |
-| `get_menu` | `restaurant_id`, `query?`, `orderable_only=false` | `restaurant`, `dishes[]` {id, name, veg_type, jain_friendly, spice_level, allergens, price, prep_minutes, rating, `orderable`, `blocked_reasons[]`} | `RESTAURANT_NOT_FOUND` | read-only, idempotent |
-| `add_to_cart` | `dish_id`, `quantity=1` (0 to 50), `mode="add"\|"set"`, `replace_dish_id?`, `replace_cart=false`, `exclude_allergens?` | `Cart` | `DISH_NOT_FOUND`, `ALLERGEN_CONFLICT`, `DIET_CONFLICT`, `RESTAURANT_CLOSED`, `CART_RESTAURANT_CONFLICT`, `INVALID_QUANTITY` | write, not destructive |
-| `view_cart` | none | `Cart` {cart_id, restaurant, items[], total, eta_minutes, warnings[]} | none (an empty cart is valid) | read-only, idempotent |
+| `search_restaurants` | `query?`, `cuisine?`, `city?`, `veg_only?`, `max_price?`, `min_rating?`, `max_eta_minutes?`, `min_spice?`, `max_spice?`, `exclude_allergens?`, `include_closed=false`, `sort?`, `limit=5` (max 10) | `restaurants[]` {id, name, city, cuisine, summary, rating, is_open, open_hours, travel_minutes, eta_minutes, matching_dish_count, `matching_dishes[≤3]`}, `total_restaurants`, `constraints_applied`, `warnings[]`, `no_match_reason?`, `available_cuisines?`, `blocked_matches?` | `INVALID_ARGUMENT` | read-only, idempotent |
+| `get_menu` | `restaurant_id`, `query?`, `orderable_only=false` | `restaurant`, `dishes[]` {id, name, veg_type, jain_friendly, spice_level, allergens, price, prep_minutes, rating, eta_minutes, `orderable`, `blocked_reasons[]`}, `constraints_applied`, `warnings[]` | `RESTAURANT_NOT_FOUND` | read-only, idempotent |
+| `add_to_cart` | `dish_id`, `quantity?` (0 to 50), `mode="add"\|"set"`, `replace_dish_id?`, `replace_cart=false`, `exclude_allergens?` | `Cart` | `DISH_NOT_FOUND`, `DISH_NOT_IN_CART`, `ALLERGEN_CONFLICT`, `DIET_CONFLICT`, `RESTAURANT_CLOSED`, `CART_RESTAURANT_CONFLICT`, `INVALID_QUANTITY` | write, not destructive |
+| `view_cart` | none | `Cart` {cart_id, restaurant, items[], total, currency, budget, eta_minutes, delivery_address, warnings[]} | none (an empty cart is valid) | read-only, idempotent |
 | `preview_order` | `max_total?` | `confirmation_id`, `expires_at`, `cart`, `total`, `eta_minutes`, `delivery_address`, `needs_second_confirmation`, `reasons[]`, `message` | `CART_EMPTY`, `MAX_TOTAL_EXCEEDED`, `OUT_OF_DELIVERY_AREA`, `RESTAURANT_CLOSED`, guardrail errors | write (saves a confirmation), not destructive |
 | `place_order` | `confirmation_id` | `status: "placed"` with `order`, or `status: "reconfirmation_required"` with `confirmation_id`, `reasons[]`, `message` (`isError: false` in both cases); plus `idempotent_replay` | `CONFIRMATION_INVALID`, `CONFIRMATION_EXPIRED`, `CART_CHANGED`, `RESTAURANT_CLOSED`, guardrail errors | **destructive**, idempotent |
 | `track_order` | `order_id?` (latest if omitted) | `Order` {id, status, items[], total, placed_at, eta_minutes, minutes_remaining, timeline[], can_cancel, `simulation_speed`, `simulation_note`} | `ORDER_NOT_FOUND` | read-only, idempotent |
@@ -421,7 +421,9 @@ Shared rules:
 
 `openWorldHint` is false for all of them.
 
-- **Edits without extra tools.** "Make it two" is `mode="set", quantity=2`. Remove is `set` with 0. A swap is `replace_dish_id`, done in one transaction, so a rejected swap leaves the original dish in place.
+- **Edits without extra tools.** "Make it two" is `mode="set", quantity=2`. Remove is `set` with 0. A swap is `replace_dish_id`, done in one transaction, so a rejected swap leaves the original dish in place. `quantity` is 1 if left out, or for a swap the quantity of the dish that is replaced.
+- **A forbidden dish can always be removed.** Food rules and the closed check apply to what goes in, never to what comes out.
+- **Food rules are checked before the restaurant conflict**, so nobody is asked to empty a cart for a dish they cannot have.
 - **One restaurant per cart.** Adding from a second restaurant returns `CART_RESTAURANT_CONFLICT`. The assistant must ask, then pass `replace_cart=true`.
 - **Honest empty results.** `no_match_reason` separates "no Biryani restaurants in Pune" from "12 dishes match but all contain soy". Without it, assistants invent alternatives.
 
@@ -511,29 +513,53 @@ If the LLM thinks the user agreed but the word list does not, Genie asks them to
 
 ### 9.5 Models, limits and cost
 
-| Order | Model | Free-tier facts |
-|---|---|---|
-| 1 | `gemini-3.5-flash-lite` | Free tier available and supports function calling. Paid price $0.30 in, $2.50 out per million tokens **[verified]**. Exact free limits are shown only in your AI Studio account |
-| 2 | `gemini-3.1-flash-lite` | Limits vary by model, so it may have its own allowance. **[spike]** |
-| 3 | Groq `openai/gpt-oss-120b` | **10 requests/min, 100/day, 8K tokens/min, 200K/day** **[verified]** |
+Free-tier limits, read from the project's own AI Studio and Groq consoles on 23 Dec 2026:
 
-- Groq's free allowance is about 30 Genie turns a day. It covers short outages, not a whole demo day or an eval run.
+| Order | Model | Requests/min | Requests/day | Tokens/min | Tokens/day |
+|---|---|---|---|---|---|
+| 1 | `gemini-3.5-flash-lite` | 15 | 500 | 250K | not listed |
+| 2 | `gemini-3.1-flash-lite` | 15 | 500 | 250K | not listed |
+| 3 | Groq `openai/gpt-oss-120b` | 10 | 100 | 8K | 200K |
+
+- **What this allows.** Requests are the limit on Gemini, not tokens. The two models together give 1,000 calls a day, or about 285 turns at 3.5 calls each. The Gemini day resets at midnight Pacific time, which is 13:30 IST in winter.
+- **Groq is only the last fallback**, after both Gemini models, and is never used for eval runs. 8K tokens a minute is 1 to 3 agent calls, and 100 requests is about 30 turns a day.
+- **The client never knowingly exceeds a limit.** For each model it counts requests and tokens over the last 60 seconds, and requests and tokens for the day.
+  - Before a call it reserves the estimated input plus the output cap. Afterwards it replaces that with the real token count.
+  - If the model has no room now but will have within 4 seconds, the call waits. Otherwise it goes to the next model at once, because a person is watching.
+  - A 429 means our count was wrong or something else used the key. The client follows the provider's retry time and uses the next model until then.
+  - Daily counts are rebuilt from `llm_calls` at startup, so a restart does not forget them.
+- **Not planned:** Gemma 4 26B and 31B on the Gemini API (30 requests/min, 16K tokens/min, 14.4K requests/day). They could come after Groq as a last resort, if a prompt fits 16K tokens and tool calling proves reliable.
+- Gemini 3.5 Flash-Lite costs $0.30 in and $2.50 out per million tokens on the paid tier **[verified]**.
 - Both providers offer OpenAI-compatible endpoints, so one small client covers all three. Model names are environment variables.
-- Switch provider on 429, 5xx, timeout (15 s) or invalid tool arguments after one repair attempt. After a failure, skip that provider for 60 s.
+- Switch model on 429, 5xx, timeout (15 s) or invalid tool arguments after one repair attempt. After a failure without a retry time, skip that model for 60 s.
 - If every provider fails, Genie says so. The cart, Confirm button, tracking and MCP still work, because they don't use our LLM.
 - **Target: 2,500 input tokens per call.** Search returns 5 restaurants with 3 dishes each, history is the last 6 messages, and old tool results are dropped.
-- Free-tier Gemini content may be used to improve Google's products **[verified]**. Name, email and address are therefore never put in a prompt. The model sees only city, diet, allergens and budget.
+- Free-tier Gemini content may be used to improve Google's products **[verified]**. Name, email and address are therefore never put in a prompt. The model sees only city, diet, allergens and budget. Cart and preview results contain `delivery_address`, so the agent removes it before the model sees them.
 - Every call writes an `llm_calls` row. Cost is reported at **paid list price** even when the actual bill is zero, so the number means something.
 
 ### 9.6 Preference memory (G2)
 
 A query over the user's delivered orders gives the most frequent restaurant and dishes. It appears as a starter chip ("Your usual from …?") and answers "my usual". It is checked against today's profile and open status before it is offered. There is no separate memory table and no embeddings.
 
+### 9.7 Voice (bonus)
+
+Both models use the same `GROQ_API_KEY`, and only the backend calls them.
+
+| Use | Model | Requests/min | Requests/day | Other limits **[verified]** |
+|---|---|---|---|---|
+| Speech to text | `whisper-large-v3-turbo` | 10 | 100 | 25 MB per file, many languages |
+| Text to speech | `canopylabs/orpheus-v1-english` | 10 | 100 | **200 characters per request**, English only, WAV only |
+
+- The transcript goes into the message box for the user to check and send. A misheard word therefore never reaches the agent on its own, and it can never confirm an order.
+- Orpheus reads one short sentence written from a template, such as the preview total and the question. A full reply would need several of the 100 daily requests.
+- Replies are spoken only when the user asked by voice.
+- When a limit is reached, the microphone or the speaker is switched off with a short note. Typing always works.
+
 ---
 
 ## 10. Streaming
 
-`POST /api/chat` with `{session_id?, message}`, `{session_id, action: "preview"}` or `{session_id, action: "confirm", confirmation_id}`. The response is `text/event-stream`. Every event has `{turn_id, seq}`.
+`POST /api/chat` with `{session_id?, message, gemini_only?}`, `{session_id, action: "preview"}` or `{session_id, action: "confirm", confirmation_id}`. The response is `text/event-stream`. Every event has `{turn_id, seq}`.
 
 | Event | Data | UI |
 |---|---|---|
@@ -589,6 +615,12 @@ Cities with no restaurant for a requested cuisine: Biryani in Bengaluru, Delhi, 
 
 `python -m evals.run --base-url https://… --intents all --runs 1`
 
+**Pacing.** A full run is about 140 LLM calls, which is 14% of the 1,000 free Gemini calls a day.
+
+- The runner sends one intent at a time and reads the real number of calls from `turn.finished`. It waits so that the average stays at or below 10 calls a minute, which leaves a third of one model's limit for people using the site. A full run takes about 15 minutes.
+- It stops at 250 LLM calls and saves its progress. A bug that loops can then never use up the day, and `--resume` continues from the next intent.
+- **No Groq.** The runner sends `gemini_only: true` with every message. If both Gemini models are out of quota, the turn fails with a retryable error and the runner waits. The flag is set by our runner and not by the kind of token, so anyone else who uses an eval token still gets the full fallback.
+
 1. `POST /api/eval/token` with the intent's profile. No secret is needed, so anyone can reproduce the run.
 2. `POST /api/chat` with the text, reading the event stream.
 3. Send scripted replies where the check needs them: "yes", a second "yes", or "yes, that alternative".
@@ -615,7 +647,7 @@ Task success, constraint violations (target **0**), average tool calls, p50 and 
 
 - Output: `evals/results/<date>-<commit>.json` plus a generated Markdown table for the README.
 - Every failure is listed with its trace. The **first** full run is committed before any fix, so the before-and-after comparison is real.
-- Size: about 40 intents × 3.5 LLM calls = 140 requests, or roughly **$0.20** at list price (an estimate). The runner waits between calls to respect limits and can resume.
+- Size: about 40 intents × 3.5 LLM calls = 140 requests, or roughly **$0.20** at list price (an estimate).
 - `evals/extra/`: multi-turn edits, Hinglish, and all 8 injected restaurants.
 - `tests/contract/`: an MCP suite against the live URL without an LLM, covering allergen, diet, budget, closed, expiry and injection cases.
 
@@ -692,7 +724,7 @@ twiggy-genie/
 │  ├─ app/
 │  │  ├─ main.py            app factory, lifespan, route order
 │  │  ├─ config.py
-│  │  ├─ domain/            guardrails, eta, lifecycle, cart_hash, menu_data, places, profile_words, vocabulary
+│  │  ├─ domain/            guardrails, eta, lifecycle, checkout, cart_hash, menu_data, menu_search, places, profile_words, vocabulary
 │  │  ├─ db/                models, engine (sets app.user_id)
 │  │  ├─ services/          accounts, tokens, profiles, catalog, cart, checkout, orders, memory
 │  │  ├─ api/               REST routes, chat SSE, order events
@@ -737,7 +769,7 @@ Steps are numbered in one sequence from Wednesday on.
 | 2 | Does SSE stream through the Vercel rewrite without buffering? | **Passed on the live site** (22 Dec), including a 150 s stream through Vercel. It needs `Cache-Control: no-transform`; without it the Next.js proxy held every event back until the end |
 | 3 | Does `/mcp` work on the Render hostname (no `421`), without OAuth metadata? | **Passed on the live site** (22 Dec): a tool call with the token works, a missing token gets 401, and the OAuth metadata path returns 404 |
 | 4 | Does Claude Desktop connect with a fixed bearer key? | **Passed on the live site** (22 Dec): Claude called `whoami` through a custom connector and got the right user |
-| 5 | What are the real Gemini free limits? | Open, read from AI Studio |
+| 5 | What are the real free limits? | **Closed** (23 Dec), read from the AI Studio and Groq consoles. Gemini 3.5 and 3.1 Flash-Lite: 15 requests/min, 250K tokens/min and 500 requests/day **each**, reset at 13:30 IST. Groq gpt-oss-120b: 10 requests/min, 100/day, 8K tokens/min, 200K/day. Groq Whisper turbo and Orpheus: 10 requests/min and 100/day each. What follows from this is in §9.5, §9.7 and §11.2 |
 
 **If we fall behind, cut in this order:** voice, time of day, preference memory, live tracking push (the UI would poll instead). Never cut: checkout tests, isolation tests, the committed eval run.
 
@@ -747,7 +779,7 @@ Steps are numbered in one sequence from Wednesday on.
 
 | Risk | Effect | Response |
 |---|---|---|
-| Gemini free limit is lower than expected | Chat or evals stop | Zero-LLM fast paths, model chain, paced evals. A small prepaid credit is the fallback, and that is your decision |
+| The 1,000 free Gemini calls a day run out | Chat or evals stop until 13:30 IST | Zero-LLM fast paths, model chain, per-model limits in the client, paced evals. A small prepaid credit is the fallback, and that is your decision |
 | Groq fallback is thin (100 requests a day) | A long Gemini outage degrades chat | Clear message; the cart, Confirm button and MCP keep working |
 | Flash-Lite picks the wrong tool or arguments | Wrong dish, extra calls | Small tool set, code-injected limits, one repair attempt, six-call cap. Safety does not depend on it |
 | Render cold start of about a minute | First visitor or MCP client times out | Keepalive, plus a "waking up" state in the UI |
