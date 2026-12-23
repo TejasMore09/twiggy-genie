@@ -1,6 +1,6 @@
 # Twiggy Genie: system design
 
-Status: **approved** (22 Dec 2026). This file becomes `ARCHITECTURE.md` once the build matches it.
+Status: **approved** (22 Dec 2026). The plan in §13.2 and the full product in §15 and §16 were approved on 23 Dec 2026. This file becomes `ARCHITECTURE.md` once the build matches it.
 
 Facts marked **[verified]** were checked against the dataset or the vendor's current docs on 22 Dec 2026. Facts marked **[spike]** are assumptions that a day-1 spike must prove before anything depends on them.
 
@@ -137,8 +137,8 @@ erDiagram
 | `dishes` | `id text` (D0001), `restaurant_id`, `name`, `veg_type`, `jain_friendly`, `spice_level`, `allergens text[]`, `price_paise`, `prep_minutes`, `rating` | Index on `restaurant_id`. Spice **0** to 5. Check: Jain-friendly implies `veg` |
 | `carts` | `id uuid`, `user_id`, `restaurant_id null`, `status` | **Partial unique index: one active cart per user** |
 | `cart_items` | `cart_id`, `user_id`, `dish_id`, `quantity` | Unique `(cart_id, dish_id)`. Quantity 1 to 50. Composite FK `(cart_id, user_id)` |
-| `order_confirmations` | `id text`, `user_id`, `cart_id`, `cart_hash`, `total_paise`, `stage`, `reasons text[]`, `parent_id null`, `expires_at`, `consumed_at` | Composite FK `(cart_id, user_id)`, index `(user_id, expires_at)` |
-| `orders` | `id text`, `user_id`, `restaurant_id`, `confirmation_id`, `total_paise`, `address_snapshot jsonb`, `prep_minutes`, `travel_minutes`, `sim_speed`, `placed_at`, `cancelled_at` | **Unique `confirmation_id`**. Index `(user_id, placed_at desc)`. No `status` column (§7) |
+| `order_confirmations` | `id text`, `user_id`, `cart_id`, `cart_hash`, `subtotal_paise`, `discount_paise`, `total_paise`, `payment_method`, `stage`, `reasons text[]`, `parent_id null`, `expires_at`, `consumed_at` | Composite FK `(cart_id, user_id)`, index `(user_id, expires_at)`. Total = subtotal − discount |
+| `orders` | `id text`, `user_id`, `restaurant_id`, `confirmation_id`, `subtotal_paise`, `discount_paise`, `total_paise`, `payment_method`, `address_snapshot jsonb`, `prep_minutes`, `travel_minutes`, `sim_speed`, `placed_at`, `cancelled_at` | **Unique `confirmation_id`**. Index `(user_id, placed_at desc)`. No `status` column (§7) |
 | `order_items` | `order_id`, `user_id`, `dish_id`, name, quantity and price snapshots | Composite FK `(order_id, user_id)` |
 | `chat_sessions` | `id`, `user_id`, `state jsonb`, `updated_at` | Index `(user_id, updated_at desc)` |
 | `chat_messages` | `session_id`, `user_id`, `role`, `content`, `trace jsonb` | Index `(session_id, id)` |
@@ -244,7 +244,7 @@ Everything runs in one transaction with row locks:
 3. If it has expired (10 minutes), return `CONFIRMATION_EXPIRED`.
 4. Recompute the cart hash and total. A difference returns `CART_CHANGED`.
 5. Re-run every guardrail and the closed check. The world may have changed since the preview.
-6. If a second confirmation is needed and this is the first stage, do not place. Return a new second-stage id.
+6. If there is a reason for a second confirmation that the user has not accepted yet, do not place. Return a new second-stage id. A second-stage id covers only the reasons it was asked with, so a budget that was lowered in between is asked about too.
 7. Insert the order, mark the confirmation used, close the cart.
 
 `UNIQUE(orders.confirmation_id)` is the final backstop if two requests race.
@@ -748,18 +748,61 @@ twiggy-genie/
 
 ### 13.2 Plan
 
-Each step ends with passing tests, a commit made by you, and a working deployment.
+Status: **approved** (23 Dec 2026), including the gates and the cut order. Steps 1 to 5 and the five spikes are done.
 
-Steps are numbered in one sequence from Wednesday on.
+Each step ends with passing tests, a check with planted mistakes, a commit, and after the push a passing `check_live.py`. The order is fixed by one rule: **contract, guardrails, checkout and evals first, then the agent, then the interface and new features.**
 
-| Day | Steps | Done when |
-|---|---|---|
-| **Tue 22** Skeleton | 1. Commit design and data. 2. FastAPI with `/healthz` and one test MCP tool behind a bearer token. 3. Next.js page with rewrites. 4. Deploy to Render, Neon and Vercel, add keepalive. 5. CI. 6. The five spikes below | MCP Inspector lists a tool on the **live** URL |
-| **Wed 23** Commerce | 1. Models, migrations, RLS, seed. 2. Accounts, profile, API tokens, eval token. 3. Domain rules with tests. 4. Search and menu. 5. Cart. 6. Preview and place with all 13 cases. 7. Orders: tracking, cancel, history. 8. All 8 MCP tools | Isolation and rule tests pass; the 8 tools work live |
-| **Thu 24** Agent and web | 9. Contract suite against live, first order from Claude. 10. LLM client with fallback and cost log. 11. Interpreter and ask-or-act policy. 12. Graph, tool loop, confirmation gate. 13. Chat SSE. 14. Sign-up, login, profile and token pages. 15. Chat, cart and confirmation screens | "Make it two", swap and confirm all work live |
-| **Fri 25** Evals | 16. Tracking and history screens, live tracking. 17. Eval harness and **first full run, committed as is**. 18. Fix failures and re-run | Zero violations; both reports committed |
-| **Sat 26** Extras and docs | 19. Preference memory. 20. Hinglish, time of day. 21. Voice. 22. Drafts of README, `ARCHITECTURE.md`, AI usage log, test logins | Setup works from a clean clone |
-| **Sun 27** Finish | 23. Final eval run, numbers in the README. 24. Incognito, phone, microphone and Claude checks; secret scan of the full history; spike code removed. 25. Read-through. 26. Feature freeze at 15:00 IST, then fixes only | Every submission item checked on the live link |
+Times are IST and are elapsed time, including tests, your commit and the deploy. They are based on steps 2 to 5, which took from 25 minutes to 2 hours each.
+
+| Day | Step | Time | Done when |
+|---|---|---|---|
+| **Wed 23** | 6. Preview and place, with the bill fields (migration 0003) | 15:30–17:30 | All 13 cases and the generic-client test pass |
+| | 7. Orders: tracking, cancel, history | 17:30–18:45 | Every route is in the isolation test |
+| | 8. The 8 MCP tools; `whoami` removed | 19:15–20:45 | An order is placed live through MCP |
+| | 9. Contract suite against the live site, no LLM: allergens, diet, budget, ₹2,000, closed, expiry, injection | 20:45–22:15 | **Gate 1:** all cases pass live |
+| **Thu 24** | 10. LLM client: limits, fallback, cost log | 09:00–10:30 | Limits tested with a fake clock |
+| | 11. Eval harness and graders, tested with a scripted model | 10:30–11:30 | Graders catch planted wrong answers |
+| | 12. Interpreter, ask-or-act rules | 11:30–13:00 | Every rule P1 to P8 tested |
+| | 13. Graph, tool loop, confirmation gate, hostile-model test | 13:30–15:30 | No unsafe item and no unapproved order |
+| | 14. Chat stream with the new card events; spike route removed | 15:30–16:30 | "Make it two", swap and confirm work live |
+| | 15. **First full eval run, committed as it is** | 16:30–17:15 | **Gate 2:** report in the repo |
+| | 16. Web base: colours, components, navigation, sign-up, login | 17:15–18:45 | Works on a phone, in light and dark |
+| | 17. Chat, cart panel, confirmation cards; phone review | 19:15–22:30 | An order from start to finish on a phone |
+| **Fri 25** | 18. Fix eval failures, second full run | 2 h | **Gate 3:** zero violations |
+| | 19. Orders pages and live tracking | 1.5 h | Tracking moves without a reload |
+| | 20. Home (chips, rail, time of day, New Year), Explore, restaurant page | 3 h | Chips and filters match an independent count |
+| | 21. Account: addresses, phone, payment label, tokens and connect guide, delete account (migration 0004) | 2 h | Nothing is left after deleting |
+| **Sat 26** | 22. Offers and checkout page (migration 0005) | 2.5 h | A changed offer always gives `CART_CHANGED` |
+| | 23. Weather and Hinglish | 1 h | Works when the weather service is down |
+| | 24. Ratings, reorder, "your usual", ranking (migration 0006) | 2 h | Eval results unchanged for new users |
+| | 25. Voice in and out | 1.5 h | Works in Chrome and on a phone |
+| | 26. Drafts: README, `ARCHITECTURE.md`, AI usage log, test logins | 1 h | Setup works from a clean clone |
+| | 27. Group orders (migration 0007) | 3 h | All isolation tests of §16.5 pass |
+| **Sun 27** | 28. Full check: contract suite, accessibility, phone, incognito, microphone, Claude, Cursor | 09:00–11:00 | No open problem |
+| | 29. Final eval run, numbers in the README | 11:00–12:00 | Report matches the live commit |
+| | 30. Secret scan of the full history, documents finished | 12:00–13:00 | Every submission item ticked |
+| | 31. Read-through and a last order by hand | 13:00–15:00 | |
+| | 32. **Freeze at 15:00.** After that only fixes, and the submission | 15:00 | Submitted well before 23:59 |
+
+That is about 6 hours on Wednesday, 12 on Thursday, 8.5 on Friday, 11 on Saturday and 6 on Sunday.
+
+**Friday and Saturday** have three check-ins a day. They are at 09:00, 14:00 and 20:00:
+
+- Between check-ins, finished steps are committed locally, each after a secret scan. Nothing is pushed.
+- At a check-in: review, push, wait for CI and the deploy, run `check_live.py` and the contract suite. This takes 20 to 30 minutes.
+- Live runs need a push first. The second eval run (step 18) therefore starts at the 14:00 check-in on Friday.
+- If a pushed step breaks the live site, it is reverted at once and repaired afterwards. Migrations only add, so the previous version always still runs. The revert keeps the migration file, because the start script stops if the database is ahead of the files it knows.
+
+**No new feature after the 20:00 check-in on Saturday.** What is not finished by then is left out, with its button hidden.
+
+| Gate | If it is missed |
+|---|---|
+| 1. Wed 22:15, contract suite passes live | It is finished first on Thursday. Steps 16 and 17 move to Friday |
+| 2. Thu 17:15, first eval run committed | From 20:00 only sign-in and a plain chat are built that day |
+| 3. Fri 20:00, zero violations | No feature starts on Saturday until this is fixed |
+| 4. Sat 15:00, step 24 done | Group orders are dropped |
+
+**Cut in this order if we fall behind:** group orders, spoken replies (the microphone stays), weather, personal ranking (ratings stay), offers. **Never cut:** checkout and isolation tests, the committed eval runs, the accessibility check, the read-through.
 
 **Day-1 spikes**
 
@@ -770,8 +813,6 @@ Steps are numbered in one sequence from Wednesday on.
 | 3 | Does `/mcp` work on the Render hostname (no `421`), without OAuth metadata? | **Passed on the live site** (22 Dec): a tool call with the token works, a missing token gets 401, and the OAuth metadata path returns 404 |
 | 4 | Does Claude Desktop connect with a fixed bearer key? | **Passed on the live site** (22 Dec): Claude called `whoami` through a custom connector and got the right user |
 | 5 | What are the real free limits? | **Closed** (23 Dec), read from the AI Studio and Groq consoles. Gemini 3.5 and 3.1 Flash-Lite: 15 requests/min, 250K tokens/min and 500 requests/day **each**, reset at 13:30 IST. Groq gpt-oss-120b: 10 requests/min, 100/day, 8K tokens/min, 200K/day. Groq Whisper turbo and Orpheus: 10 requests/min and 100/day each. What follows from this is in §9.5, §9.7 and §11.2 |
-
-**If we fall behind, cut in this order:** voice, time of day, preference memory, live tracking push (the UI would poll instead). Never cut: checkout tests, isolation tests, the committed eval run.
 
 ---
 
@@ -787,58 +828,350 @@ Steps are numbered in one sequence from Wednesday on.
 | MCP SDK v2 is recent | Outdated examples, surprises | Pinned version, day-1 spike, contract suite |
 | Single instance | Rate limits and cancel signals are in memory | Fine at this scale. More instances would need Redis or `LISTEN/NOTIFY` |
 | Eval endpoint is public by contract | Junk users | Per-IP limit, no web login, expiring tokens |
-| Six-day solo schedule | Unfinished parts | Deployed from day 1, fixed cut order, one buffer day |
+| **The full product is much larger than the first plan**, and the buffer day is gone | Late or half-finished features | Four gates, a fixed cut order, no new feature after Saturday 20:00, unfinished parts hidden |
+| New features change the cart and checkout after they are proven | A discount or group order opens a gap in the food or confirmation rules | One bill function, D7 and D8, bill fields from the first order on, and the contract suite after every push |
+| Thursday is a 12-hour day and everything after it depends on it | Friday starts without a working agent | Gates 1 and 2. The agent and the first eval run come before any screen |
+| Friday and Saturday have three check-ins a day | A broken deploy or an open question waits for hours | Pushes only at check-ins, contract suite after each, revert first and repair later, questions collected for the check-in |
+| More code than one person can read in the time | Parts nobody can explain | A short explanation with each step, a daily read, two hours on Sunday. A step that is not understood is not merged |
+| Group orders let users see each other's data for the first time | A leak between accounts | Friends never touch the host's cart, membership only through one function, own isolation tests, last to build and first to cut |
+| 100 voice requests a day, shared by all visitors | Voice stops during the day | 15 per user, clear note, typing always works |
+| Weather service is down or refuses our shared server address | No weather line | 2 second limit, then the time of day alone |
 
 **We will not build:**
 
-- Real payments, maps or geocoding.
-- An OAuth server. Fixed bearer tokens meet the contract and work in the target clients.
+- Real payments, maps or geocoding. The payment choice is a label.
+- An OAuth server. Fixed bearer tokens meet the contract and work in Claude, Cursor and MCP Inspector. ChatGPT needs OAuth, so it is not supported yet.
 - Microservices, a message queue or a background worker.
 - Vector search. 3,000 structured rows are better served by filters.
 - An LLM-based injection detector or an LLM judge in evals.
-- Group orders and weather suggestions.
 - An admin panel for restaurants.
-- Password reset, email verification and a staging environment. The README lists these under "Known limitations".
+- Password reset, changing the email address, email and phone verification, and a staging environment. The README lists these under "Known limitations".
 
 ---
 
-## 15. UI/UX: pending Tejas's direction
+## 15. Web app: screens, states and data
 
-The look, layout and interaction of the web app are **not decided**. This section lists what each screen has to show and which decisions are open. No UI is built until they are answered.
+Status: **approved** (23 Dec 2026). These sections describe the target, and §13.2 says when each part is built. Where they differ from an earlier section, §16.9 lists the change, and the earlier section is updated in the step that builds it.
 
-### 15.1 Screens, states and data
+**The product.** Twiggy is an AI-first food app. The Genie chat is the home screen, with the depth of a full delivery app around it: Explore, Orders and Account. The cart, food rules and prices are the same objects whether a dish was added by chat, by a tap or by an outside assistant.
 
-The web app and the MCP tools get the same objects from the same services. **Live** means deployed today.
+### 15.1 Look and layout
 
-| Screen | States it must cover | API | Fields |
-|---|---|---|---|
-| Sign-up, login | Empty, submitting, field errors, email taken, wrong password, too many attempts (with a wait time), logged out | `POST /api/auth/signup`, `/login`, `/logout`; `GET /api/profile/options` (**live**) | Sends `email`, `password`, `profile`. Options: `diets[]`, `allergens[]`, `localities{city: []}` |
-| Profile (settings) | Loading, saved, field errors, an allergen the menu does not track | `GET /api/me`, `PUT /api/profile` (**live**) | `email`, `display_name`, `diet`, `allergens[]`, `unverified_allergens[]`, `budget`, `city`, `locality`, `address_line` |
-| API tokens (settings) | None yet, list, new token shown once, revoked, limit of 10 reached | `GET`/`POST /api/tokens`, `DELETE /api/tokens/{id}` (**live**) | `id`, `name`, `prefix`, `created_at`, `last_used_at`, `expires_at`; `token` only in the reply that creates it |
-| Genie chat | Empty with suggestions, sending, streaming, tool running, tool failed, question, offer, all models unavailable, connection lost, server waking up | `POST /api/chat`, `GET /api/chat/{session_id}` | The events in §10. Dish cards: `id`, `name`, `restaurant`, `price`, `veg_type`, `jain_friendly`, `spice_level`, `allergens[]`, `rating`, `eta_minutes` |
-| Cart panel | Empty, filled, warnings, restaurant closed, an item no longer allowed after a profile change, other city | `GET /api/cart`, `POST /api/cart/items` | `cart_id`, `restaurant` {`id`, `name`, `cuisine`, `rating`, `is_open`}, `items[]` {`dish_id`, `name`, `quantity`, `unit_price`, `line_total`, `veg_type`, `jain_friendly`, `spice_level`, `allergens[]`, `prep_minutes`, `blocked_reasons[]`}, `total`, `currency`, `budget`, `eta_minutes`, `delivery_address`, `warnings[]` {`code`, `message`} |
-| Confirmation | First preview, expired, cart changed since, placing | `POST /api/chat` with `action: "preview"` or `action: "confirm"`; the `preview` event | `confirmation_id`, `expires_at`, `stage` (1 or 2), `cart`, `total`, `eta_minutes`, `delivery_address`, `needs_second_confirmation`, `reasons[]`, `message` |
-| Second warning | Above ₹2,000, over budget, untracked allergen, or several at once | Same, with `status: "reconfirmation_required"` | A new `confirmation_id`, `stage: 2`, `reasons[]`, `message`, `total`, `budget` |
-| Tracking | Five statuses, cancelled, cancel no longer possible, reconnecting | `GET /api/orders/{id}`, `GET /api/orders/{id}/events`, `POST /api/orders/{id}/cancel` | `id`, `status`, `restaurant`, `items[]`, `total`, `delivery_address`, `placed_at`, `timeline[]` {`status`, `at`}, `minutes_remaining`, `can_cancel`, `cancel_before`, `simulation_speed`, `simulation_note` |
-| Order history | None yet, list, more to load, cancelled orders | `GET /api/orders?before=&limit=` | The same order object, newest first, plus `next_before` |
+| Topic | Rule |
+|---|---|
+| Character | Clean, warm, modern. Our own name, colours and drawings, and nothing that resembles another food brand |
+| Colours | Cream background `#FFF9F2`, plum as the main colour `#7A2E5D`, text `#2B1B24`. Dark mode: `#1A1216`, `#EBA6CF`, `#F7ECEF`. **Amber is used only for the second warning, and green and brick red only for the veg and non-veg marks**, so these colours always mean one thing |
+| Contrast | Text is at least 5.4:1 in both modes and control borders at least 3.8:1 (calculated). WCAG AA asks for 4.5:1 and 3:1 |
+| Type | Bricolage Grotesque for headings, Geist for text. The `latin-ext` subset is loaded too, because it holds the ₹ sign |
+| Components | shadcn/ui on Tailwind 4. The source is copied into the repo, so we own and can explain every component |
+| Pictures | The dataset has none. We draw one simple illustration per cuisine (8) and use no stock or brand photos |
+| Mobile (from 360 px) | Bottom tab bar: Home, Explore, Orders, Account. The cart is a bottom sheet, opened from a bar that shows items and total |
+| Desktop (from 1024 px) | The same four links in a left rail, content in the middle, live cart panel on the right |
+| Light and dark | Follows the device, with a switch in Account |
+| Motion | 150 to 250 ms fades and slides. With `prefers-reduced-motion` there is no movement and no confetti |
+| Loading | Skeletons in the shape of the content. After 3 seconds the text "Waking the kitchen up" appears, because a cold server can take a minute |
+| Empty and error states | One sentence about what happened and one button that helps. Error text comes from the API's `message` |
 
-Rules for the APIs that follow from this:
+**Accessibility (WCAG AA).** Everything works by keyboard with a visible focus ring. Touch targets are at least 44 px. Veg, egg and non-veg marks differ in shape and have a text label, not only a colour. The streaming reply is announced once per sentence, not once per word. The cart sheet and dialogs trap and return focus. CI opens every screen in light and dark at 375 and 1280 px and runs axe on it.
 
-- There is **no REST route that places an order**. The Confirm button and a typed "yes" both go through the chat graph with the confirmation id (§9.4).
-- A cart is always returned whole and priced, so the web app never calculates a total or a delivery time.
-- An item that the saved profile now forbids stays in the cart with `blocked_reasons`, and `preview_order` refuses the cart until it is removed.
-- `timeline[].at` and `cancel_before` are real times, so the web app can count down without polling.
-- Error replies are `{code, message, hint}` everywhere. `message` can be shown to the user as it is.
+**Reference only.** assistant-ui, Tool UI and Vercel's generative UI examples guide how tool steps and cards look. The stream stays our own (§10), read by `web/lib/sse.ts`.
 
-### 15.2 Open decisions
+### 15.2 Shared objects
+
+New fields are marked **+**. All other fields are live today or already specified in §8.
+
+| Object | Fields |
+|---|---|
+| `Restaurant` | `id`, `name`, `city`, `cuisine`, `summary`, `rating`, `is_open`, `open_hours`, `travel_minutes`, **+** `distance_km`, `price_band` (1 to 4), `offer` (`Offer` or null), `your_rating` (the user's own average or null) |
+| `Dish` | `id`, `name`, `veg_type`, `jain_friendly`, `spice_level`, `allergens[]`, `price`, `prep_minutes`, `rating`, `eta_minutes`, `orderable`, `blocked_reasons[]`, **+** `section`, `your_vote` (`up`, `down` or null) |
+| `Offer` **+** | `code`, `title` ("20% off up to ₹80"), `min_total`, `applies` (true or false), `missing_amount` ("add ₹40 more"), `discount` |
+| `Cart` | As in §8, **+** `subtotal`, `discount`, `offer`, `available_offers[]`. `total` is the amount to pay |
+| `Preview` | As in §8, **+** `payment_method`, `payment_note`. The bill is in its `cart` |
+| `Order` | As in §8, **+** `subtotal`, `discount`, `offer`, `payment_method`, `can_rate`, `rating` |
+| `Address` **+** | `id`, `label`, `address_line`, `locality`, `city`, `is_default` |
+| `Chip` **+** | `label`, and either `filters` (a search) or `message` (text to send) |
+
+### 15.3 Screens
+
+#### Before sign-in
+
+| Screen | States | API and fields |
+|---|---|---|
+| Landing `/` (signed out) | Normal, festive banner | None. Says what Twiggy is, with Sign up, Log in and "Use it from Claude" |
+| Sign-up, login | Empty, submitting, field errors, email taken, wrong password, too many attempts with the wait time, return to the page that asked for login | `POST /api/auth/signup`, `/login`; `GET /api/profile/options` → `diets[]`, `allergens[]`, `localities{}` |
+
+#### Home (Genie) `/`
+
+| Part | States | API and fields |
+|---|---|---|
+| Greeting and suggestion | Morning, lunch, snack, dinner, late night; with weather; without weather when it cannot be fetched; festive | `GET /api/home` → `greeting`, `day_part`, `weather` {`text`, `source`} or null, `suggestion` (`Chip`), `theme` or null |
+| Genie input | Empty, typing, recording, transcribing, sending, too long, chat limit reached, microphone refused, voice limit reached | `POST /api/chat`; `POST /api/voice/transcribe` |
+| Quick chips | Loading; only chips that have a result for this user | `chips[]` (§15.4) |
+| Cuisine rail | Loading; only cuisines with an open restaurant in the user's city | `cuisines[]` {`name`, `restaurant_count`} |
+| Order again | Hidden without a delivered order; restaurant closed; some dishes no longer allowed | `order_again[]` {`order_id`, `restaurant`, `items_text`, `total`, `available`, `reason`} (up to 3) |
+| Offers near you | Loading; hidden when there are none | `offers[]` {`Offer`, `restaurant`} (up to 6) |
+| Rate your last order | Hidden when there is nothing to rate; dismissed | `rate_order` {`order_id`, `restaurant_name`} or null |
+
+The whole page needs one request. When a conversation starts, these parts fold away and the chat takes the space.
+
+#### Chat (on Home)
+
+| Part | States | Event or API, and fields |
+|---|---|---|
+| Message list | New, streaming, finished, connection lost and restored, all models busy, server waking up | Events of §10; `GET /api/chat/{session_id}` |
+| Tool steps | Running, done, failed; one readable line, opened for the details | `tool.started`, `tool.finished` → `name`, `args`, `summary`, `ok`, `latency_ms`, `error_code` |
+| Restaurant comparison | 2 or 3 restaurants; no offer; one of them closed | **+** `comparison` → `rows[]` {`restaurant`, `dish` {`id`, `name`, `price`}, `eta_minutes`} |
+| Dish cards | Normal, adding, added, blocked with the reason, conflict with the cart's restaurant | **+** `dishes` → `restaurant`, `dishes[]`; the Add button uses `POST /api/cart/items` |
+| Follow-up chips | 0 to 3, gone after the next message | **+** `suggestions` → `chips[]` |
+| Confirmation card | Ready with a countdown, placing, expired, cart changed, placed | `preview` → `Preview`; button: `action: "confirm"`; a typed "yes" also works |
+| Second warning (amber) | One reason, or several in one card | `preview` with `stage: 2`, `reasons[]`, `message` |
+| Tracking card | The five steps, cancel window open or closed, cancelled, reconnecting | `order.updated`; `GET /api/orders/{id}/events` |
+| Rating prompt | Shown when tracking reaches Delivered; saved; skipped | `PUT /api/orders/{id}/rating` |
+
+#### Cart panel (right side, or bottom sheet)
+
+| States | API and fields |
+|---|---|
+| Empty with a suggestion, filled, saving a change, an item no longer allowed, restaurant closed, other city, over budget, above ₹2,000, offer applied, offer needs more items, switch restaurant? | `GET /api/cart`, `POST /api/cart/items`, `PUT /api/cart/offer` → `Cart` |
+
+#### Explore `/explore`
+
+| Part | States | API and fields |
+|---|---|---|
+| List | Loading, results, nothing found with the reason and a "clear filters" button, only blocked matches, closed restaurants shown last | `GET /api/restaurants` → `restaurants[]`, `total_restaurants`, `no_match_reason`, `blocked_matches`, `available_cuisines` |
+| Filters | None, some (shown as removable chips), no results for this set | `query`, `cuisine`, `veg_only`, `max_price`, `min_rating`, `max_eta_minutes`, **+** `jain_only`, `max_distance_km`, `has_offer` |
+| Sort | Relevance, rating, fastest, nearest, price | `sort` = `relevance`, `rating`, `eta`, `price`, **+** `distance` |
+
+A city has about 20 restaurants, so the list comes in one reply without pages. The filters live in the URL, so a filtered list can be shared and the back button works.
+
+#### Restaurant `/explore/[id]`
+
+| States | API and fields |
+|---|---|
+| Loading, open, closed (menu readable, nothing can be added), other city, search inside the menu with no result, dish blocked with the reason, dish already in the cart (shows the quantity) | `GET /api/restaurants/{id}/menu?query=` → `restaurant`, `dishes[]`, `warnings[]` |
+
+The data has no menu sections. A section is therefore the dish without its size: "Masala Dosa" holds Regular, Large, Combo and Special. Each restaurant gets 4 to 8 sections **[verified]**.
+
+#### Checkout `/checkout`
+
+| Part | States | API and fields |
+|---|---|---|
+| Address picker | One address, several, add a new one, an address in another city (warning) | `GET`/`POST /api/addresses`, `POST /api/addresses/{id}/use` |
+| Bill | No offer, offer applied, offer no longer applies | `Cart`: `items[]`, `subtotal`, `discount`, `total` |
+| Payment | Pay on delivery, UPI demo. Always labelled "Demo: no real payment". No UPI id or card number is ever asked for | `payment_method` |
+| Review and confirm | The same confirmation and amber cards as in the chat | `POST /api/chat` with `action: "preview"`, then `action: "confirm"` |
+
+Checkout is a second view of the same chat session. It sends the same two actions, so the rule that **only the graph places orders** has no exception, and these steps use no LLM call.
+
+#### Orders `/orders`
+
+| Screen | States | API and fields |
+|---|---|---|
+| List | None yet, active order on top, delivered, cancelled, load more | `GET /api/orders?before=&limit=` → `orders[]`, `next_before` |
+| One order `/orders/[id]` | The five steps with times, cancel countdown, cancel no longer possible, cancelled, delivered, reconnecting, not found | `GET /api/orders/{id}`, `/events`, `POST /cancel` → `Order` |
+| Rate | 1 to 5 stars, optional thumb per dish, saved, changed later | `PUT /api/orders/{id}/rating` |
+| Reorder | All items added, some left out with the reason, restaurant closed, cart has another restaurant | `POST /api/orders/{id}/reorder` → `Cart`, `skipped[]` {`name`, `reason`} |
+
+#### Account `/account`
+
+| Screen | States | API and fields |
+|---|---|---|
+| Profile | Loading, saved, field errors, allergen the menu does not track | `GET /api/me`, `PUT /api/profile` → `display_name`, `email`, **+** `phone`, `payment_preference`, `diet`, `allergens[]`, `unverified_allergens[]`, `budget`. Email and phone carry an "Unverified" label |
+| Addresses | List, add, edit, delete, default marked, the last address cannot be deleted, limit of 10 | `/api/addresses` routes |
+| Connect an assistant | No token yet, token shown once with a copy button, list, revoked, limit of 10 | `/api/tokens` routes; steps for Claude and Cursor (§16.8) |
+| Appearance | Light, dark, same as device | Stored in the browser |
+| Sign out, delete account | Confirm with the password, wrong password, deleted | `POST /api/auth/logout`, `POST /api/account/delete` |
+
+#### Group order `/group/[id]` and `/join/[code]`
+
+| Screen | States | API and fields |
+|---|---|---|
+| Start (from a restaurant page) | Shows exactly which food rules friends will see, link ready, share button | `POST /api/groups` → `Group` |
+| Join by link | Signed out (log in, then come back), joined, link expired, group closed, full (10 people) | `POST /api/groups/join` |
+| Menu and shared list | Waiting for friends, items by person, a dish blocked by the group's rules or by your own, host is checking out, ordered, cancelled | `GET /api/groups/{id}`, `/events`, `PUT /api/groups/{id}/items` → `Group` {`id`, `restaurant`, `host_name`, `is_host`, `rules_text`, `members[]` {`name`, `items[]`}, `total`, `status`, `expires_at`, `code` (host only)} |
+| Close (host) | Added to the host's cart, some items left out with the reason, cart has another restaurant | `POST /api/groups/{id}/close` → `Cart`, `skipped[]` |
+
+#### Everywhere
+
+Not found page, offline banner, session expired (log in and return to the same page), and an error page with a retry button.
+
+### 15.4 Quick chips and the cuisine rail
+
+A tap on a chip runs a search in code. It uses **no LLM call**, so chips still work when the daily allowance is used up.
+
+| Chip | Search | Note |
+|---|---|---|
+| Under ₹299 | `max_price: 299` | Price per dish |
+| Fast, 25 min or less | `max_eta_minutes: 25` | At least 3 open restaurants from every locality **[verified]** |
+| Top rated, 4.5+ | `min_rating: 4.5` | 3 to 9 open restaurants per city **[verified]** |
+| Veg dishes | `veg_only: true` | **Not "Pure veg":** no restaurant in the data serves only vegetarian food **[verified]**. Even the dessert places sell a brownie with egg. A label that says otherwise would mislead people who care about the kitchen |
+| Jain | `jain_only: true` | 8 to 12 open restaurants per city **[verified]** |
+| Low spice | `max_spice: 1` | **Not "Healthy":** the data has no nutrition values. Healthy is a cuisine and appears in the rail |
+| Party order | Asks "For how many people?" | Offers a group link as well |
+
+- `GET /api/home` leaves out a chip that would find nothing for this user, and Veg or Jain when the diet already implies it.
+- **The rail comes from the data:** Biryani, Chinese, Desserts, Healthy, North Indian, Seafood, South Indian, Street Food, plus the dish shortcuts Dosa, Thali and Noodles where the city has them. **There is no pizza and no cake in the dataset [verified]**, so they are not shown.
+
+### 15.5 Decisions
 
 | # | Decision | Answer |
 |---|---|---|
-| U1 | Look and feel | Pending |
-| U2 | Colours, and light, dark or both | Pending |
-| U3 | Desktop layout | Pending |
-| U4 | Mobile layout | Pending |
-| U5 | How tool calls and results show in the chat | Pending |
-| U6 | Confirmation and second warning | **Decided:** a card in the chat with a Confirm button, and typing "yes" also works. Both are bound to the confirmation id, and only the graph places the order. The second warning is a separate card that states the reason |
-| U7 | Tracking, and where history lives | Pending |
+| U1 | Look and feel | **Decided:** clean, warm, modern, own brand, shadcn/ui |
+| U2 | Colours, light and dark | **Decided:** both modes. The palette is in §15.1 |
+| U3 | Desktop layout | **Decided:** four sections, cart panel on the right |
+| U4 | Mobile layout | **Decided:** mobile first, cart as a bottom sheet |
+| U5 | Tool calls in the chat | **Decided:** one readable line per step, which can be opened |
+| U6 | Confirmation and second warning | **Decided:** a card with a button, and typing "yes" also works. The second warning is a separate amber card with the reason. Only the graph places the order |
+| U7 | Tracking and history | **Decided:** live card in the chat, and an Orders section |
 | U8 | Guest mode | **Decided:** none. Test logins are in the README |
+
+---
+
+## 16. New backend features
+
+Status: **approved** (23 Dec 2026).
+
+### 16.1 Approved decisions
+
+| # | Decision | Why | Alternative rejected |
+|---|---|---|---|
+| D7 | **An offer applies only when the user chooses it.** Genie and the cart suggest it, and one tap applies it | An outside assistant that never asks for an offer gets a total equal to the sum of the menu prices, as the contract implies. An automatic discount could also pull a ₹2,100 order under the ₹2,000 check without anyone deciding to | Apply the best offer automatically |
+| D8 | In a group order, a dish must pass the rules of the friend who adds it **and** of the host | The order belongs to the host, so the rule "nothing the user may not eat" keeps having no exception | Check each dish only against the person who adds it |
+| D9 | Friends log in to join a group order | Follows U8 (no guests), and their own allergens are then known | Joining with only a name |
+| D10 | Checkout confirms through the chat graph | One way to place an order, so one place to secure | A REST route that places orders |
+| D11 | ChatGPT is listed as "not supported yet" in the connect guide | Its custom MCP setup offers only OAuth or no login, not a fixed token **[verified]**. We have no OAuth server | Building an OAuth server |
+| D12 | The email address cannot be changed | It is the login, and without email verification a change could lock someone out | Change with the password |
+
+### 16.2 Offers
+
+- **Fictional and fixed.** About 50 of our own restaurants get one offer each, chosen by a pure function of the restaurant id. The seed writes them, so every environment has the same ones. No dates, so test results do not change from day to day.
+- Two kinds: a percentage with a cap ("20% off up to ₹80") and a flat amount. Each has a minimum cart value.
+- `domain/pricing.py` has one function, `bill(lines, offer)`, which returns `subtotal`, `discount` and `total`. The cart, preview, confirmation, order, checkout page and chat all use its result.
+- The discount is rounded down to whole rupees and is at most half of the subtotal, so a total is never zero.
+- If the cart falls below the minimum, the offer stays chosen but gives nothing, and the cart says how much is missing. An offer of another restaurant is dropped with the cart it belonged to.
+- **Safety.** The offer code, discount and total are part of the cart hash. Any change after the preview gives `CART_CHANGED`. The budget check, the ₹2,000 check and `max_total` use the amount to pay.
+- **MCP.** Still 8 tools. `preview_order` gets an optional `offer_code`, and `Cart` lists `available_offers`. New errors: `OFFER_NOT_FOUND`, `OFFER_NOT_APPLICABLE`.
+
+### 16.3 Ratings and personal ranking
+
+- One rating per order: 1 to 5 stars, and an optional thumb per dish. Only a **delivered** order can be rated, and the rating can be changed.
+- The dataset's rating stays the public one. The user's own rating is shown next to it as "You: 4 of 5" and is never mixed in.
+- Ranking: within equally good matches, liked dishes and well-rated restaurants come first and disliked dishes last. This applies only to `sort=relevance`. Ratings never hide a dish and never loosen a food rule.
+- "Your usual" (§9.6) counts delivered orders, skips anything the user disliked, and prefers what they liked.
+- A new user has no ratings, so evals and test tokens see exactly the order they see today.
+
+### 16.4 Account
+
+- **Addresses.** The `addresses` table is the address book. `profiles` keeps a copy of the one in use, because search, cart, hash and preview already read it there. One function writes both in one transaction, and a test checks that they match. "Default" and "in use" are the same thing.
+- Address routes need a web session. An assistant's token can still not change where food goes.
+- **Phone:** optional, an Indian mobile number, stored as `+91…` and labelled "Unverified". It is never sent to a model or returned by an MCP tool. Neither is the address book.
+- **Payment** is a label, `pay_on_delivery` or `upi_demo`. It is stored with the confirmation and copied to the order. Nothing is charged, and every screen says so.
+- **Delete account** needs the password. The app's database role may not delete orders, and that stays so: it may only call `delete_my_account()`, a function that deletes the rows of the user in `app.user_id`. A test finds every table with a `user_id` and checks that it is empty afterwards. Rows in `llm_calls` stay without a user, because they hold only cost and count towards the daily limit.
+
+### 16.5 Group orders
+
+```mermaid
+sequenceDiagram
+  participant H as Host
+  participant F as Friend
+  participant S as Group service
+  H->>S: start (restaurant)
+  S-->>H: link, valid for 3 hours
+  F->>S: log in, join with the code
+  F->>S: add a dish
+  S->>S: check the group's rules and the friend's own
+  H->>S: close
+  S->>S: put every item in the host's cart, checked again
+  H->>S: normal preview and confirmation
+```
+
+- **Friends never touch the host's cart.** Their items live in `group_items`. When the host closes the group, the host's own request copies them through the normal cart function, with all its checks. From there on it is an ordinary order, so preview, second warning and confirmation are unchanged. When the order is placed, the group is marked as ordered.
+- **What friends see:** the host's first name, the restaurant, the items by person and the group's food rules ("Vegetarian, no peanuts"). The host is told this before the link is made. **What they never see:** the host's address, budget, phone, other orders or tracking.
+- The code has 128 random bits. A wrong, expired or closed code gives the same "not found". Joining goes through one database function that checks the code, and the app has no other way to add a member.
+- At most 10 people and 3 hours. Closing and adding at the same moment take the same lock, so no item is lost or added late.
+
+**Isolation tests:** a stranger with the group's id sees nothing; a friend cannot change another person's items, close the group, or read the host's cart, orders or address; a friend cannot add what the group's rules or their own forbid; a member of one group cannot reach another.
+
+### 16.6 Voice, Hinglish, time of day and weather
+
+- **Voice** as planned in §9.7. Recording stops at 60 seconds. `POST /api/voice/speak` takes the id of a message, not a text, so nobody can use it as a free speech service. Each user gets 15 of the 100 daily requests of each model.
+- **Hinglish** as planned in §1: the interpreter and the yes/no word list. Spoken replies stay English, because Orpheus speaks only English.
+- **Time of day:** a fixed table from the IST hour to a suggestion.
+- **Weather:** Open-Meteo needs no key and allows 10,000 calls a day for non-commercial use, with a credit line **[verified]**. We send only the coordinates of the city centre, never the user's address. The answer is kept for 30 minutes per city, which is at most 288 calls a day. It is fetched only when someone opens Home, with a 2 second limit. If it fails, the suggestion uses the time of day alone.
+- Both only choose between fixed sentences and searches, so no model is involved. A suggestion that finds nothing for this user is not shown.
+
+### 16.7 New Year theme
+
+From 24 Dec 2026, 00:00 IST until the end of 7 Jan 2027, `GET /api/home` returns `theme: "new_year"`. The page then shows a banner, a festive greeting, and confetti once per device. On 8 Jan it stops by itself, without a deploy. The date rule is one pure function, tested at both edges.
+
+### 16.8 Connect an assistant
+
+| Client | How | State |
+|---|---|---|
+| Claude | Custom connector with the URL and a fixed key | Works **[verified]** on the live site |
+| Cursor | `mcp.json` with `url` and an `Authorization` header | Supported by its docs **[verified]**. We test it before the guide goes live |
+| ChatGPT | | Not supported yet (D11). The page says why |
+
+### 16.9 API routes, tables and migrations
+
+**New routes.** "Session" means the web cookie only, so an assistant's token is refused. There is still no REST route that places an order.
+
+| Route | Access | Does |
+|---|---|---|
+| `GET /api/home` | Any user | Everything on the home page, in one reply |
+| `GET /api/addresses`, `POST /api/addresses` | Session | List, add |
+| `PUT`, `DELETE /api/addresses/{address_id}` | Session | Edit, delete |
+| `POST /api/addresses/{address_id}/use` | Session | Deliver here from now on |
+| `POST /api/account/delete` | Session and password | Delete the account and all its data |
+| `PUT /api/cart/offer` | Any user | Choose an offer, or none |
+| `PUT /api/orders/{order_id}/rating` | Any user | Rate, or change the rating |
+| `POST /api/orders/{order_id}/reorder` | Any user | Put the dishes of an old order in the cart, with today's rules and prices |
+| `POST /api/voice/transcribe`, `POST /api/voice/speak` | Any user | Speech to text, text to speech |
+| `POST /api/groups`, `POST /api/groups/join` | Session | Start, join |
+| `GET /api/groups/{group_id}`, `GET …/events` | Session, member | Read, live updates |
+| `PUT /api/groups/{group_id}/items` | Session, member | Set the quantity of one of your own dishes |
+| `POST /api/groups/{group_id}/close`, `POST …/cancel` | Session, host | Move the items to the cart, or stop |
+
+**Changed routes and tools**
+
+| Where | Change |
+|---|---|
+| `GET /api/restaurants` | `jain_only`, `max_distance_km`, `has_offer`, `sort=distance`, and a limit of up to 30. The MCP tool keeps its limit of 10 and gets only `has_offer` |
+| `GET /api/restaurants/{id}/menu` | `section` and `your_vote` on each dish |
+| `PUT /api/profile`, `GET /api/me` | `phone`, `payment_preference`; the address fields become optional |
+| `POST /api/chat` | `action: "search"` with `filters` (chips), and `payment_method` with `action: "preview"` |
+| Chat events | `comparison`, `dishes`, `suggestions` |
+| `preview_order` (MCP) | Optional `offer_code` |
+| `Cart`, `Preview`, `Order` | `subtotal`, `discount`, `offer`, `payment_method` |
+
+**Migrations.** All of them only add, so the running version keeps working while a new one starts.
+
+| # | Step | Content |
+|---|---|---|
+| 0003 | 6 | `order_confirmations` and `orders`: `subtotal_paise`, `discount_paise`, `offer_id null`, `payment_method`. Check: total = subtotal − discount |
+| 0004 | 21 | Table `addresses`, filled from the profiles. `profiles`: `phone`, `payment_preference`, `address_id`. `llm_calls.user_id` may be empty. Function `delete_my_account()` |
+| 0005 | 22 | Table `offers`. `carts.offer_id`. Foreign keys for the `offer_id` columns |
+| 0006 | 24 | Tables `order_ratings` and `dish_ratings` |
+| 0007 | 27 | Tables `group_orders`, `group_members`, `group_items`. Functions `is_group_member()` and `join_group()` |
+
+0003 comes first on purpose. Orders then have the right shape from the first one, and offers only have to fill in a discount that until then is 0.
+
+| New table | Key columns | Constraints and access |
+|---|---|---|
+| `addresses` | `id uuid`, `user_id`, `label`, `address_line`, `locality`, `city`, `lat`, `lng` | At most 10 per user. Own rows only |
+| `offers` | `id text`, `restaurant_id`, `code`, `kind`, `percent null`, `amount_paise null`, `max_discount_paise null`, `min_total_paise` | One per restaurant. Unique code. Percent up to 50. The app can only read it |
+| `order_ratings` | `order_id` PK, `user_id`, `stars`, `updated_at` | Stars 1 to 5. Composite FK `(order_id, user_id)`. Own rows only |
+| `dish_ratings` | `order_id`, `dish_id`, `user_id`, `liked` | PK `(order_id, dish_id)`, which must exist in `order_items`. Own rows only |
+| `group_orders` | `id uuid`, `user_id` (host), `restaurant_id`, `code`, `diet`, `allergens text[]`, `unverified_allergens text[]`, `cart_id null`, `status`, `expires_at` | Unique code. One open group per host. Members read, the host changes |
+| `group_members` | `group_id`, `user_id`, `display_name` | PK `(group_id, user_id)`. Members read. Rows are added only by `join_group()` |
+| `group_items` | `group_id`, `user_id`, `dish_id`, `quantity` | Unique per person and dish. Quantity 1 to 50. Members read, each person changes only their own |
+
+**What changes in earlier sections, in the step that builds it**
+
+| Section | Change |
+|---|---|
+| D2, §5.2 | Total = sum of the items minus a chosen offer. The hash also covers the offer. The payment method is stored with the confirmation and copied from there, so it cannot change either |
+| §1 | Rows for offers, ratings, group orders, weather and the theme |
+| §9.6 | "Your usual" also uses ratings |
+| §12.4 | Playwright and axe join the web job in CI |
+| §14 | Group orders and weather are no longer on the "will not build" list (already changed) |
