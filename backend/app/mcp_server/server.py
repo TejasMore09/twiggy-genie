@@ -1,5 +1,7 @@
 """The Twiggy MCP server and how it is served over HTTP."""
 
+from uuid import UUID
+
 from mcp.server import MCPServer
 from mcp.server.auth.provider import TokenVerifier
 from mcp.server.auth.settings import AuthSettings
@@ -14,7 +16,7 @@ from app.identity import NotAuthenticatedError, require_user_id
 
 
 class WhoAmI(BaseModel):
-    user_id: str
+    user_id: UUID
 
 
 def create_mcp_server(settings: Settings, token_verifier: TokenVerifier) -> MCPServer:

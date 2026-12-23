@@ -5,6 +5,7 @@ description = "Twiggy commerce API, MCP server and Genie agent"
 requires-python = ">=3.13,<3.14"
 dependencies = [
   "alembic>=1.14,<2",
+  "argon2-cffi>=25",
   "asyncpg>=0.32",
   "fastapi>=0.115",
   "mcp>=2.4,<3",

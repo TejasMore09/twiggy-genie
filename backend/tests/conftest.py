@@ -3,9 +3,9 @@ import threading
 import time
 from collections.abc import AsyncIterator, Iterator
 
+import httpx2
 import pytest
 import uvicorn
-from pydantic import SecretStr
 
 from app.config import Settings
 from app.db.engine import Database, create_engine
@@ -14,7 +14,7 @@ from tests.database import TestDatabase, test_database
 
 __all__ = ["test_database"]
 
-TOKEN = "test-token"
+WEB_ORIGIN = "https://web.twiggy.test"
 
 
 @pytest.fixture
@@ -23,13 +23,13 @@ def anyio_backend() -> str:
 
 
 @pytest.fixture
-def settings() -> Settings:
+def settings(test_database: TestDatabase) -> Settings:
     # _env_file=None keeps a developer's real .env out of the tests.
     return Settings(
         _env_file=None,
         public_api_host="api.twiggy.test",
-        web_origin="https://web.twiggy.test",
-        skeleton_mcp_token=SecretStr(TOKEN),
+        web_origin=WEB_ORIGIN,
+        database_url=test_database.app_url,
     )
 
 
@@ -59,3 +59,16 @@ async def database(test_database: TestDatabase) -> AsyncIterator[Database]:
     database = Database(create_engine(test_database.app_url))
     yield database
     await database.close()
+
+
+@pytest.fixture
+async def client(settings: Settings) -> AsyncIterator[httpx2.AsyncClient]:
+    """The API as the web app reaches it, with its own cookies."""
+    app = create_app(settings)
+    async with httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(app=app),
+        base_url=WEB_ORIGIN,
+        headers={"Origin": WEB_ORIGIN},
+    ) as client:
+        yield client
+    await app.state.database.close()

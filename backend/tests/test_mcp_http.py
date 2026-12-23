@@ -6,10 +6,11 @@ from typing import Any
 import httpx2
 import pytest
 from mcp import Client
+from sqlalchemy import select
 
-from app.config import Settings
-from app.mcp_server.auth import SKELETON_USER_ID, SkeletonTokenVerifier
-from tests.conftest import TOKEN
+from app.db.engine import Database
+from app.db.models import ApiToken
+from app.services.secrets import hash_token
 
 LIST_TOOLS: dict[str, Any] = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
 MCP_HEADERS = {"Accept": "application/json, text/event-stream"}
@@ -24,13 +25,22 @@ class BearerAuth(httpx2.Auth):
         yield request
 
 
+@pytest.fixture
+def token(live_url: str) -> str:
+    """Obtained the way the automated tests in the brief do it."""
+    reply = httpx2.post(f"{live_url}/api/eval/token", json={"diet": "veg", "city": "Pune"})
+    return str(reply.json()["token"])
+
+
 def test_healthz_needs_no_token(live_url: str) -> None:
     response = httpx2.get(f"{live_url}/healthz")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
 
 
-@pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer wrong"}])
+@pytest.mark.parametrize(
+    "headers", [{}, {"Authorization": "Bearer wrong"}, {"Authorization": "Bearer twg_wrong"}]
+)
 def test_missing_or_wrong_token_is_401(live_url: str, headers: dict[str, str]) -> None:
     response = httpx2.post(f"{live_url}/mcp", json=LIST_TOOLS, headers=MCP_HEADERS | headers)
     assert response.status_code == 401
@@ -52,28 +62,29 @@ def test_no_oauth_metadata_is_published(live_url: str, path: str) -> None:
 
 @pytest.mark.anyio
 @pytest.mark.parametrize("mode", ["auto", "legacy"])
-async def test_client_lists_and_calls_tool(live_url: str, mode: Any) -> None:
-    async with Client(f"{live_url}/mcp", auth=BearerAuth(TOKEN), mode=mode) as client:
+async def test_client_lists_and_calls_tool(
+    live_url: str, token: str, database: Database, mode: Any
+) -> None:
+    async with Client(f"{live_url}/mcp", auth=BearerAuth(token), mode=mode) as client:
         tools = (await client.list_tools()).tools
         assert [tool.name for tool in tools] == ["whoami"]
         assert tools[0].output_schema is not None
         result = await client.call_tool("whoami")
     assert not result.is_error
-    assert result.structured_content == {"user_id": SKELETON_USER_ID}
+    async with database.without_user() as session:
+        user_id = await session.scalar(
+            select(ApiToken.user_id).where(ApiToken.token_hash == hash_token(token))
+        )
+    assert result.structured_content == {"user_id": str(user_id)}
 
 
 @pytest.mark.parametrize(
     ("host", "expected"),
     [("api.twiggy.test", 200), ("attacker.example", 421)],
 )
-def test_only_the_public_host_is_served(live_url: str, host: str, expected: int) -> None:
-    headers = MCP_HEADERS | {"Authorization": f"Bearer {TOKEN}", "Host": host}
+def test_only_the_public_host_is_served(
+    live_url: str, token: str, host: str, expected: int
+) -> None:
+    headers = MCP_HEADERS | {"Authorization": f"Bearer {token}", "Host": host}
     response = httpx2.post(f"{live_url}/mcp", json=LIST_TOOLS, headers=headers)
     assert response.status_code == expected
-
-
-@pytest.mark.anyio
-async def test_no_configured_token_refuses_everyone() -> None:
-    verifier = SkeletonTokenVerifier(Settings(_env_file=None).skeleton_mcp_token)
-    assert await verifier.verify_token("") is None
-    assert await verifier.verify_token("anything") is None

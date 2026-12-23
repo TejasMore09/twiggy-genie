@@ -2,7 +2,8 @@
 
     uv run python -m scripts.check_live --api https://API_HOST --web https://WEB_HOST
 
-The MCP token is read from SKELETON_MCP_TOKEN in .env and is never printed.
+It needs no secrets. The MCP token comes from the public test token endpoint, so every run
+creates one test user.
 Add --long to check that a stream longer than 120 seconds is not cut off by the web host.
 """
 
@@ -14,8 +15,6 @@ from collections.abc import Generator
 import anyio
 import httpx2
 from mcp import Client
-
-from app.config import Settings
 
 
 class BearerAuth(httpx2.Auth):
@@ -39,17 +38,17 @@ async def check_status(
     return report(name, response.status_code == expected, f"HTTP {response.status_code}")
 
 
-async def check_mcp_tool(api: str) -> bool:
-    token = Settings().skeleton_mcp_token
-    if token is None:
-        return report("MCP tool call", False, "SKELETON_MCP_TOKEN is not set in .env")
+async def check_mcp_tool(http: httpx2.AsyncClient, api: str) -> bool:
+    profile = {"diet": "veg", "allergens": ["peanut"], "city": "Pune", "budget": 500}
+    reply = await http.post(f"{api}/api/eval/token", json=profile)
+    if not report("Test token", reply.status_code == 200, f"HTTP {reply.status_code}"):
+        return False
     try:
-        async with Client(f"{api}/mcp", auth=BearerAuth(token.get_secret_value())) as client:
+        async with Client(f"{api}/mcp", auth=BearerAuth(reply.json()["token"])) as client:
             names = [tool.name for tool in (await client.list_tools()).tools]
             result = await client.call_tool("whoami")
-    except Exception:  # the SDK wraps HTTP errors in several exception types
-        hint = "refused. Is the token in .env the same as on the server?"
-        return report("MCP tool call", False, hint)
+    except Exception as error:  # the SDK wraps HTTP errors in several exception types
+        return report("MCP tool call", False, type(error).__name__)
     return report("MCP tool call", not result.is_error, f"tools {names}")
 
 
@@ -81,7 +80,7 @@ async def main(api: str, web: str, long: bool) -> bool:
             await check_status(http, "Database is ready", "GET", f"{api}/readyz", 200),
             await check_status(http, "MCP refuses a missing token", "POST", f"{api}/mcp", 401),
             await check_status(http, "No OAuth metadata", "GET", metadata, 404),
-            await check_mcp_tool(api),
+            await check_mcp_tool(http, api),
             await check_status(http, "Web page loads", "GET", web, 200),
             await check_status(http, "Web app reaches the API", "GET", f"{web}/healthz", 200),
             await check_stream(http, web, 8),

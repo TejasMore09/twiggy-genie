@@ -54,10 +54,6 @@ class Settings(BaseTwiggySettings):
     # Origin of the web app. Browsers calling /mcp from any other origin are rejected.
     web_origin: str = "http://localhost:3000"
 
-    # Skeleton only: one fixed token until per-user tokens exist in the database.
-    # Leave it unset and every /mcp request is refused.
-    skeleton_mcp_token: SecretStr | None = None
-
     @model_validator(mode="after")
     def check_required(self) -> Self:
         self.require_in_production("database_url")

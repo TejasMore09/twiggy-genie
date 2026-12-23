@@ -26,6 +26,7 @@ def profile(user_id: UUID, **changes: Any) -> Profile:
         "display_name": "Test User",
         "diet": "veg",
         "city": "Bengaluru",
+        "locality": "City centre",
         "address_line": "MG Road",
         "lat": 12.97,
         "lng": 77.59,

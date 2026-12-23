@@ -113,6 +113,8 @@ class Profile(Base):
     unverified_allergens: Mapped[list[str]] = _empty_list()
     budget_paise: Mapped[int | None]
     city: Mapped[str]
+    # A name from domain/places.py. It decides lat and lng.
+    locality: Mapped[str]
     address_line: Mapped[str]
     lat: Mapped[float]
     lng: Mapped[float]

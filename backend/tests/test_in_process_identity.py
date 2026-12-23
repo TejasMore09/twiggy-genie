@@ -1,5 +1,7 @@
 """Spike 1, kept as a test: the user's identity reaches tools through the in-process client."""
 
+from uuid import UUID, uuid4
+
 import anyio
 import anyio.lowlevel
 import pytest
@@ -7,23 +9,25 @@ from mcp import Client
 from mcp.server import MCPServer
 
 from app.config import Settings
+from app.db.engine import Database
 from app.identity import acting_as
-from app.mcp_server.auth import SkeletonTokenVerifier
+from app.mcp_server.auth import ApiTokenVerifier
 from app.mcp_server.server import create_mcp_server
 
 pytestmark = pytest.mark.anyio
 
 
 @pytest.fixture
-def mcp(settings: Settings) -> MCPServer:
-    return create_mcp_server(settings, SkeletonTokenVerifier(None))
+def mcp(settings: Settings, database: Database) -> MCPServer:
+    return create_mcp_server(settings, ApiTokenVerifier(database))
 
 
 async def test_identity_reaches_the_tool(mcp: MCPServer) -> None:
-    with acting_as("user-a"):
+    user_id = uuid4()
+    with acting_as(user_id):
         async with Client(mcp) as client:
             result = await client.call_tool("whoami")
-    assert result.structured_content == {"user_id": "user-a"}
+    assert result.structured_content == {"user_id": str(user_id)}
 
 
 async def test_without_identity_the_tool_refuses(mcp: MCPServer) -> None:
@@ -33,9 +37,10 @@ async def test_without_identity_the_tool_refuses(mcp: MCPServer) -> None:
 
 
 async def test_concurrent_users_do_not_mix(mcp: MCPServer) -> None:
-    seen: dict[str, list[str]] = {}
+    users = [uuid4() for _ in range(20)]
+    seen: dict[UUID, list[str]] = {}
 
-    async def run(user_id: str) -> None:
+    async def run(user_id: UUID) -> None:
         with acting_as(user_id):
             async with Client(mcp) as client:
                 for _ in range(5):
@@ -45,7 +50,7 @@ async def test_concurrent_users_do_not_mix(mcp: MCPServer) -> None:
                     await anyio.lowlevel.checkpoint()
 
     async with anyio.create_task_group() as tasks:
-        for number in range(20):
-            tasks.start_soon(run, f"user-{number}")
+        for user in users:
+            tasks.start_soon(run, user)
 
-    assert seen == {f"user-{n}": [f"user-{n}"] * 5 for n in range(20)}
+    assert seen == {user: [str(user)] * 5 for user in users}

@@ -5,10 +5,12 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import health, spike
+from app.api import accounts, health, spike
+from app.api.errors import add_error_handlers
+from app.api.rate_limit import Limits
 from app.config import Settings
 from app.db.engine import Database, create_engine
-from app.mcp_server.auth import SkeletonTokenVerifier
+from app.mcp_server.auth import ApiTokenVerifier
 from app.mcp_server.server import create_mcp_http_app, create_mcp_server
 
 
@@ -16,7 +18,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     # This only prepares the pool. The first query opens the first connection.
     database = Database(create_engine(settings.database_url))
-    mcp = create_mcp_server(settings, SkeletonTokenVerifier(settings.skeleton_mcp_token))
+    mcp = create_mcp_server(settings, ApiTokenVerifier(database))
     mcp_http_app = create_mcp_http_app(mcp, settings)
 
     @asynccontextmanager
@@ -28,8 +30,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         await database.close()
 
     app = FastAPI(title="Twiggy API", lifespan=lifespan)
+    app.state.settings = settings
     app.state.database = database
+    app.state.limits = Limits()
+    add_error_handlers(app)
     app.include_router(health.router)
+    app.include_router(accounts.router)
     app.include_router(spike.router)
 
     # Keep this last. A mount at "/" matches every path, so any route added after it is
