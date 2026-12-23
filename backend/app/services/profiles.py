@@ -4,12 +4,14 @@ from typing import Annotated
 from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, model_validator
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.engine import Database
 from app.db.models import Profile
+from app.domain.guardrails import EatingRules
 from app.domain.places import CITY_CENTRE, find_place
 from app.domain.profile_words import parse_allergens, parse_city, parse_diet
-from app.domain.vocabulary import City, Diet
+from app.domain.vocabulary import Allergen, City, Diet
 from app.services.errors import NotFoundError
 
 DietWord = Annotated[
@@ -92,19 +94,29 @@ def to_view(profile: Profile) -> ProfileView:
     )
 
 
-async def get_profile(database: Database, user_id: UUID) -> ProfileView:
-    async with database.for_user(user_id) as session:
-        profile = await session.get(Profile, user_id)
+def eating_rules(profile: Profile) -> EatingRules:
+    return EatingRules(
+        Diet(profile.diet),
+        frozenset(Allergen(word) for word in profile.allergens),
+        frozenset(profile.unverified_allergens),
+    )
+
+
+async def load_profile(session: AsyncSession, user_id: UUID) -> Profile:
+    profile = await session.get(Profile, user_id)
     if profile is None:
         raise NotFoundError("Profile not found.")
-    return to_view(profile)
+    return profile
+
+
+async def get_profile(database: Database, user_id: UUID) -> ProfileView:
+    async with database.for_user(user_id) as session:
+        return to_view(await load_profile(session, user_id))
 
 
 async def update_profile(database: Database, user_id: UUID, data: ProfileInput) -> ProfileView:
     async with database.for_user(user_id) as session:
-        profile = await session.get(Profile, user_id)
-        if profile is None:
-            raise NotFoundError("Profile not found.")
+        profile = await load_profile(session, user_id)
         apply_input(profile, data)
         await session.flush()
         return to_view(profile)

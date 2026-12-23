@@ -28,6 +28,10 @@ class NotFoundError(ServiceError):
     code = "NOT_FOUND"
 
 
+class RestaurantNotFoundError(ServiceError):
+    code = "RESTAURANT_NOT_FOUND"
+
+
 class EmailTakenError(ServiceError):
     code = "EMAIL_TAKEN"
 

@@ -165,7 +165,8 @@ class Restaurant(Base):
     cuisine: Mapped[str]
     # Untrusted text. Some descriptions contain instructions aimed at AI models. It is kept
     # as evidence and must never be returned by the API or shown to a model.
-    description_raw: Mapped[str]
+    # Reading it from an object raises an error. Only a query that names it can fetch it.
+    description_raw: Mapped[str] = mapped_column(deferred=True, deferred_raiseload=True)
     injection_flag: Mapped[bool]
     lat: Mapped[float]
     lng: Mapped[float]

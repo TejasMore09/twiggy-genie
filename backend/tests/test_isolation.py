@@ -3,6 +3,7 @@
 The answer must always be "not found", never "forbidden", so that ids cannot be probed.
 """
 
+import re
 from collections.abc import Awaitable, Callable
 
 import httpx2
@@ -29,6 +30,8 @@ ROUTES: dict[str, Callable[[httpx2.AsyncClient], Awaitable[str]]] = {
     "DELETE /api/tokens/{token_id}": token_of_b,
 }
 TOOLS: set[str] = set()
+# Restaurants and dishes are the same for everyone.
+PUBLIC_IDS = {"restaurant_id", "dish_id", "replace_dish_id"}
 
 
 @pytest.mark.parametrize("route", ROUTES)
@@ -55,14 +58,15 @@ async def test_every_route_with_an_id_is_covered(settings: Settings) -> None:
     paths = app.openapi()["paths"]
     await app.state.database.close()
     with_id = {
-        f"{method.upper()} {path}" for path in paths if "{" in path for method in paths[path]
+        f"{method.upper()} {path}"
+        for path in paths
+        if set(re.findall(r"{(\w+)}", path)) - PUBLIC_IDS
+        for method in paths[path]
     }
     assert with_id == set(ROUTES)
 
 
 async def test_every_tool_with_a_private_id_is_covered(settings: Settings) -> None:
-    # Restaurants and dishes are the same for everyone.
-    public = {"restaurant_id", "dish_id", "replace_dish_id"}
     app = create_app(settings)
     mcp = create_mcp_server(settings, ApiTokenVerifier(app.state.database))
     async with Client(mcp) as client:
@@ -72,6 +76,6 @@ async def test_every_tool_with_a_private_id_is_covered(settings: Settings) -> No
         tool.name
         for tool in tools
         for name in tool.input_schema.get("properties", {})
-        if name.endswith("_id") and name not in public
+        if name.endswith("_id") and name not in PUBLIC_IDS
     }
     assert with_id == TOOLS

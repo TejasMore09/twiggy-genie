@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import accounts, health, spike
+from app.api import accounts, catalog, health, spike
 from app.api.errors import add_error_handlers
 from app.api.rate_limit import Limits
 from app.config import Settings
@@ -36,6 +36,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     add_error_handlers(app)
     app.include_router(health.router)
     app.include_router(accounts.router)
+    app.include_router(catalog.router)
     app.include_router(spike.router)
 
     # Keep this last. A mount at "/" matches every path, so any route added after it is
