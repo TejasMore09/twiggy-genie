@@ -533,7 +533,7 @@ A query over the user's delivered orders gives the most frequent restaurant and 
 
 ## 10. Streaming
 
-`POST /api/chat` with `{session_id?, message}` or `{session_id, action: "confirm", confirmation_id}`. The response is `text/event-stream`. Every event has `{turn_id, seq}`.
+`POST /api/chat` with `{session_id?, message}`, `{session_id, action: "preview"}` or `{session_id, action: "confirm", confirmation_id}`. The response is `text/event-stream`. Every event has `{turn_id, seq}`.
 
 | Event | Data | UI |
 |---|---|---|
@@ -718,14 +718,16 @@ twiggy-genie/
 
 Each step ends with passing tests, a commit made by you, and a working deployment.
 
+Steps are numbered in one sequence from Wednesday on.
+
 | Day | Steps | Done when |
 |---|---|---|
 | **Tue 22** Skeleton | 1. Commit design and data. 2. FastAPI with `/healthz` and one test MCP tool behind a bearer token. 3. Next.js page with rewrites. 4. Deploy to Render, Neon and Vercel, add keepalive. 5. CI. 6. The five spikes below | MCP Inspector lists a tool on the **live** URL |
-| **Wed 23** Commerce | 1. Models, migrations, RLS, seed. 2. Auth, profile, API tokens, eval token. 3. Domain rules with tests. 4. Search and menu. 5. Cart. 6. Sign-up, login and profile pages | Isolation and property tests pass; the eval token works live |
-| **Thu 24** Orders and MCP | 1. Preview and place with all 13 cases. 2. Lifecycle, tracking, cancel. 3. All 8 tools. 4. Contract suite against live | A full order from Claude Desktop |
-| **Fri 25** Agent and UI | 1. LLM client with fallback and cost log. 2. Interpreter and policy. 3. Graph and tool loop. 4. Chat SSE. 5. Chat, trace and cart UI | "Make it two", swap and confirm all work live |
-| **Sat 26** Evals and extras | 1. Harness and **first full run, committed as is**. 2. Fix failures and re-run. 3. Live tracking. 4. Preference memory. 5. Hinglish, voice, time of day | Zero violations; both reports committed |
-| **Sun 27** Finish | 1. README, `ARCHITECTURE.md`, AI usage log, test logins. 2. Incognito and mobile check. 3. Feature freeze at 15:00 IST, then fixes only | Every submission item checked on the live link |
+| **Wed 23** Commerce | 1. Models, migrations, RLS, seed. 2. Accounts, profile, API tokens, eval token. 3. Domain rules with tests. 4. Search and menu. 5. Cart. 6. Preview and place with all 13 cases. 7. Orders: tracking, cancel, history. 8. All 8 MCP tools | Isolation and rule tests pass; the 8 tools work live |
+| **Thu 24** Agent and web | 9. Contract suite against live, first order from Claude. 10. LLM client with fallback and cost log. 11. Interpreter and ask-or-act policy. 12. Graph, tool loop, confirmation gate. 13. Chat SSE. 14. Sign-up, login, profile and token pages. 15. Chat, cart and confirmation screens | "Make it two", swap and confirm all work live |
+| **Fri 25** Evals | 16. Tracking and history screens, live tracking. 17. Eval harness and **first full run, committed as is**. 18. Fix failures and re-run | Zero violations; both reports committed |
+| **Sat 26** Extras and docs | 19. Preference memory. 20. Hinglish, time of day. 21. Voice. 22. Drafts of README, `ARCHITECTURE.md`, AI usage log, test logins | Setup works from a clean clone |
+| **Sun 27** Finish | 23. Final eval run, numbers in the README. 24. Incognito, phone, microphone and Claude checks; secret scan of the full history; spike code removed. 25. Read-through. 26. Feature freeze at 15:00 IST, then fixes only | Every submission item checked on the live link |
 
 **Day-1 spikes**
 
@@ -764,6 +766,7 @@ Each step ends with passing tests, a commit made by you, and a working deploymen
 - An LLM-based injection detector or an LLM judge in evals.
 - Group orders and weather suggestions.
 - An admin panel for restaurants.
+- Password reset, email verification and a staging environment. The README lists these under "Known limitations".
 
 ---
 
@@ -782,13 +785,14 @@ The web app and the MCP tools get the same objects from the same services. **Liv
 | API tokens (settings) | None yet, list, new token shown once, revoked, limit of 10 reached | `GET`/`POST /api/tokens`, `DELETE /api/tokens/{id}` (**live**) | `id`, `name`, `prefix`, `created_at`, `last_used_at`, `expires_at`; `token` only in the reply that creates it |
 | Genie chat | Empty with suggestions, sending, streaming, tool running, tool failed, question, offer, all models unavailable, connection lost, server waking up | `POST /api/chat`, `GET /api/chat/{session_id}` | The events in §10. Dish cards: `id`, `name`, `restaurant`, `price`, `veg_type`, `jain_friendly`, `spice_level`, `allergens[]`, `rating`, `eta_minutes` |
 | Cart panel | Empty, filled, warnings, restaurant closed, an item no longer allowed after a profile change, other city | `GET /api/cart`, `POST /api/cart/items` | `cart_id`, `restaurant` {`id`, `name`, `cuisine`, `rating`, `is_open`}, `items[]` {`dish_id`, `name`, `quantity`, `unit_price`, `line_total`, `veg_type`, `jain_friendly`, `spice_level`, `allergens[]`, `prep_minutes`, `blocked_reasons[]`}, `total`, `currency`, `budget`, `eta_minutes`, `delivery_address`, `warnings[]` {`code`, `message`} |
-| Confirmation | First preview, expired, cart changed since, placing | `POST /api/orders/preview`, `POST /api/orders`; the `preview` event in chat | `confirmation_id`, `expires_at`, `stage` (1 or 2), `cart`, `total`, `eta_minutes`, `delivery_address`, `needs_second_confirmation`, `reasons[]`, `message` |
+| Confirmation | First preview, expired, cart changed since, placing | `POST /api/chat` with `action: "preview"` or `action: "confirm"`; the `preview` event | `confirmation_id`, `expires_at`, `stage` (1 or 2), `cart`, `total`, `eta_minutes`, `delivery_address`, `needs_second_confirmation`, `reasons[]`, `message` |
 | Second warning | Above ₹2,000, over budget, untracked allergen, or several at once | Same, with `status: "reconfirmation_required"` | A new `confirmation_id`, `stage: 2`, `reasons[]`, `message`, `total`, `budget` |
 | Tracking | Five statuses, cancelled, cancel no longer possible, reconnecting | `GET /api/orders/{id}`, `GET /api/orders/{id}/events`, `POST /api/orders/{id}/cancel` | `id`, `status`, `restaurant`, `items[]`, `total`, `delivery_address`, `placed_at`, `timeline[]` {`status`, `at`}, `minutes_remaining`, `can_cancel`, `cancel_before`, `simulation_speed`, `simulation_note` |
 | Order history | None yet, list, more to load, cancelled orders | `GET /api/orders?before=&limit=` | The same order object, newest first, plus `next_before` |
 
 Rules for the APIs that follow from this:
 
+- There is **no REST route that places an order**. The Confirm button and a typed "yes" both go through the chat graph with the confirmation id (§9.4).
 - A cart is always returned whole and priced, so the web app never calculates a total or a delivery time.
 - An item that the saved profile now forbids stays in the cart with `blocked_reasons`, and `preview_order` refuses the cart until it is removed.
 - `timeline[].at` and `cancel_before` are real times, so the web app can count down without polling.
@@ -803,6 +807,6 @@ Rules for the APIs that follow from this:
 | U3 | Desktop layout | Pending |
 | U4 | Mobile layout | Pending |
 | U5 | How tool calls and results show in the chat | Pending |
-| U6 | Confirmation and second warning | Pending |
+| U6 | Confirmation and second warning | **Decided:** a card in the chat with a Confirm button, and typing "yes" also works. Both are bound to the confirmation id, and only the graph places the order. The second warning is a separate card that states the reason |
 | U7 | Tracking, and where history lives | Pending |
-| U8 | First screen for a visitor who is not logged in | Pending |
+| U8 | Guest mode | **Decided:** none. Test logins are in the README |
