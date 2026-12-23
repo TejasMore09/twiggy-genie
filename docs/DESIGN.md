@@ -650,7 +650,9 @@ Task success, constraint violations (target **0**), average tool calls, p50 and 
 - Every failure is listed with its trace. The **first** full run is committed before any fix, so the before-and-after comparison is real.
 - Size: about 40 intents × 3.5 LLM calls = 140 requests, or roughly **$0.20** at list price (an estimate).
 - `evals/extra/`: multi-turn edits, Hinglish, and all 8 injected restaurants.
-- `tests/contract/`: an MCP suite against the live URL without an LLM, covering allergen, diet, budget, closed, expiry and injection cases.
+- `tests/contract/`: an MCP suite without an LLM, covering allergen, diet, budget, ₹2,000, closed, expiry and injection cases. It uses nothing from `app` and judges every answer against the dataset files, so a mistake in our own rules cannot hide itself.
+  - It runs against a local server in CI, and against a deployment with `pytest tests/contract --api https://…`. That creates about 80 test users.
+  - `--wait-for-expiry` adds the one case that takes ten minutes. It is run at the gates.
 
 ---
 
@@ -698,7 +700,7 @@ Only `.env.example` is committed. CI runs `gitleaks` on the full history.
 | Login, per email | 10 per minute, from any number of addresses |
 | Login and sign-up, per address | 60 per minute |
 | Eval token, per address | 60 per minute |
-| MCP, per token | 120 per minute |
+| MCP, per token | 600 per minute. A script that makes one call after another was measured at 350 to 420 on the live site |
 | Chat, per user | 12 per minute |
 | Chat, whole site | Daily LLM budget, then a clear message |
 
@@ -760,7 +762,7 @@ Times are IST and are elapsed time, including tests, your commit and the deploy.
 | **Wed 23** | 6. Preview and place, with the bill fields (migration 0003) | 15:30–17:30 | All 13 cases and the generic-client test pass |
 | | 7. Orders: tracking, cancel, history | 17:30–18:45 | Every route is in the isolation test |
 | | 8. The 8 MCP tools; `whoami` removed | 19:15–20:45 | An order is placed live through MCP |
-| | 9. Contract suite against the live site, no LLM: allergens, diet, budget, ₹2,000, closed, expiry, injection | 20:45–22:15 | **Gate 1:** all cases pass live |
+| | 9. Contract suite against the live site, no LLM: allergens, diet, budget, ₹2,000, closed, expiry, injection | 20:45–22:15 | **Gate 1:** all cases pass live. Passed on 23 Dec |
 | **Thu 24** | 10. LLM client: limits, fallback, cost log | 09:00–10:30 | Limits tested with a fake clock |
 | | 11. Eval harness and graders, tested with a scripted model | 10:30–11:30 | Graders catch planted wrong answers |
 | | 12. Interpreter, ask-or-act rules | 11:30–13:00 | Every rule P1 to P8 tested |

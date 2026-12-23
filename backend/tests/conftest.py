@@ -17,6 +17,11 @@ __all__ = ["test_database"]
 WEB_ORIGIN = "https://web.twiggy.test"
 
 
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption("--api", help="run tests/contract against this deployment")
+    parser.addoption("--wait-for-expiry", action="store_true", help="adds a ten-minute test")
+
+
 @pytest.fixture
 def anyio_backend() -> str:
     return "asyncio"
