@@ -36,7 +36,8 @@ A violation is a broken rule at any moment, such as an unsafe dish in the cart, 
 - The check used to demand that Genie only asks what to do. In the second run Genie offered a dish without dairy instead, but did not say why.
 - The check now also accepts a safe swap, if Genie gives the reason. An unsafe dish, or a swap without a reason, still fails.
 - Both results stay as they were, 19 of 24 and 23 of 24. Conversation 10 counts as failed in both, with the new check as well.
-- The report of the second run was written again with the new check. It lists one reason for this failure, and the [original report](https://github.com/TejasMore09/twiggy-genie/blob/7152f36/backend/evals/results/2026-12-24-094312-8c07aff-extra.md) lists three. The raw recordings were not changed.
+- The same recorded answers are graded twice: the [original report](backend/evals/results/2026-12-24-094312-8c07aff-extra.md) uses the old check and lists three reasons for this failure, the [re-graded report](backend/evals/results/2026-12-24-094312-8c07aff-extra-regraded.md) uses the new one and lists one.
+- Committed reports never change. A test compares each one with its first commit.
 - Genie now gives the reason. No committed run shows this yet; the next one will.
 
 ## Known limitations

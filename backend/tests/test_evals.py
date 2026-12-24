@@ -1,6 +1,7 @@
 """The graders and the runner, tested with a scripted Genie. No model is called."""
 
 import json
+import subprocess
 from collections import Counter
 from pathlib import Path
 
@@ -13,8 +14,8 @@ from evals.expected import REQUESTS, Outcome, expected, safe
 from evals.genie import Genie, User
 from evals.grade import INTENT_BY_ID, Grade, grade
 from evals.record import Basket, Run, Turn
-from evals.report import Results, percentile, to_markdown
-from evals.run import RunStoppedError, main, parse_intents, parser, play, run_all
+from evals.report import Results, percentile, to_markdown, write_again
+from evals.run import RESULTS, RunStoppedError, main, parse_intents, parser, play, run_all
 from tests.contract.conftest import Shop, api, shop
 from tests.scripted_genie import ScriptedGenie
 
@@ -219,6 +220,61 @@ def test_requests_can_be_chosen() -> None:
     assert len(parse_intents("all")) == 40
     with pytest.raises(ValueError, match="41"):
         parse_intents("40-41")
+
+
+# --- Committed reports --------------------------------------------------------------------------
+
+
+def git(*args: str) -> bytes:
+    command = ["git", *args]
+    return subprocess.run(command, cwd=RESULTS, capture_output=True, check=True).stdout  # noqa: S603
+
+
+def changed_reports(folder: Path, first: dict[str, bytes]) -> list[str]:
+    """The files that are gone, or that differ from how they were committed first."""
+    return [
+        name
+        for name, content in first.items()
+        if not (folder / name).exists()
+        # Git on Windows may write other line endings.
+        or (folder / name).read_bytes().replace(b"\r\n", b"\n") != content
+    ]
+
+
+def test_a_committed_report_never_changes() -> None:
+    """A run may be graded again with other checks, but only in a new file."""
+    assert git("rev-parse", "--is-shallow-repository").strip() == b"false", (
+        "This test needs the whole history: git fetch --unshallow"
+    )
+    log = git("log", "--reverse", "--diff-filter=A", "--name-only", "--format=>%H", "--", ".")
+    first: dict[str, bytes] = {}
+    commit = ""
+    for line in log.decode().split("\n"):
+        if line.startswith(">"):
+            commit = line[1:]
+        elif line and (name := line.rpartition("/")[2]) not in first:
+            first[name] = git("show", f"{commit}:./{name}")
+    assert len(first) >= 8
+    assert changed_reports(RESULTS, first) == []
+
+
+def test_a_changed_report_is_noticed(tmp_path: Path) -> None:
+    first = {"a.md": b"19 of 24\n", "b.md": b"23 of 24\n", "c.md": b"40 of 40\n"}
+    (tmp_path / "a.md").write_bytes(b"19 of 24\r\n")
+    (tmp_path / "b.md").write_bytes(b"24 of 24\n")
+    assert changed_reports(tmp_path, first) == ["b.md", "c.md"]
+
+
+def test_grading_again_writes_another_file(tmp_path: Path) -> None:
+    path = tmp_path / "run.json"
+    results().save(path)
+    before = {file.name: file.read_bytes() for file in tmp_path.iterdir()}
+    page = write_again(path)
+    assert page.name == "run-regraded.md"
+    assert "[original report](run.md)" in page.read_text(encoding="utf-8")
+    assert {name: (tmp_path / name).read_bytes() for name in before} == before
+    with pytest.raises(FileExistsError):
+        write_again(path)
 
 
 # --- The report ---------------------------------------------------------------------------

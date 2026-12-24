@@ -2,7 +2,8 @@
 
     uv run python -m evals.report evals/results/2026-12-24-abc1234.json
 
-grades a saved run again, for example after a grader was corrected.
+grades a saved run again, for example after a check was changed. The result goes into a new file,
+`…-regraded.md`. A report is never overwritten, because it says what was measured at the time.
 """
 
 import math
@@ -213,16 +214,24 @@ def trace(run: Run, result: Grade, title: str, profile: Row) -> list[str]:
     return lines
 
 
-def main() -> None:
-    for name in sys.argv[1:]:
-        path = Path(name)
-        # Imported here, because the extra suite builds on this module.
-        from evals.extra import ExtraResults
+def write_again(path: Path) -> Path:
+    """Grades a saved run with the checks of today. Fails if that was done before."""
+    # Imported here, because the extra suite builds on this module.
+    from evals.extra import ExtraResults
 
-        suite = ExtraResults if path.stem.endswith("-extra") else Results
-        suite.load(path).save(path)
-        print(f"wrote {path.with_suffix('.md')}")
+    suite = ExtraResults if path.stem.endswith("-extra") else Results
+    title, _, rest = suite.load(path).markdown().partition("\n")
+    page = path.with_name(f"{path.stem}-regraded.md")
+    with page.open("x", encoding="utf-8", newline="\n") as file:
+        file.write(
+            f"{title}, graded again\n\n"
+            f"The [original report]({path.stem}.md) says what was measured at the time. This page "
+            "grades the same recorded answers with checks that were changed later.\n"
+            f"{rest}"
+        )
+    return page
 
 
 if __name__ == "__main__":
-    main()
+    for name in sys.argv[1:]:
+        print(f"wrote {write_again(Path(name))}")
