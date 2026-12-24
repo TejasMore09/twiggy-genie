@@ -4,10 +4,15 @@ import { createContext, use, useCallback, useEffect, useRef, useState } from "re
 
 import { useSession } from "@/components/session";
 import { ApiError, request, type Cart, type CartChange } from "@/lib/api";
+import { cartNews } from "@/lib/cart-news";
+
+/** The last change, for a short note. A new id means a new change, also with the same words. */
+export type News = { id: number; text: string };
 
 type CartValue = {
   /** Null until it has been loaded. */
   cart: Cart | null;
+  news: News | null;
   /** What went wrong with the last change or while loading. */
   problem: string | null;
   isSaving: boolean;
@@ -15,8 +20,8 @@ type CartValue = {
   quantityOf: (dishId: string) => number;
   /** Sets the exact number. 0 takes the dish out. */
   setQuantity: (dishId: string, quantity: number) => void;
-  /** Puts one of a new dish into the cart. Returns the problem, if there is one. */
-  add: (dishId: string, replaceCart?: boolean) => Promise<ApiError | null>;
+  /** Puts a new dish into the cart. Returns the problem, if there is one. */
+  add: (dishId: string, replaceCart?: boolean, quantity?: number) => Promise<ApiError | null>;
   /** Shows a cart that came with an event of the chat. */
   show: (cart: Cart) => void;
   refresh: () => Promise<void>;
@@ -48,6 +53,15 @@ export function CartProvider({
   const saving = useRef<Promise<void> | null>(null);
   // Answers can overtake each other. An older one never replaces a newer one.
   const requests = useRef({ sent: 0, shown: 0 });
+  const [news, setNews] = useState<News | null>(null);
+  const shownCart = useRef<Cart | null>(null);
+
+  const showCart = useCallback((shown: Cart) => {
+    const text = shownCart.current && cartNews(shownCart.current, shown);
+    shownCart.current = shown;
+    setCart(shown);
+    if (text) setNews((before) => ({ id: (before?.id ?? 0) + 1, text }));
+  }, []);
 
   const load = useCallback(
     async (answer: () => Promise<Cart>): Promise<ApiError | null> => {
@@ -56,7 +70,7 @@ export function CartProvider({
         const loaded = await answer();
         if (number > requests.current.shown) {
           requests.current.shown = number;
-          setCart(loaded);
+          showCart(loaded);
         }
         setProblem(null);
         return null;
@@ -66,7 +80,7 @@ export function CartProvider({
         return error;
       }
     },
-    [logInAgain],
+    [logInAgain, showCart],
   );
 
   const refresh = useCallback(async () => {
@@ -121,15 +135,17 @@ export function CartProvider({
 
   const value: CartValue = {
     cart,
+    news,
     problem,
     isSaving: wanted.size > 0,
     quantityOf: (dishId) =>
       wanted.get(dishId) ?? cart?.items.find(({ dish_id }) => dish_id === dishId)?.quantity ?? 0,
     setQuantity,
-    add: (dishId, replaceCart = false) => change({ dish_id: dishId, replace_cart: replaceCart }),
+    add: (dishId, replaceCart = false, quantity = 1) =>
+      change({ dish_id: dishId, replace_cart: replaceCart, quantity }),
     show: (shown) => {
       requests.current.shown = ++requests.current.sent;
-      setCart(shown);
+      showCart(shown);
     },
     refresh,
     saved: async () => {

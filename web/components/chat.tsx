@@ -12,7 +12,7 @@ import { useIsSlow, Waiting, WAKING_UP } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { controlStyle } from "@/components/ui/input";
 import type { Account } from "@/lib/api";
-import { hasOrdered, last, stepsOf, type Chat as Conversation, type Turn } from "@/lib/chat";
+import { last, stepsOf, type Chat as Conversation, type Turn } from "@/lib/chat";
 import { cn } from "@/lib/utils";
 
 const MAX_CHARACTERS = 1000;
@@ -59,9 +59,9 @@ export function Chat({ account }: { account: Account }) {
         </>
       )}
       <Announcer turns={turns} />
-      <div className="sticky bottom-(--bottom-bar) mt-auto flex flex-col gap-2 bg-background pt-2 pb-3 short:bottom-0">
-        <Composer />
+      <div className="sticky bottom-(--bottom-edge) mt-auto flex flex-col gap-2 bg-background pt-2 pb-3">
         <CartBar />
+        <Composer />
       </div>
     </div>
   );
@@ -115,12 +115,7 @@ function TurnView({ turn, later, isLast }: { turn: Turn; later: Turn[]; isLast: 
         {turn.text && <p className="wrap-anywhere whitespace-pre-line">{turn.text}</p>}
         {comparison && <Comparison rows={comparison.rows} />}
         {dishes && <Dishes {...dishes} />}
-        {preview && (
-          <Confirmation
-            preview={preview}
-            ordered={later.some((next) => hasOrdered(next, preview.confirmation_id))}
-          />
-        )}
+        {preview && <Confirmation preview={preview} />}
         {order && isNewest && <Tracking order={order} />}
         <Progress turn={turn} />
         {turn.status === "failed" && (

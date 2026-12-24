@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert } from "lucide-react";
+import { Check, CircleAlert } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { Input } from "@/components/ui/input";
@@ -87,13 +87,26 @@ export function Choice({
 }: { label: string; detail?: string } & React.ComponentProps<"input">) {
   return (
     <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border border-input bg-card px-3 py-2 has-checked:border-primary has-checked:bg-muted has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary">
-      <input
-        type={type}
-        name={name}
-        value={value}
-        className="size-5 shrink-0 accent-primary outline-none"
-        {...props}
-      />
+      {/* Drawn by us, because an iPhone fills an unselected one with dark grey in dark mode. */}
+      <span className="relative grid size-5 shrink-0 place-items-center">
+        <input
+          type={type}
+          name={name}
+          value={value}
+          className={cn(
+            "peer col-start-1 row-start-1 size-5 appearance-none border-2 border-input bg-transparent outline-none checked:border-primary forced-colors:appearance-auto",
+            type === "radio" ? "rounded-full checked:border-6" : "rounded-sm checked:bg-primary",
+          )}
+          {...props}
+        />
+        {type === "checkbox" && (
+          <Check
+            aria-hidden
+            strokeWidth={3}
+            className="pointer-events-none invisible col-start-1 row-start-1 size-4 text-primary-foreground peer-checked:visible forced-colors:hidden"
+          />
+        )}
+      </span>
       <span className="flex flex-col">
         <span className="font-medium">{label}</span>
         {detail && <span className="text-sm text-muted-foreground">{detail}</span>}

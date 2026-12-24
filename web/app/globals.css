@@ -55,11 +55,26 @@
   }
 }
 
-/* A keyboard on the screen leaves little room, so then the bottom bar scrolls with the page. */
+/* A phone on its side has little room, so then the bottom bar scrolls with the page. */
 @custom-variant short {
   @media (max-width: 63.99rem) and (max-height: 30rem) {
     @slot;
   }
+}
+@media (max-width: 63.99rem) and (max-height: 30rem) {
+  :root {
+    --bottom-bar: 0px;
+  }
+}
+
+/* While someone types on a phone, there is no bottom bar. lib/keyboard.ts sets both. */
+@custom-variant keyboard (&:where([data-keyboard] *));
+[data-keyboard] {
+  --bottom-bar: 0px;
+}
+:root {
+  --covered: 0px;
+  --bottom-edge: calc(var(--bottom-bar) + var(--covered));
 }
 
 @theme inline {
@@ -85,6 +100,12 @@
 
 @theme {
   --animate-arrive: arrive 200ms ease-out;
+  --animate-pop: pop 250ms ease-out;
+  @keyframes pop {
+    40% {
+      transform: scale(1.08);
+    }
+  }
   @keyframes arrive {
     from {
       opacity: 0;
@@ -107,6 +128,19 @@
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-primary;
+  }
+  /* An iPhone can turn an address or an email into a blue link. Here they are only text. */
+  a[x-apple-data-detectors] {
+    color: inherit !important;
+    font: inherit !important;
+    text-decoration: none !important;
+  }
+  /* Two quick taps on "+" are two taps, and not a zoom. */
+  a,
+  button,
+  label,
+  summary {
+    touch-action: manipulation;
   }
   button:not(:disabled) {
     cursor: pointer;

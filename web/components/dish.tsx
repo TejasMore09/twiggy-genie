@@ -1,6 +1,6 @@
 "use client";
 
-import { Minus, Plus, Trash2 } from "lucide-react";
+import { MapPin, Minus, Plus, Star, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { useCart } from "@/components/cart-state";
@@ -37,6 +37,31 @@ export function Facts({ children }: { children: React.ReactNode[] }) {
         <li key={index}>{fact}</li>
       ))}
     </ul>
+  );
+}
+
+export function Rating({ value, of }: { value: number; of: string }) {
+  return (
+    <span className="inline-flex items-center gap-1">
+      <Star aria-hidden className="size-3.5" />
+      {value.toFixed(1)}
+      <span className="sr-only"> of 5 stars for the {of}</span>
+    </span>
+  );
+}
+
+/** Next to the name of a restaurant, wherever a card shows one. */
+export function PlaceFacts({ rating, km }: { rating?: number; km?: number | null }) {
+  return (
+    <Facts>
+      {rating != null && <Rating value={rating} of="restaurant" />}
+      {km != null && (
+        <span className="inline-flex items-center gap-1">
+          <MapPin aria-hidden className="size-3.5" />
+          {km.toFixed(1)} km away
+        </span>
+      )}
+    </Facts>
   );
 }
 
@@ -91,13 +116,13 @@ export function Quantity({
 }
 
 /** Puts a dish into the cart. A cart holds dishes of one restaurant, so it may ask first. */
-export function useAdd(dishId: string, onAdded: () => void) {
+export function useAdd(dishId: string, onAdded: () => void, quantity = 1) {
   const { add } = useCart();
   const [isAdding, setIsAdding] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const tryAdd = async (replaceCart = false) => {
     setIsAdding(true);
-    const problem = await add(dishId, replaceCart);
+    const problem = await add(dishId, replaceCart, quantity);
     setError(problem);
     setIsAdding(false);
     if (!problem) onAdded();

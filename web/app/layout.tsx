@@ -18,6 +18,8 @@ export const metadata: Metadata = {
   title: { default: "Twiggy: order food by asking for it", template: "%s | Twiggy" },
   description:
     "Tell Genie what you feel like eating. It checks every dish against your diet and allergies, and orders only after you say yes.",
+  // Without this, an iPhone shows the email and the address on the account page as links.
+  formatDetection: { email: false, address: false, telephone: false },
 };
 
 export const viewport: Viewport = {

@@ -130,6 +130,8 @@ export function ChatProvider({
         if (event.event === "cart.updated") cart.show(event.data.cart);
         isOver ||= event.event === "turn.finished" || event.event === "error";
         change((now) => addEvent(now, event));
+        // Not at the end of the connection, which a proxy on the way can keep open for longer.
+        if (isOver) break;
       }
       if (!isOver) throw new Error("The stream ended too early");
     } catch (error) {

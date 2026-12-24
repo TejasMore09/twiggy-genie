@@ -3,11 +3,11 @@
 import { Drawer } from "@base-ui/react/drawer";
 import { Info, ShoppingBag, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useCart } from "@/components/cart-state";
 import { useChat } from "@/components/chat-state";
-import { Facts, Quantity, spice, VegMark } from "@/components/dish";
+import { Facts, PlaceFacts, Quantity, spice, VegMark } from "@/components/dish";
 import { ErrorText } from "@/components/form";
 import { Problem, Waiting } from "@/components/states";
 import { Button } from "@/components/ui/button";
@@ -35,17 +35,46 @@ export function CartPanel() {
   );
 }
 
+const NEWS_MS = 2500;
+
+/** Says what has just changed. It goes away by itself, and nothing in it can be tapped. */
+function CartNews({ seen }: { seen: number }) {
+  const { news } = useCart();
+  const [oldId, setOldId] = useState(seen);
+  const isNew = news !== null && news.id > oldId;
+  useEffect(() => {
+    if (!news) return;
+    const timer = setTimeout(() => setOldId(news.id), NEWS_MS);
+    return () => clearTimeout(timer);
+  }, [news]);
+  return (
+    <div role="status" className="pointer-events-none absolute inset-x-0 bottom-full lg:hidden">
+      {isNew && (
+        <p
+          key={news.id}
+          className="mx-auto mb-2 w-fit max-w-full animate-arrive rounded-lg bg-foreground px-4 py-2 text-center text-sm font-medium text-background shadow-lg"
+        >
+          {news.text}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** On a phone: a bar with items and total. It opens the cart as a sheet from below. */
 export function CartBar() {
-  const { cart } = useCart();
+  const { cart, news } = useCart();
   const [isOpen, setIsOpen] = useState(false);
+  // What was new on the page before is not new on this one.
+  const [seen] = useState(news?.id ?? 0);
   const items = cart ? itemsIn(cart) : 0;
   // The sheet stays open when its last dish is taken out.
   if (!cart || (items === 0 && !isOpen)) return null;
   return (
     <Drawer.Root open={isOpen} onOpenChange={setIsOpen}>
-      <Drawer.Trigger className="flex min-h-12 items-center justify-between gap-4 rounded-lg bg-muted px-4 font-medium lg:hidden">
-        <span className="flex items-center gap-2">
+      <CartNews seen={seen} />
+      <Drawer.Trigger className="flex min-h-12 items-center justify-between gap-4 rounded-lg border border-primary bg-muted px-4 font-medium lg:hidden">
+        <span key={news?.id} className="flex animate-pop items-center gap-2 tabular-nums">
           <ShoppingBag aria-hidden className="size-5 text-primary" />
           {count(items, "item")}, {rupees(cart.total)}
         </span>
@@ -54,7 +83,9 @@ export function CartBar() {
       <Drawer.Portal>
         <Drawer.Backdrop className="fixed inset-0 z-20 bg-black/50 opacity-[calc(1-var(--drawer-swipe-progress))] transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0 data-swiping:duration-0" />
         <Drawer.Viewport className="fixed inset-0 z-20 flex items-end justify-center">
-          <Drawer.Popup className="flex max-h-[85dvh] w-full max-w-2xl transform-[translateY(var(--drawer-swipe-movement-y))] flex-col rounded-t-xl bg-card outline-none transition-transform duration-200 data-ending-style:transform-[translateY(100%)] data-starting-style:transform-[translateY(100%)] data-swiping:duration-0">
+          {/* Always the same height. If it grew with a note, the buttons would move away under the
+              finger, and the next tap would miss or hit another dish. */}
+          <Drawer.Popup className="flex h-[80dvh] w-full max-w-2xl transform-[translateY(var(--drawer-swipe-movement-y))] flex-col rounded-t-xl bg-card outline-none transition-transform duration-200 data-ending-style:transform-[translateY(100%)] data-starting-style:transform-[translateY(100%)] data-swiping:duration-0">
             <div aria-hidden className="mx-auto mt-2 h-1 w-10 rounded-full bg-input" />
             <div className="flex items-center justify-between px-5 pt-1">
               <Drawer.Title className="text-xl font-bold">Your cart</Drawer.Title>
@@ -65,7 +96,7 @@ export function CartBar() {
                 <X aria-hidden className="size-5" />
               </Drawer.Close>
             </div>
-            <Drawer.Content className="flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pt-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+            <Drawer.Content className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pt-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
               <CartContent onLeave={() => setIsOpen(false)} />
             </Drawer.Content>
           </Drawer.Popup>
@@ -91,8 +122,9 @@ function CartContent({ onLeave }: { onLeave?: () => void }) {
   } else {
     content = (
       <>
-        <div>
+        <div className="flex flex-col gap-0.5">
           <p className="text-lg font-semibold">{cart.restaurant?.name}</p>
+          <PlaceFacts rating={cart.restaurant?.rating} km={cart.restaurant?.distance_km} />
           <p className="text-sm text-muted-foreground">
             {cart.eta_minutes !== null && `${cart.eta_minutes} min to `}
             {cart.delivery_address.address_line}, {cart.delivery_address.locality}
@@ -129,7 +161,7 @@ function Summary({ cart, onLeave }: { cart: Cart; onLeave?: () => void }) {
     send({ action: "preview" });
   };
   return (
-    <>
+    <div className="mt-auto flex flex-col gap-4">
       {cart.warnings.length > 0 && (
         <ul className="flex flex-col gap-2 text-sm">
           {cart.warnings.map(({ code, message }) => (
@@ -142,7 +174,7 @@ function Summary({ cart, onLeave }: { cart: Cart; onLeave?: () => void }) {
       )}
       <dl
         aria-busy={isSaving}
-        className="mt-auto flex items-baseline justify-between text-lg font-bold aria-busy:opacity-60"
+        className="flex items-baseline justify-between text-lg font-bold aria-busy:opacity-60"
       >
         <dt>Total</dt>
         <dd className="tabular-nums">{rupees(cart.total)}</dd>
@@ -153,7 +185,7 @@ function Summary({ cart, onLeave }: { cart: Cart; onLeave?: () => void }) {
       <p className="text-center text-sm text-muted-foreground">
         Nothing is ordered until you confirm.
       </p>
-    </>
+    </div>
   );
 }
 

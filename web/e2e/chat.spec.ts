@@ -90,12 +90,12 @@ test.describe("ordering", () => {
       .getByRole("list", { name: "Suggestions" })
       .getByRole("button", { name: "Kadai Paneer (Special)" })
       .click();
-    await page.getByRole("button", { name: "Place order, ₹456" }).click();
+    await page.getByRole("button", { name: "Confirm, ₹456" }).click();
 
     const warning = page.getByRole("region", { name: "Please check once more" });
     await expect(warning.getByText("exceeds your budget ₹250")).toBeVisible();
     await expect(warning.getByText("does not track sesame")).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Place order/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Confirm/ })).toHaveCount(0);
     await warning.getByRole("button", { name: "Order anyway, ₹456" }).click();
 
     const status = page.getByRole("region", { name: "Order status" });
@@ -117,7 +117,7 @@ test.describe("ordering", () => {
 
   test("the focus goes to the new answer when the button is gone", async ({ page }) => {
     await openChat(page, "preview", { "POST /api/chat": answer("warning") });
-    await page.getByRole("button", { name: /^Place order/ }).focus();
+    await page.getByRole("button", { name: /^Confirm/ }).focus();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("button", { name: /^Order anyway/ })).toBeVisible();
     await expect(page.locator("[data-answer]").last()).toBeFocused();
@@ -126,12 +126,75 @@ test.describe("ordering", () => {
     await expect(page.getByRole("button", { name: /^Order anyway/ })).toBeFocused();
   });
 
-  test("only the newest preview has a button", async ({ page }) => {
+  test("the card shows everything that will be ordered", async ({ page }) => {
+    await openChat(page, "preview");
+    const card = page.getByRole("region", { name: "Your order" });
+    const { cart, eta_minutes } = previewOf("preview");
+    const { rating, distance_km } = cart.restaurant!;
+    for (const text of [
+      `${LINE.quantity} x ${LINE.name}`,
+      "₹456",
+      `Arrives in about ${eta_minutes} min`,
+      "12, 100 Feet Road, Kothrud, Pune",
+      `${rating.toFixed(1)} of 5 stars for the restaurant`,
+      `${distance_km!.toFixed(1)} km away`,
+      "Valid for",
+    ]) {
+      await expect(card).toContainText(text);
+    }
+    await expect(card.getByRole("button")).toHaveText(["Confirm, ₹456", "Cancel"]);
+  });
+
+  test("the card is whole while its answer still arrives", async ({ page }) => {
+    // Seen on a phone: until the last event, the new preview was one grey line.
+    const live = await liveStream(page);
+    await openHome(page, [], { "GET /api/cart": { body: CART } });
+    await write(page, "2 Kadai Paneer");
+    await live.send(eventsOf("preview").slice(0, -1));
+    await expect(page.getByRole("button", { name: /^Confirm/ })).toBeDisabled();
+    await expect(page.getByText("An earlier preview")).toHaveCount(0);
+    await live.send(eventsOf("preview").slice(-1));
+    await expect(page.getByRole("button", { name: /^Confirm/ })).toBeEnabled();
+  });
+
+  test("Cancel orders nothing, and says so", async ({ page }) => {
+    const [started, firstTool, firstResult] = eventsOf("preview");
+    const decision = { kind: "confirm", rule: "DECLINED", reason: "" };
+    const { sent } = await openChat(page, "preview", {
+      "POST /api/chat": {
+        body: sse([
+          started!,
+          firstTool!,
+          firstResult!,
+          { event: "decision", data: decision },
+          { event: "text.delta", data: { text: "Okay, I won't order it." } },
+          eventsOf("preview").at(-1)!,
+        ]),
+        headers: { "Content-Type": "text/event-stream" },
+      },
+    });
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByText("Not ordered: ₹456")).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Confirm/ })).toHaveCount(0);
+    // "Cancel" alone could be about the last order, if no preview were open.
+    expect(sent()).toMatchObject([{ message: "No, don’t order" }]);
+  });
+
+  test("after another message, the card stays but must be shown again", async ({ page }) => {
     await openChat(page, "preview", { "POST /api/chat": answer("dishes") });
-    await expect(page.getByRole("button", { name: /^Place order/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Confirm/ })).toBeVisible();
     await write(page, "any paneer under 100?");
-    await expect(page.getByText("An earlier preview: ₹456")).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Place order/ })).toHaveCount(0);
+    await expect(page.getByText("We talked about something else since.")).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Confirm/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Show my order again" })).toBeEnabled();
+  });
+
+  test("only the newest preview is a card", async ({ page }) => {
+    await openChat(page, "preview", { "POST /api/chat": answer("warning") });
+    await page.getByRole("button", { name: /^Confirm/ }).click();
+    await expect(page.getByRole("button", { name: /^Order anyway/ })).toBeVisible();
+    await expect(page.getByText("An earlier preview: ₹456")).toHaveCount(1);
+    await expect(page.getByRole("region", { name: "Your order" })).toHaveCount(0);
   });
 
   test("a failed answer leaves the preview as it was", async ({ page }) => {
@@ -146,7 +209,7 @@ test.describe("ordering", () => {
     await write(page, "something else");
     await expect(page.getByText("Genie is very busy.").first()).toBeVisible();
     await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Place order/ })).toBeEnabled();
+    await expect(page.getByRole("button", { name: /^Confirm/ })).toBeEnabled();
   });
 
   test("a cart that changed next to the chat needs a new preview", async ({ page }) => {
@@ -154,10 +217,10 @@ test.describe("ordering", () => {
       "POST /api/cart/items": { body: withQuantity(3) },
       "POST /api/chat": answer("preview"),
     });
-    await expect(page.getByRole("button", { name: /^Place order/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Confirm/ })).toBeVisible();
     await page.getByRole("button", { name: "One more" }).first().click();
     await expect(page.getByText("Your cart has changed since this preview.")).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Place order/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Confirm/ })).toHaveCount(0);
     await page.getByRole("button", { name: "Show my order again" }).click();
     await expect(bubble(page, "Show my order")).toBeVisible();
     expect(sent()).toMatchObject([{ action: "preview" }]);
@@ -171,7 +234,7 @@ test.describe("ordering", () => {
     await expect(page.getByText(/Valid for (1:00|0:5\d)/)).toBeVisible();
     await page.clock.runFor("01:05");
     await expect(page.getByText("This preview has expired")).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Place order/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Confirm/ })).toHaveCount(0);
   });
 
   test("the phone's clock may be wrong", async ({ page }) => {
@@ -182,7 +245,7 @@ test.describe("ordering", () => {
       [`GET ${CHAT_PATH}`]: { ...savedUntil("preview"), headers: { Date: Date_ } },
       "GET /api/cart": { body: CART, headers: { Date: Date_ } },
     });
-    await expect(page.getByRole("button", { name: /^Place order/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Confirm/ })).toBeVisible();
   });
 
   test("the order moves on by itself", async ({ page }) => {
@@ -307,11 +370,11 @@ test.describe("the conversation", () => {
   test("a reloaded page shows the same chat, and it goes on", async ({ page }) => {
     const { handlers, sent } = await openHome(page, ["preview", "warning"]);
     await write(page, "2 Kadai Paneer");
-    await expect(page.getByRole("button", { name: /^Place order/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Confirm/ })).toBeVisible();
     handlers[`GET ${CHAT_PATH}`] = savedUntil("preview");
     handlers["GET /api/cart"] = { body: CART };
     await page.reload();
-    await page.getByRole("button", { name: /^Place order/ }).click();
+    await page.getByRole("button", { name: /^Confirm/ }).click();
     await expect(page.getByRole("button", { name: /^Order anyway/ })).toBeVisible();
     expect(sent()[1]).toMatchObject({ session_id: CHAT_PATH.replace("/api/chat/", "") });
   });
@@ -553,6 +616,50 @@ test.describe("the cart", () => {
     ]);
   });
 
+  /** The comparison, with its first dish as Genie's pick. */
+  const picked = () =>
+    eventsOf("comparison").map((event) =>
+      event.event === "comparison"
+        ? {
+            ...event,
+            data: { rows: event.data.rows.map((row, index) => ({ ...row, is_pick: index === 0 })) },
+          }
+        : event,
+    );
+
+  test("another dish can replace the pick, and the new order is shown", async ({ page }) => {
+    const [first, second] = eventsOf("comparison").flatMap((event) =>
+      event.event === "comparison" ? event.data.rows.map(({ dish }) => dish) : [],
+    );
+    const holds = (dish: { id: string; name: string }): Cart => ({
+      ...CART,
+      items: [{ ...LINE, dish_id: dish.id, name: dish.name }],
+    });
+    const api = await openHome(page, [], {
+      "POST /api/chat": () => {
+        api.handlers["GET /api/cart"] = { body: holds(first!) };
+        return { body: sse(picked()), headers: { "Content-Type": "text/event-stream" } };
+      },
+      "POST /api/cart/items": () => {
+        api.handlers["GET /api/cart"] = { body: holds(second!) };
+        api.handlers["POST /api/chat"] = answer("preview");
+        return { body: holds(second!) };
+      },
+    });
+    await write(page, "something light");
+    const card = page.getByRole("region", { name: "Dishes to choose from" });
+    await expect(card.getByRole("listitem").filter({ hasText: "Genie’s pick" })).toContainText(
+      first!.name,
+    );
+    await expect(card.getByText("Genie’s pick")).toHaveCount(1);
+    await card.getByRole("button", { name: `Take ${second!.name} instead` }).click();
+    await expect(bubble(page, "Show my order")).toBeVisible();
+    // As many as there were of the pick.
+    expect(bodies(api.calls, "POST /api/cart/items")).toEqual([
+      { dish_id: second!.id, replace_cart: true, quantity: LINE.quantity },
+    ]);
+  });
+
   test("a change by another assistant shows when the user comes back", async ({ page }) => {
     const { handlers } = await openHome(page);
     const panel = page.getByRole("complementary", { name: "Your cart" });
@@ -619,7 +726,7 @@ test.describe("the cart", () => {
       await page.getByRole("button", { name: "View cart" }).tap();
       await page.getByRole("button", { name: "Review order" }).tap();
       await expect(page.getByRole("dialog")).toHaveCount(0);
-      const order = page.getByRole("button", { name: /^Place order/ });
+      const order = page.getByRole("button", { name: /^Confirm/ });
       await expect(order).toBeInViewport({ ratio: 1 });
     });
 
@@ -631,7 +738,7 @@ test.describe("the cart", () => {
       await expect(page.getByRole("region", { name: /^Dishes of/ })).toBeAttached();
       await expect(bubble(page, "any paneer under 100?")).toBeInViewport({ ratio: 1 });
       await write(page, "the first one");
-      await expect(page.getByRole("button", { name: /^Place order/ })).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole("button", { name: /^Confirm/ })).toBeInViewport({ ratio: 1 });
     });
 
     test("nobody who has scrolled up is pulled down again", async ({ page }) => {
@@ -646,6 +753,116 @@ test.describe("the cart", () => {
       await live.send(others);
       await expect(page.getByText("Cheapest, fastest")).toHaveCount(2);
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    });
+
+    test("the bar is above the message field, on every page", async ({ page }) => {
+      await openHome(page, [], { "GET /api/cart": { body: CART } });
+      const bar = page.getByRole("button", { name: "2 items, ₹456 View cart" });
+      const top = async (name: string) => (await page.getByLabel(name).boundingBox())!.y;
+      const { y, height } = (await bar.boundingBox())!;
+      expect(y + height).toBeLessThan(await top("Message to Genie"));
+      await page.getByRole("link", { name: "Account" }).tap();
+      await expect(page.getByRole("heading", { name: "Account" })).toBeVisible();
+      await expect(bar).toBeInViewport({ ratio: 1 });
+      await bar.tap();
+      await expect(page.getByRole("dialog", { name: "Your cart" })).toBeVisible();
+    });
+
+    test("a change is said for a moment, and not again on the next page", async ({ page }) => {
+      const { handlers } = await openHome(page);
+      const lookAgain = () =>
+        page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      const note = page.getByText(`Added 2 x ${LINE.name}. Total ₹456`);
+      handlers["GET /api/cart"] = { body: CART };
+      await lookAgain();
+      await expect(note).toBeInViewport();
+      await page.getByRole("link", { name: "Account" }).tap();
+      await expect(page.getByRole("heading", { name: "Account" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "View cart" })).toBeVisible();
+      // At once: after a moment it would be gone anyway.
+      expect(await note.count()).toBe(0);
+      handlers["GET /api/cart"] = { body: withQuantity(3) };
+      await lookAgain();
+      const next = page.getByText(`Now 3 x ${LINE.name}. Total ₹684`);
+      await expect(next).toBeVisible();
+      await expect(next).toHaveCount(0, { timeout: 4000 });
+    });
+
+    test("a cart that was there before is no news", async ({ page }) => {
+      await openHome(page, [], { "GET /api/cart": { body: CART } });
+      await expect(page.getByRole("button", { name: "View cart" })).toBeVisible();
+      expect(await page.getByText(/^Added/).count()).toBe(0);
+    });
+
+    test("the keyboard hides the tab bar (Android: the page gets shorter)", async ({ page }) => {
+      await openHome(page, [], { "GET /api/cart": { body: CART } });
+      const tabs = page.getByRole("navigation", { name: "Main" });
+      const field = page.getByLabel("Message to Genie");
+      await field.focus();
+      await expect(tabs).toBeVisible();
+      await page.setViewportSize({ width: 375, height: 500 });
+      await expect(tabs).toBeHidden();
+      await expect(field).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole("button", { name: "View cart" })).toBeInViewport({ ratio: 1 });
+      // The keyboard closes, and the field may keep the focus.
+      await page.setViewportSize({ width: 375, height: 700 });
+      await expect(tabs).toBeVisible();
+      // A short window without typing is only a short window.
+      await field.blur();
+      await page.setViewportSize({ width: 375, height: 500 });
+      await expect(tabs).toBeVisible();
+    });
+
+    test("the keyboard hides the tab bar (iPhone: it covers the page)", async ({ page }) => {
+      await openHome(page, [], { "GET /api/cart": { body: CART } });
+      const field = page.getByLabel("Message to Genie");
+      const cover = (pixels: number) =>
+        page.evaluate((covered) => {
+          const visible = window.visualViewport!;
+          Object.defineProperty(visible, "height", {
+            configurable: true,
+            get: () => window.innerHeight - covered,
+          });
+          visible.dispatchEvent(new Event("resize"));
+        }, pixels);
+      await field.focus();
+      await cover(300);
+      await expect(page.getByRole("navigation", { name: "Main" })).toBeHidden();
+      const bottom = async () => {
+        const { y, height } = (await field.boundingBox())!;
+        return y + height;
+      };
+      await expect.poll(bottom).toBeLessThanOrEqual(400);
+      expect(await bottom()).toBeGreaterThan(350);
+      await cover(0);
+      await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+      await expect.poll(bottom).toBeGreaterThan(600);
+    });
+
+    test("the buttons in the sheet stay where they are", async ({ page }) => {
+      // Seen in a real browser: the note about the budget moved "+" away, and a tap got lost.
+      const message = "Total ₹684 exceeds the user's budget ₹500.";
+      await openHome(page, [], {
+        "GET /api/cart": { body: { ...CART, warnings: [] } },
+        "POST /api/cart/items": (request) => ({
+          body: {
+            ...withQuantity((request.postDataJSON() as { quantity: number }).quantity),
+            warnings: [{ code: "OVER_BUDGET", message }],
+          },
+        }),
+      });
+      await page.getByRole("button", { name: "View cart" }).tap();
+      const sheet = page.getByRole("dialog");
+      const more = sheet.getByRole("button", { name: "One more" });
+      await expect(sheet.getByRole("button", { name: "Review order" })).toBeVisible();
+      await page.waitForTimeout(400);
+      const before = await more.boundingBox();
+      const { x, y, width, height } = before!;
+      await page.touchscreen.tap(x + width / 2, y + height / 2);
+      await expect(sheet.getByText("exceeds your budget ₹500")).toBeVisible();
+      expect(await more.boundingBox()).toEqual(before);
+      await page.touchscreen.tap(x + width / 2, y + height / 2);
+      await expect(sheet.getByRole("group").getByText("4", { exact: true })).toBeVisible();
     });
 
     test("without dishes there is no bar", async ({ page }) => {

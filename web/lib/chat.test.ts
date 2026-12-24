@@ -11,6 +11,7 @@ import {
   last,
   NEW_CHAT,
   newTurn,
+  previewState,
   progressOf,
   readEvent,
   savedTurns,
@@ -136,23 +137,61 @@ test("a changed cart is noticed, whatever the order of the dishes", () => {
 });
 
 test("the best of a comparison, and nobody in a tie", () => {
-  const row = (id: string, price: number, eta_minutes: number, rating: number) =>
-    ({ dish: { id, price, rating }, eta_minutes }) as OfferedRow;
+  const row = (id: string, price: number, eta_minutes: number, rating?: number, km?: number) =>
+    ({
+      dish: { id, price },
+      eta_minutes,
+      restaurant: { rating, distance_km: km },
+    }) as OfferedRow;
   assert.deepEqual(
-    [...bestOf([row("a", 100, 30, 4.5), row("b", 200, 20, 4.5), row("c", 300, 40, 4)])],
+    [...bestOf([row("a", 100, 30, 4.5, 2), row("b", 200, 20, 4.5, 3), row("c", 300, 40, 4, 1)])],
     [
       ["a", ["cheapest"]],
       ["b", ["fastest"]],
+      ["c", ["closest"]],
     ],
   );
   assert.deepEqual(
-    [...bestOf([row("a", 100, 20, 4), row("b", 200, 30, 5)])],
+    [...bestOf([row("a", 100, 20, 4, 1), row("b", 200, 30, 5, 2)])],
     [
-      ["a", ["cheapest", "fastest"]],
-      ["b", ["top rated"]],
+      ["a", ["cheapest", "fastest", "closest"]],
+      ["b", ["best rated place"]],
     ],
   );
-  assert.equal(bestOf([row("a", 100, 20, 4)]).size, 0);
+  assert.equal(bestOf([row("a", 100, 20, 4, 1)]).size, 0);
+  // A chat that was saved before there were ratings and distances.
+  assert.deepEqual([...bestOf([row("a", 100, 20), row("b", 100, 30)])], [["a", ["fastest"]]]);
+});
+
+test("which preview is a card, and what became of the others", () => {
+  const id = (name: string) => last(turn(name), "preview")!.preview.confirmation_id;
+  const states = (chat: Chat) =>
+    [id("preview"), id("warning")].map((confirmation) => previewState(chat.turns, confirmation));
+  const first = play(NEW_CHAT, "preview");
+  assert.equal(previewState(first.turns, id("preview")), "newest");
+  const running = play(NEW_CHAT, "preview", (events) => events.slice(0, -1));
+  assert.equal(previewState(running.turns, id("preview")), "newest");
+  // Any other message does not replace the card.
+  assert.equal(previewState(play(first, "dishes").turns, id("preview")), "newest");
+
+  const second = play(first, "warning");
+  assert.deepEqual(states(second), ["older", "newest"]);
+  assert.deepEqual(states(play(second, "placed")), ["older", "ordered"]);
+
+  const decision = { kind: "confirm", rule: "DECLINED", reason: "" };
+  const no = play(first, "dishes", (events) => [
+    { event: "decision", data: decision },
+    ...events.filter(({ event }) => event !== "decision"),
+  ]);
+  assert.equal(previewState(no.turns, id("preview")), "declined");
+
+  // The server has forgotten a failed turn, and with it the preview.
+  const error = { code: "INTERNAL_ERROR", message: "Sorry.", retryable: true };
+  const failed = play(first, "warning", (events) => [
+    ...events.slice(0, -1),
+    { event: "error", data: error },
+  ]);
+  assert.deepEqual(states(failed), ["newest", "older"]);
 });
 
 test("an order moves on without new events", () => {

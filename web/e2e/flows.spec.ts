@@ -327,3 +327,34 @@ test("the keyboard can skip the navigation", async ({ page }) => {
   await page.keyboard.press("Tab");
   await expect(page.getByRole("radio", { name: "Same as my device" })).toBeFocused();
 });
+
+test("email and address are plain text, also on an iPhone", async ({ page }) => {
+  await returning(page);
+  await playApi(page, { "GET /api/me": { body: ACCOUNT } });
+  await page.goto("/account");
+  await expect(page.getByText("asha@example.com")).toBeVisible();
+  await expect(page.locator("main a")).toHaveCount(0);
+  // Safari reads this and leaves such texts alone.
+  const content = await page.locator("meta[name=format-detection]").getAttribute("content") ?? "";
+  for (const kind of ["email", "address", "telephone"]) expect(content).toContain(`${kind}=no`);
+});
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test.describe(`choices, ${colorScheme}`, () => {
+    test.use({ colorScheme });
+    test("an unselected choice is empty, and a selected one is not", async ({ page }) => {
+      await returning(page);
+      await playApi(page, { "GET /api/me": { body: ACCOUNT } });
+      await page.goto("/account");
+      const style = (name: string) =>
+        page.getByRole("radio", { name }).evaluate((radio) => {
+          const { appearance, backgroundColor, borderTopWidth } = getComputedStyle(radio);
+          return { appearance, backgroundColor, borderTopWidth };
+        });
+      const empty = { appearance: "none", backgroundColor: "rgba(0, 0, 0, 0)" };
+      await expect(page.getByRole("radio", { name: "Same as my device" })).toBeChecked();
+      expect(await style("Light")).toEqual({ ...empty, borderTopWidth: "2px" });
+      expect(await style("Same as my device")).toEqual({ ...empty, borderTopWidth: "6px" });
+    });
+  });
+}

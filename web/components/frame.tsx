@@ -3,11 +3,13 @@
 import { House, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
+import { CartBar } from "@/components/cart";
 import { Logo } from "@/components/logo";
 import { BySession, useSession } from "@/components/session";
 import { buttonVariants } from "@/components/ui/button";
+import { watchKeyboard } from "@/lib/keyboard";
 import { cn } from "@/lib/utils";
 
 /** Explore and Orders are added here in the same step as their pages. */
@@ -19,6 +21,8 @@ const SECTIONS = [
 /** What is around every page: navigation, the offline notice and the place for the content. */
 export function Frame({ children }: { children: React.ReactNode }) {
   const { status } = useSession().session;
+  const pathname = usePathname();
+  useEffect(() => watchKeyboard(), []);
   return (
     <div
       className={cn(
@@ -37,6 +41,12 @@ export function Frame({ children }: { children: React.ReactNode }) {
       <main id="content" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
         <OfflineNotice />
         {children}
+        {/* The chat has the bar above its message field. */}
+        {status === "signed-in" && pathname !== "/" && (
+          <div className="sticky bottom-(--bottom-edge) mx-auto flex w-full max-w-2xl flex-col px-4 pb-3 lg:hidden">
+            <CartBar />
+          </div>
+        )}
       </main>
     </div>
   );
@@ -48,7 +58,7 @@ function Sections() {
   return (
     <nav
       aria-label="Main"
-      className="sticky bottom-0 z-10 order-last border-t bg-card pb-[env(safe-area-inset-bottom)] short:static lg:top-0 lg:order-none lg:h-dvh lg:w-56 lg:border-t-0 lg:border-r lg:p-4"
+      className="sticky bottom-0 z-10 order-last border-t bg-card pb-[env(safe-area-inset-bottom)] short:static keyboard:hidden lg:top-0 lg:order-none lg:h-dvh lg:w-56 lg:border-t-0 lg:border-r lg:p-4"
     >
       <div className="hidden pb-6 lg:block">
         <Logo />

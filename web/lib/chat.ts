@@ -17,8 +17,22 @@ export type OfferedDish = {
   price: number;
   rating: number;
 };
-export type OfferedPlace = { id: string; name: string; cuisine: string };
-export type OfferedRow = { restaurant: OfferedPlace; dish: OfferedDish; eta_minutes: number };
+export type OfferedPlace = {
+  id: string;
+  name: string;
+  cuisine: string;
+  /** These two are missing in a chat that was saved before 24 December. */
+  rating?: number;
+  distance_km?: number | null;
+};
+export type OfferedRow = {
+  restaurant: OfferedPlace;
+  dish: OfferedDish;
+  eta_minutes: number;
+  /** Genie has chosen this one, and it is in the cart. */
+  is_pick?: boolean;
+};
+export type ListedDish = OfferedDish & Pick<OfferedRow, "eta_minutes" | "is_pick">;
 export type Chip = { label: string; message: string };
 
 export type Preview = {
@@ -57,7 +71,7 @@ type EventData = {
   "text.delta": { text: string };
   "cart.updated": { cart: Cart };
   comparison: { rows: OfferedRow[] };
-  dishes: { restaurant: OfferedPlace; dishes: (OfferedDish & { eta_minutes: number })[] };
+  dishes: { restaurant: OfferedPlace; dishes: ListedDish[] };
   preview: { preview: Preview };
   "order.updated": { order: Order };
   suggestions: { chips: Chip[] };
@@ -182,6 +196,23 @@ export function hasOrdered(turn: Turn, confirmationId: string): boolean {
   );
 }
 
+export type PreviewState = "newest" | "older" | "ordered" | "declined";
+
+/**
+ * Only the newest preview is a full card, and it stays one until it is ordered, declined or
+ * replaced. Whether its button can order right now is another question, see `confirmationId`.
+ */
+export function previewState(turns: Turn[], confirmationId: string): PreviewState {
+  // A failed turn did not happen for the server, so a preview in it cannot be ordered.
+  const previews = turns.filter((turn) => turn.status !== "failed" && last(turn, "preview"));
+  const isShownBy = (turn: Turn) => last(turn, "preview")?.preview.confirmation_id === confirmationId;
+  const later = turns.slice(turns.findIndex(isShownBy) + 1);
+  if (later.some((turn) => hasOrdered(turn, confirmationId))) return "ordered";
+  const newest = previews.at(-1);
+  if (!newest || !isShownBy(newest)) return "older";
+  return later.some((turn) => last(turn, "decision")?.rule === "DECLINED") ? "declined" : "newest";
+}
+
 /** Would the order still be the one on the card? The cart can also be changed next to the chat. */
 export function isSameCart(shown: Cart, now: Cart): boolean {
   const lines = (cart: Cart) =>
@@ -192,21 +223,23 @@ export function isSameCart(shown: Cart, now: Cart): boolean {
   return lines(shown) === lines(now);
 }
 
-export type Best = "cheapest" | "fastest" | "top rated";
+export type Best = "cheapest" | "fastest" | "closest" | "best rated place";
 
 /** What makes each offered dish stand out. Nothing stands out in a tie. */
 export function bestOf(rows: OfferedRow[]): Map<string, Best[]> {
   const best = new Map<string, Best[]>();
-  const award = (title: Best, value: (row: OfferedRow) => number) => {
-    const lowest = Math.min(...rows.map(value));
+  const award = (title: Best, value: (row: OfferedRow) => number | null | undefined) => {
+    const values = rows.map(value).filter((number) => number != null);
+    const lowest = Math.min(...values);
     const winners = rows.filter((row) => value(row) === lowest);
-    if (rows.length < 2 || winners.length > 1) return;
+    if (rows.length < 2 || values.length < rows.length || winners.length > 1) return;
     const { id } = winners[0]!.dish;
     best.set(id, [...(best.get(id) ?? []), title]);
   };
   award("cheapest", (row) => row.dish.price);
   award("fastest", (row) => row.eta_minutes);
-  award("top rated", (row) => -row.dish.rating);
+  award("closest", ({ restaurant }) => restaurant.distance_km);
+  award("best rated place", ({ restaurant }) => restaurant.rating && -restaurant.rating);
   return best;
 }
 

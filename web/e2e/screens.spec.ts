@@ -45,6 +45,8 @@ function chatAfter(turn: TurnName, sees: string, more: Partial<Screen> = {}): Sc
   };
 }
 
+const saved = (turn: TurnName) => (savedUntil(turn) as { body: object }).body;
+
 const SCREENS: Screen[] = [
   { name: "landing", path: "/" },
   { name: "login", path: "/login" },
@@ -85,7 +87,32 @@ const SCREENS: Screen[] = [
   }),
   chatAfter("preview", "Valid for"),
   chatAfter("warning", "Please check once more"),
+  chatAfter("preview", "We talked about something else", {
+    name: "chat, preview out of date",
+    api: {
+      [`GET ${CHAT_PATH}`]: { body: { ...saved("preview"), confirmation_id: null } },
+      "GET /api/cart": { body: CART },
+    },
+  }),
   chatAfter("placed", "min left"),
+  ...(
+    [
+      ["preview expired", "preview", "10:05", "This preview has expired"],
+      ["order on its way", "placed", "03:20", "min left"],
+      ["order delivered", "placed", "09:00", "Delivered"],
+    ] as const
+  ).map(([name, turn, later, sees]) =>
+    chatAfter(turn, "", {
+      name: `chat, ${name}`,
+      before: (page) => page.clock.install(),
+      open: async (page) => {
+        await expect(page.getByRole("list", { name: "Conversation" })).toBeVisible();
+        await page.clock.runFor(later);
+        await expect(page.getByText(sees).first()).toBeVisible();
+        await page.clock.resume();
+      },
+    }),
+  ),
   chatAfter("comparison", "", {
     name: "chat, steps opened",
     open: async (page) => {
@@ -173,7 +200,8 @@ for (const { size, viewport } of [
               document
                 .getAnimations()
                 .filter(({ effect }) => effect?.getComputedTiming().iterations !== Infinity)
-                .map(({ finished }) => finished),
+                // One that was called off is over as well.
+                .map(({ finished }) => finished.catch(() => {})),
             ),
           );
           if (process.env.SCREENSHOTS) {
