@@ -10,6 +10,8 @@ dependencies = [
   "fastapi>=0.115",
   "httpx2>=2.18,<3",
   "langgraph>=1,<2",
+  # Comes with LangGraph. Named here because we switch it off in code.
+  "langsmith>=0.18,<1",
   "mcp>=2.4,<3",
   "pydantic-settings>=2.6",
   "sqlalchemy[asyncio]>=2.1,<2.2",
@@ -46,3 +48,5 @@ files = ["app", "evals", "scripts", "tests"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# LangSmith adds itself to pytest. It could report test runs to its server.
+addopts = "-p no:langsmith_plugin"

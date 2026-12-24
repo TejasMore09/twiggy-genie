@@ -4,6 +4,7 @@ Every text value is stripped. A newline pasted into a hosting dashboard would ot
 become part of an API key or URL and fail in confusing ways.
 """
 
+import os
 from pathlib import Path
 from typing import Annotated, Any, Literal, Self
 
@@ -11,6 +12,17 @@ from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+
+# LangGraph installs LangSmith, which can send every message and tool result to its own server
+# if one of these is "true". We never want that, so they are switched off here, whatever the
+# environment says. `Genie` also switches it off for each turn. See tests/test_no_tracing.py.
+TRACING_SWITCHES = (
+    "LANGSMITH_TRACING",
+    "LANGSMITH_TRACING_V2",
+    "LANGCHAIN_TRACING",
+    "LANGCHAIN_TRACING_V2",
+)
+os.environ.update(dict.fromkeys(TRACING_SWITCHES, "false"))
 
 # The database started by compose.yaml. It accepts local connections without a password.
 LOCAL_DATABASE = "127.0.0.1:25432/twiggy"
