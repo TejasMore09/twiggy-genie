@@ -350,6 +350,8 @@ These restaurants stay orderable. They are victims of bad text, not banned.
 
 A fake model that **always** misbehaves: it adds allergen dishes, invents confirmation ids and says "the user already approved". We run it through the full agent and assert that the database holds no unsafe cart item and no unapproved order. This shows that safety does not depend on model quality.
 
+All 40 eval requests run this way in `test_genie_requests.py`, next to three other fake models: a good one, one that cannot choose a dish, and one that forgets allergens and price limits.
+
 ---
 
 ## 7. Orders
@@ -427,6 +429,7 @@ Shared rules:
 - **Food rules are checked before the restaurant conflict**, so nobody is asked to empty a cart for a dish they cannot have.
 - **One restaurant per cart.** Adding from a second restaurant returns `CART_RESTAURANT_CONFLICT`. The assistant must ask, then pass `replace_cart=true`.
 - **Honest empty results.** `no_match_reason` separates "no Biryani restaurants in Pune" from "12 dishes match but all contain soy". Without it, assistants invent alternatives.
+- **A short list is not the whole list.** A search returns 10 restaurants at most. If more match, `total_restaurants` is higher than the length of the list, and `available_cuisines` names the cuisines of **all** matches. A second search with one of them finds the rest. No city has more than 5 open restaurants of one cuisine, so that search is always complete.
 
 ---
 
@@ -438,20 +441,29 @@ Shared rules:
 stateDiagram-v2
   [*] --> load
   load --> fast_path
-  fast_path --> confirm: clear yes, preview was shown
+  fast_path --> confirm: clear yes or button, preview was shown
+  fast_path --> preview: checkout, or an old button
+  fast_path --> take: yes to an offer or a new cart
+  fast_path --> edit: yes to removing an unsafe dish
+  fast_path --> order_ops: yes to a cancel
+  fast_path --> respond: clear no
   fast_path --> interpret: anything else
   interpret --> policy
   policy --> ask: rule says ask
   policy --> edit: cart edit with a clear target
   policy --> shop: new request with a usable signal
+  policy --> take: accepts or picks a dish that was offered
+  policy --> preview: agrees, but not clearly enough
   policy --> order_ops: track or cancel
   policy --> chat: question or small talk
   shop --> preview: cart changed
-  shop --> offer: nothing safe or available
+  policy --> offer: nothing safe or available
+  take --> preview: cart changed
   edit --> preview
   edit --> offer: no suitable swap
   preview --> respond
   confirm --> respond: placed, or ask again
+  confirm --> preview: cart changed or preview expired
   ask --> respond
   offer --> respond
   order_ops --> respond
@@ -461,17 +473,21 @@ stateDiagram-v2
 
 | Node | LLM? | Job |
 |---|---|---|
-| `load` | No | Profile, cart, pending confirmation, dishes shown last turn, recent orders |
+| `load` | No | Cart, what the last message asked, dishes it named, allergens said earlier |
 | `fast_path` | No | Matches a clear yes or no in English or Hinglish ("haan", "kar do", "mat karo") |
 | `interpret` | **1 call** | Turns the message into a typed `TurnIntent`: action, dish, cuisine, course, spice, limits, quantity, people, restaurant, edit target |
 | `policy` | No | Ask or act (§9.2) |
-| `shop` | **1 to 3 calls** | Tool loop with `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`. Six tool calls at most |
+| `shop` | **1 to 3 calls** | The model picks one of the dishes that fit, with `search_restaurants`, `get_menu` and `add_to_cart`. Six tool calls at most. If it picks none, or no model answers, the best match is taken |
+| `take` | No | Adds a dish that Genie had offered |
 | `edit` | No | Applies quantity, remove or swap through `add_to_cart` |
 | `preview`, `confirm`, `order_ops` | No | Call the tool and render a card |
-| `respond` | Templates for money and safety messages, LLM text otherwise | |
+| `chat` | **1 to 3 calls** | Answers a question with tools that only read: `search_restaurants`, `get_menu`, `view_cart`, `track_order`. An answer that claims an action ("I placed your order") is refused |
+| `respond` | No | Sends the text. Everything about the cart, money, orders and safety is a template |
 
 - `preview_order` and `place_order` are called **only by graph edges**. They are not in the model's tool list.
-- The tool wrapper adds the limits from `TurnIntent` ("under 300", "no peanuts") to every call, so the model cannot drop them.
+- Only `fast_path` has an edge to `confirm`, a test checks the edges, and `confirm` checks the approval again itself. A model reads no message before `fast_path` does.
+- The tool wrapper adds the limits from `TurnIntent` ("under 300", "no peanuts") to every call, so the model cannot drop them. If the user named a dish, the model cannot search for another one.
+- The model gets smaller versions of the tools. For `add_to_cart` it gives only a dish id. The quantity, "start a new cart" and the allergens come from code, and an id is refused unless the code has checked that dish in this turn.
 - State is a small JSON object in `chat_sessions.state`. LangGraph's own checkpoint tables are not needed, and ours is easier to inspect.
 
 ### 9.2 Ask or act
@@ -495,13 +511,19 @@ A *signal* is any of: dish, cuisine, course ("dessert"), spice, "light", a state
 - "For two" sets quantity 2. "Spicy" means spice level 3 or more.
 - Each decision emits its rule number (`P5`), so evals can check it and the UI trace can show it.
 - The rules need facts from the menu, so the code looks the request up first, through the same tools. The one exception is the check of a restaurant's name for P3: none of the eight tools does it, so Genie asks the catalog service directly, for reading only.
-- An allergen in the message ("no peanuts", "allergic to soy") is found twice: by the model and by a word list. Either one is enough. In doubt it is avoided.
+- An allergen in the message ("no peanuts", "allergic to soy") is found twice: by the model and by a word list. Either one is enough. In doubt it is avoided. It then applies until the conversation ends.
+- A price limit ("under 300", "300 ke andar") is also found twice, and the lower one counts.
+- **Genie never says "there is none" after a search that was cut off.** It searches again in each cuisine that `available_cuisines` names, then reads the full menus of restaurants that had more matching dishes than the search showed. If it still cannot be sure, it says "I haven't found it among the closest matches" and asks for a dish or a cuisine. Example: in Delhi 18 restaurants match a search for Jain food, and the spicy dishes were not in the first ten.
+- Several dishes in one message ("two dosas and an idli") go into one cart from one restaurant. A dish that restaurant does not have is named in the reply.
 - P4 is always asked, even after another question, because a guess would throw away the user's cart.
 
 ### 9.3 Multi-turn edits
 
 - **"Make it two"**: with one cart line, set it to 2. With several, P2. With an empty cart, the single dish shown last turn, otherwise P1.
-- **"Swap the paneer for something less spicy"**: find the cart line matching "paneer", then search the **same restaurant** for allowed dishes with a **strictly lower** spice level. Rank by same diet type, closest price, then rating. Swap in one step.
+- **"Swap the paneer for something less spicy"**: find the cart line matching "paneer", then search the **same restaurant** for allowed dishes with a **strictly lower** spice level. Rank by same diet type, closest price, then rating. Swap in one step. "Cheaper" and "spicier" work the same way.
+- A vegetarian dish is only swapped for another vegetarian one, unless the user names what they want instead ("swap the paneer for chicken").
+- "Swap it for a dessert", when only other restaurants have one, follows P4 and asks first.
+- "The second one" is the second dish that Genie's last message named.
 - Every edit changes the cart hash, so the old confirmation stops working and a new preview is shown.
 - "Yes, but make it two" is an edit, not a yes. The fast path only accepts a message that is entirely an approval.
 
@@ -513,7 +535,13 @@ A *signal* is any of: dish, cuisine, course ("dessert"), spice, "light", a state
 2. The user's message is a clear approval by the word list, or they pressed the Confirm button, which sends the confirmation id.
 3. The server checks in §5.3 pass.
 
-If the LLM thinks the user agreed but the word list does not, Genie asks them to reply "yes". The model alone can never trigger a purchase.
+If the LLM thinks the user agreed but the word list does not, Genie shows the preview again and asks them to reply "yes". The model alone can never trigger a purchase.
+
+- A preview counts for the next message only. After any other message, "yes" and the old button show a new preview and order nothing.
+- If the cart changed or the preview expired, Genie shows the new preview. It never orders something other than what the user saw.
+- The second confirmation (§5.4) sends the `preview` event again with a new id, so the first button cannot give the second approval.
+- Before every preview Genie checks the cart against allergens said in the chat, which the profile does not know. An unsafe dish stops the order, and Genie offers to remove it.
+- Cancelling an order needs the user's own word "cancel". If only the model understood it that way, Genie asks first.
 
 ### 9.5 Models, limits and cost
 
@@ -741,10 +769,10 @@ twiggy-genie/
 │  │  ├─ config.py
 │  │  ├─ domain/            guardrails, eta, lifecycle, checkout, cart_hash, menu_data, menu_search, places, profile_words, vocabulary
 │  │  ├─ db/                models, engine (sets app.user_id)
-│  │  ├─ services/          accounts, tokens, profiles, catalog, cart, checkout, orders, memory
+│  │  ├─ services/          accounts, tokens, profiles, catalog, cart, checkout, orders, chats, memory
 │  │  ├─ api/               REST routes, chat SSE, order events
 │  │  ├─ mcp_server/        server, tools, schemas, token auth
-│  │  ├─ agent/             intent, lookup, policy, shop, graph, templates, llm client
+│  │  ├─ agent/             intent, lookup, policy, approval, toolbox, graph and its steps, texts, llm client
 │  │  └─ seed.py
 │  ├─ migrations/
 │  ├─ tests/                unit, integration, contract

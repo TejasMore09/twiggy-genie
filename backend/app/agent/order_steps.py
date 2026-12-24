@@ -1,0 +1,120 @@
+"""The nodes that deal with orders. No model takes part in any of them."""
+
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from app.agent import texts
+from app.agent.approval import asks_to_cancel, is_yes
+from app.agent.intent import Action
+from app.agent.policy import to_you
+from app.agent.state import Pending, Waiting
+from app.agent.turn import Run, Turn, announce, remember
+from app.domain.profile_words import parse_allergens
+from app.services.errors import ServiceError
+
+
+def approved_confirmation(state: Turn) -> str | None:
+    """The gate: the confirmation that the user approves with this message, if any.
+
+    Genie's previous message must have shown this very preview, and the user must have typed
+    an approval or pressed its button. No model is asked."""
+    pending = state["chat"].pending
+    if pending is None or pending.waiting is not Waiting.ORDER:
+        return None
+    if button := state["button"]:
+        approved = button.confirmation_id == pending.confirmation_id
+    else:
+        approved = is_yes(state["message"])
+    return pending.confirmation_id if approved else None
+
+
+def unsafe_dishes(cart: Mapping[str, Any], avoid: Sequence[str]) -> list[tuple[str, str, str]]:
+    """Id, name and reason of each dish in the cart that the user must not have.
+
+    The tools know the saved rules. Only Genie knows an allergen that was said in the chat."""
+    said = set(parse_allergens(avoid)[0])
+    found = []
+    for row in cart["items"]:
+        reasons = [to_you(notice["message"]) for notice in row["blocked_reasons"]]
+        if hit := said & set(row["allergens"]):
+            names = ", ".join(sorted(name.replace("_", " ") for name in hit))
+            reasons.append(f"Contains {names}, which you asked me to avoid.")
+        if reasons:
+            found.append((row["dish_id"], row["name"], " ".join(dict.fromkeys(reasons))))
+    return found
+
+
+async def preview(state: Turn, runtime: Run) -> Turn:
+    note, avoid = state["note"], state["situation"].avoid
+    if unsafe := unsafe_dishes(state["cart"], avoid):
+        waiting = Pending(waiting=Waiting.REMOVE, dish_ids=[dish_id for dish_id, _, _ in unsafe])
+        text = texts.not_for_you([(name, reason) for _, name, reason in unsafe])
+        memory = remember(state, pending=waiting)
+        return {"text": texts.sentences(note, text), "memory": memory}
+    limit = {"max_total": state["limit"]} if state["limit"] else {}
+    try:
+        view = await runtime.context.shop.call("preview_order", **limit)
+    except ServiceError as error:
+        return {"text": texts.sentences(note, texts.problem(error))}
+    await runtime.context.emit("preview", {"preview": view})
+    unknown = texts.cannot_track_what(parse_allergens(avoid)[1])
+    waiting = Pending(waiting=Waiting.ORDER, confirmation_id=view["confirmation_id"])
+    return {
+        "text": texts.sentences(note, unknown, texts.preview(view)),
+        "memory": remember(state, pending=waiting),
+    }
+
+
+async def confirm(state: Turn, runtime: Run) -> Turn:
+    """The only place that orders. It asks the gate itself and does not trust the edge."""
+    confirmation_id = approved_confirmation(state)
+    if confirmation_id is None:
+        raise RuntimeError("An order needs the user's approval")
+    tools, emit = runtime.context.shop, runtime.context.emit
+    await announce(runtime, "confirm", "CONFIRM", "The user approved this preview.")
+    try:
+        result = await tools.call("place_order", confirmation_id=confirmation_id)
+    except ServiceError as error:
+        if error.code in ("CART_CHANGED", "CONFIRMATION_EXPIRED", "CONFIRMATION_INVALID"):
+            # Nothing was ordered, and the user gets to see what is true now.
+            return {"next": "preview", "note": f"{to_you(error.message)} Nothing was ordered."}
+        return {"next": "respond", "text": texts.problem(error)}
+    if result["status"] == "placed":
+        await emit("order.updated", {"order": result["order"]})
+        await emit("cart.updated", {"cart": await tools.call("view_cart")})
+        memory = remember(state, placed=confirmation_id, diet=None, max_total=None)
+        return {"next": "respond", "text": texts.placed(result), "memory": memory}
+    # Approved, but this order needs a second yes. The same card is shown with the new id.
+    cart = state["cart"]
+    again = {name: result[name] for name in ("confirmation_id", "expires_at", "total", "reasons")}
+    kept = {name: cart[name] for name in ("eta_minutes", "delivery_address")}
+    second = {"needs_second_confirmation": False, "message": texts.ask_again(result)}
+    await emit("preview", {"preview": {"cart": cart} | again | kept | second})
+    waiting = Pending(waiting=Waiting.ORDER, confirmation_id=result["confirmation_id"])
+    return {
+        "next": "respond",
+        "text": texts.ask_again(result),
+        "memory": remember(state, pending=waiting),
+    }
+
+
+async def order_ops(state: Turn, runtime: Run) -> Turn:
+    """Tracking and cancelling an order that was placed."""
+    tools, emit, pending = runtime.context.shop, runtime.context.emit, state["chat"].pending
+    agreed = pending.order_id if pending and is_yes(state["message"]) else None
+    try:
+        order = await tools.call("track_order", **({"order_id": agreed} if agreed else {}))
+        wants_to_cancel = "intent" not in state or state["intent"].action is not Action.TRACK
+        if wants_to_cancel and order["can_cancel"]:
+            if not agreed and not asks_to_cancel(state["message"]):
+                waiting = Pending(waiting=Waiting.CANCEL, order_id=order["id"])
+                question = f"Shall I cancel your order from {order['restaurant']['name']}?"
+                return {"text": question, "memory": remember(state, pending=waiting)}
+            order = await tools.call("cancel_order", order_id=order["id"])
+    except ServiceError as error:
+        return {"text": texts.problem(error)}
+    await emit("order.updated", {"order": order})
+    text = texts.order_status(order)
+    if wants_to_cancel and order["status"] != "CANCELLED":
+        text += " It can't be cancelled any more."
+    return {"text": text}

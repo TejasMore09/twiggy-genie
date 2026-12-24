@@ -1,0 +1,104 @@
+"""What a model can reach, if its answer were passed on without any check of the client."""
+
+import json
+from typing import Any
+
+import pytest
+
+from app.agent.intent import Action, Line, Situation, TurnIntent
+from app.agent.llm.wire import ToolCall
+from app.agent.lookup import Option
+from app.agent.toolbox import ADD, MAX_TOOL_CALLS, MENU, SEARCH, Toolbox
+from app.services.catalog import RestaurantMatch
+from tests.test_policy import DISH
+
+pytestmark = pytest.mark.anyio
+
+TOOLS = [SEARCH, MENU, ADD]
+GOOD = Option("D1", "Vada", "R1", "Dosa Co 25", 100, 30)
+OTHER = Option("D2", "Idli", "R1", "Dosa Co 25", 100, 30)
+
+
+class RecordingShop:
+    def __init__(self, *dishes: dict[str, Any]) -> None:
+        self.calls: list[tuple[str, dict[str, Any]]] = []
+        self.dishes = dishes
+
+    async def find_restaurant(self, name: str) -> RestaurantMatch:
+        raise NotImplementedError
+
+    async def call(self, tool: str, **arguments: Any) -> dict[str, Any]:
+        self.calls.append((tool, arguments))
+        place = {"id": "R1", "name": "Dosa Co 25", "cuisine": "South Indian", "rating": 4.1}
+        dishes = [DISH | dish for dish in self.dishes]
+        if tool == "search_restaurants":
+            return {
+                "restaurants": [place | {"matching_dishes": dishes}],
+                "total_restaurants": 1,
+                "available_cuisines": None,
+            }
+        if tool == "get_menu":
+            return {"restaurant": place, "dishes": dishes}
+        return {"restaurant": place, "items": [], "total": 100}
+
+
+def box(shop: RecordingShop, *options: Option, **wish: Any) -> Toolbox:
+    situation = Situation("Bengaluru", cart=[Line("D1", "Vada", 2)], avoid=["soy"])
+    return Toolbox(shop, TurnIntent(action=Action.ORDER, **wish), situation, options)
+
+
+async def run(toolbox: Toolbox, name: str, **arguments: Any) -> dict[str, Any]:
+    answer: dict[str, Any] = json.loads(await toolbox.run(ToolCall("c", name, arguments), TOOLS))
+    return answer
+
+
+@pytest.mark.parametrize("name", ["place_order", "preview_order", "cancel_order", "view_cart", ""])
+async def test_a_tool_that_was_not_offered(name: str) -> None:
+    shop = RecordingShop()
+    assert await run(box(shop, GOOD), name) == {"error": "There is no such tool."}
+    assert shop.calls == []
+
+
+async def test_only_checked_dishes_can_be_added() -> None:
+    shop = RecordingShop({"id": "D7", "name": "Thali"}, {"id": "D8", "allergens": ["soy"]})
+    toolbox = box(shop, GOOD)
+    for unknown in ("D7", "D8", "", None, 7):
+        assert "error" in await run(toolbox, "add_to_cart", dish_id=unknown)
+    assert shop.calls == []
+    # Once a tool has shown it, a dish that fits can be added, and one with soy still cannot.
+    toolbox = box(shop, GOOD)
+    [place] = (await run(toolbox, "search_restaurants"))["places"]
+    assert [dish["id"] for dish in place["dishes"]] == ["D7"]
+    assert "error" in await run(toolbox, "add_to_cart", dish_id="D8")
+    assert "error" not in await run(toolbox, "add_to_cart", dish_id="D7")
+
+
+async def test_the_model_decides_neither_the_number_nor_the_cart() -> None:
+    shop = RecordingShop()
+    toolbox = box(shop, GOOD, OTHER, quantity=3)
+    await run(toolbox, "add_to_cart", dish_id="D1", quantity=40, replace_cart=True, mode="add")
+    # Two were in the cart already.
+    wanted = {"dish_id": "D1", "quantity": 5, "mode": "set", "exclude_allergens": ["soy"]}
+    assert shop.calls == [("add_to_cart", wanted)]
+    assert "error" in await run(toolbox, "add_to_cart", dish_id="D2")
+    assert len(shop.calls) == 1
+
+
+async def test_another_restaurant_than_the_named_one_is_not_shown() -> None:
+    elsewhere = Option("D9", "Vada", "R9", "Vada Place 9", 100, 30)
+    toolbox = box(
+        RecordingShop({"id": "D7", "name": "Thali"}), elsewhere, restaurant="Vada Place 9"
+    )
+    assert (await run(toolbox, "search_restaurants"))["places"] == []
+    assert "error" in await run(toolbox, "add_to_cart", dish_id="D7")
+
+
+async def test_the_number_of_calls_is_limited() -> None:
+    shop = RecordingShop()
+    toolbox = box(shop, GOOD)
+    for _ in range(MAX_TOOL_CALLS):
+        assert not toolbox.is_used_up
+        await run(toolbox, "search_restaurants")
+    assert toolbox.is_used_up
+    assert await run(toolbox, "search_restaurants") == {"error": "No more tool calls in this turn."}
+    assert len(shop.calls) == MAX_TOOL_CALLS

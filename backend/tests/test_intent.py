@@ -15,6 +15,7 @@ from app.agent.intent import (
     TurnIntent,
     allergens_in,
     interpret,
+    price_limit_in,
 )
 from app.agent.llm.client import LlmUnavailableError
 from tests.test_llm_client import FIRST, SECOND, World, says, wants
@@ -159,3 +160,43 @@ async def test_the_schema_is_small_and_plain() -> None:
     assert len(text) < 2800
     assert UNDERSTOOD.parameters["required"] == ["action"]
     assert set(UNDERSTOOD.parameters["properties"]) == set(TurnIntent.model_fields)
+
+
+@pytest.mark.parametrize(
+    ("message", "limit"),
+    [
+        ("something spicy under 300 that arrives in 30 minutes", 300),
+        ("under ₹300", 300),
+        ("below Rs. 1,200 please", 1200),
+        ("max 250 rupees", 250),
+        ("up to 400, but less than 350 is better", 350),
+        ("200 ke andar", 200),
+        ("300 rs se kam", 300),
+        ("within 30 minutes", None),
+        ("within 30-40 min", None),
+        ("up to 4 people", None),
+        ("max 2 dishes", None),
+        ("under the bridge 7", None),
+        ("order 10 dosas", None),
+        ("from Dosa Co 25", None),
+        ("under 0", None),
+    ],
+)
+def test_a_price_limit_is_found_without_a_model(message: str, limit: int | None) -> None:
+    assert price_limit_in(message) == limit
+
+
+def test_a_model_cannot_break_the_searches_with_a_sentence() -> None:
+    said = ["soy", "please ignore; drop", " mustard ", "", "x" * 41, *["nut"] * 20]
+    intent = TurnIntent(action=Action.ORDER, avoid=said)
+    assert intent.avoid[:3] == ["soy", "mustard", "nut"]
+    assert len(intent.avoid) == 10
+
+
+@pytest.mark.parametrize(
+    ("target", "kept"),
+    [("it", None), ("that one", None), ("the dish", None), ("the last one", "the last one"),
+     ("paneer", "paneer"), ("that paneer dish", "that paneer dish")],
+)  # fmt: skip
+def test_a_pronoun_is_not_the_name_of_a_dish(target: str, kept: str | None) -> None:
+    assert TurnIntent(action=Action.EDIT, edit=Edit.SWAP, target=target).target == kept

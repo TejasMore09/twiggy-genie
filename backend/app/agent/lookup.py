@@ -10,7 +10,7 @@ from enum import StrEnum
 from typing import Any, Protocol
 
 from app.agent.intent import Situation, TurnIntent
-from app.domain.menu_search import base_name
+from app.domain.menu_search import base_name, words
 from app.domain.profile_words import parse_allergens
 from app.services.catalog import RestaurantMatch
 
@@ -37,6 +37,11 @@ class Option:
     restaurant: str
     price: int
     eta_minutes: int | None
+    # For the model that chooses between them.
+    cuisine: str = ""
+    veg_type: str = ""
+    spice_level: int = 0
+    rating: float = 0
 
     def __str__(self) -> str:
         return f"{self.dish} from {self.restaurant} (₹{self.price})"
@@ -65,6 +70,17 @@ class Findings:
     alternatives: Sequence[Option] = ()
     # For UNKNOWN_RESTAURANT.
     similar_names: Sequence[str] = ()
+    # False if a search was cut off and could not be narrowed enough. Then nobody may say
+    # that there is none.
+    complete: bool = True
+
+
+async def in_menu(
+    shop: ShopTools, restaurant_id: str, intent: TurnIntent, situation: Situation
+) -> list[Option]:
+    """What fits at this one restaurant, best first."""
+    options, _ = await _Lookup(shop, situation)._menu(restaurant_id, intent)
+    return options
 
 
 async def look_up(shop: ShopTools, intent: TurnIntent, situation: Situation) -> Findings:
@@ -75,6 +91,7 @@ class _Lookup:
     def __init__(self, shop: ShopTools, situation: Situation) -> None:
         self._shop = shop
         self._situation = situation
+        self._complete = True
 
     async def run(self, intent: TurnIntent) -> Findings:
         if intent.restaurant:
@@ -101,18 +118,26 @@ class _Lookup:
         if options:
             return Findings(options=options)
         if intent.has_limits:
+            complete = self._complete
             closest, _ = await self._find(restaurant_id, _without_limits(intent))
             if closest:
-                return Findings(problem=Problem.LIMITS, alternatives=_choices(closest, intent))
+                return Findings(
+                    problem=Problem.LIMITS,
+                    alternatives=_choices(closest, intent),
+                    complete=complete,
+                )
         if intent.diet and not reasons:
             # The tools know only the saved diet, not one that just this message states.
             any_diet = _without_limits(intent).model_copy(update={"diet": None})
             if (await self._find(restaurant_id, any_diet))[0]:
                 reasons = [f"None of the matches is {DIET_WORDS[intent.diet]}."]
+        # Before the alternatives, whose searches say nothing about the wish itself.
+        complete = self._complete
         return Findings(
             problem=Problem.BLOCKED if reasons else Problem.MISSING,
             reasons=reasons,
             alternatives=await self._alternatives(intent),
+            complete=complete,
         )
 
     async def _find(
@@ -123,23 +148,44 @@ class _Lookup:
         return await self._search(intent)
 
     async def _search(self, intent: TurnIntent) -> tuple[list[Option], list[str]]:
-        result = await self._shop.call(
-            "search_restaurants", **search_arguments(intent, self._situation)
-        )
-        options = [
-            _option(dish, restaurant)
-            for restaurant in result["restaurants"]
+        """Only an empty result means that there is nothing. The tool returns ten restaurants
+        with three dishes each, and it does not know every wish, such as a Jain dish for a user
+        whose profile is not Jain. So if it returns dishes and none of them fits, the right one
+        may be among those it left out."""
+        arguments = search_arguments(intent, self._situation)
+        result = await self._shop.call("search_restaurants", **arguments)
+        reasons = (result["blocked_matches"] or {}).get("reasons", [])
+        found = result["restaurants"]
+        if options := self._fitting(found, intent):
+            return options, reasons
+        if _cut_off(result):
+            narrower = [] if "cuisine" in arguments else result["available_cuisines"] or []
+            self._complete = self._complete and bool(narrower)
+            for cuisine in narrower:
+                part = await self._shop.call(
+                    "search_restaurants", **arguments | {"cuisine": cuisine}
+                )
+                if options := self._fitting(part["restaurants"], intent):
+                    return options, reasons
+                self._complete = self._complete and not _cut_off(part)
+                seen = {restaurant["id"] for restaurant in found}
+                found += [place for place in part["restaurants"] if place["id"] not in seen]
+        for restaurant in found:
+            if restaurant["matching_dish_count"] > len(restaurant["matching_dishes"]):
+                options, _ = await self._menu(restaurant["id"], intent)
+                if options:
+                    return options, reasons
+        return [], reasons
+
+    def _fitting(
+        self, restaurants: Iterable[Mapping[str, Any]], intent: TurnIntent
+    ) -> list[Option]:
+        return [
+            option_of(dish, restaurant)
+            for restaurant in restaurants
             for dish in restaurant["matching_dishes"]
             if fits(dish, intent, self._situation)
         ]
-        if intent.diet and not options:
-            # The search shows three dishes of each restaurant and has no filter for every
-            # diet, so a fitting dish may be further down the menu.
-            for restaurant in result["restaurants"]:
-                options, _ = await self._menu(restaurant["id"], intent)
-                if options:
-                    break
-        return options, (result["blocked_matches"] or {}).get("reasons", [])
 
     async def _menu(self, restaurant_id: str, intent: TurnIntent) -> tuple[list[Option], list[str]]:
         arguments = {"restaurant_id": restaurant_id}
@@ -147,7 +193,7 @@ class _Lookup:
             arguments["query"] = query
         result = await self._shop.call("get_menu", **arguments)
         options = [
-            _option(dish, result["restaurant"])
+            option_of(dish, result["restaurant"])
             for dish in result["dishes"]
             if fits(dish, intent, self._situation)
         ]
@@ -157,8 +203,13 @@ class _Lookup:
             for notice in dish["blocked_reasons"]
             if notice["code"] in ("ALLERGEN_CONFLICT", "DIET_CONFLICT")
         }
-        # The menu comes in the order of the ids.
-        return sorted(options, key=lambda option: option.price), sorted(reasons)
+        wanted = words(query or "")
+
+        def rank(option: Option) -> tuple[int, int]:
+            # "masala dosa" means Masala Dosa before Mysore Masala Dosa.
+            return len(words(base_name(option.dish)) - wanted), option.price
+
+        return sorted(options, key=rank), sorted(reasons)
 
     async def _alternatives(self, intent: TurnIntent) -> list[Option]:
         """The closest safe thing in the whole city: "egg fried rice" becomes "fried rice"."""
@@ -167,6 +218,10 @@ class _Lookup:
             if options:
                 return _choices(options, intent)
         return []
+
+
+def _cut_off(result: Mapping[str, Any]) -> bool:
+    return bool(result["total_restaurants"] > len(result["restaurants"]))
 
 
 def search_arguments(intent: TurnIntent, situation: Situation) -> dict[str, Any]:
@@ -179,7 +234,8 @@ def search_arguments(intent: TurnIntent, situation: Situation) -> dict[str, Any]
         "max_eta_minutes": intent.max_minutes,
         "min_spice": SPICY if intent.spice == "spicy" else None,
         "max_spice": MILD if intent.spice == "mild" else None,
-        "exclude_allergens": [*intent.avoid, *situation.avoid],
+        "exclude_allergens": sorted({*intent.avoid, *situation.avoid}),
+        "sort": "price" if intent.cheaper else None,
         # The tool shows three dishes of each restaurant, so more restaurants mean more choice.
         "limit": 10,
     }
@@ -224,19 +280,23 @@ def _simpler(intent: TurnIntent) -> Iterator[TurnIntent]:
 
 
 def _choices(options: Iterable[Option], intent: TurnIntent) -> list[Option]:
-    """A few different dishes to name in one sentence."""
     ranked = list(options)
     if intent.max_total:
         ranked.sort(key=lambda option: option.price)
     elif intent.max_minutes:
         ranked.sort(key=lambda option: option.eta_minutes or 0)
+    return different_dishes(ranked)
+
+
+def different_dishes(options: Iterable[Option]) -> list[Option]:
+    """A few to name in one sentence. Other sizes of the same dish are left out."""
     different: dict[str, Option] = {}
-    for option in ranked:
+    for option in options:
         different.setdefault(base_name(option.dish), option)
     return list(different.values())[:MAX_CHOICES]
 
 
-def _option(dish: Mapping[str, Any], restaurant: Mapping[str, Any]) -> Option:
+def option_of(dish: Mapping[str, Any], restaurant: Mapping[str, Any]) -> Option:
     return Option(
         dish_id=dish["id"],
         dish=dish["name"],
@@ -244,4 +304,8 @@ def _option(dish: Mapping[str, Any], restaurant: Mapping[str, Any]) -> Option:
         restaurant=restaurant["name"],
         price=dish["price"],
         eta_minutes=dish["eta_minutes"],
+        cuisine=restaurant["cuisine"],
+        veg_type=dish["veg_type"],
+        spice_level=dish["spice_level"],
+        rating=dish["rating"],
     )

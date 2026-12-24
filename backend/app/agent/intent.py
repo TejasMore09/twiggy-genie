@@ -21,6 +21,8 @@ VAGUE = words(
     "anything best breakfast delicious dinner eat good great hungry less lunch more nice "
     "recommend snack special surprise tasty whatever yummy veg vegetarian jain light spicy mild"
 )
+# "Swap it" names no dish.
+POINTING = words("it that this them these those one dish order item")
 NOTHING = {"", "none", "null", "n/a", "any", "no"}
 
 
@@ -41,8 +43,19 @@ class Edit(StrEnum):
     SWAP = "swap"
 
 
+# What the tools accept as the name of an allergen.
+ALLERGEN_NAME = re.compile(r"[\w \-]{1,40}")
+MAX_AVOIDED = 10
+
+type DietName = Literal["veg", "jain", "eggetarian"]
+
 # Zero is what some models write for "not mentioned".
 Limit = Annotated[int | None, Field(ge=0)]
+
+
+class Extra(BaseModel):
+    dish: str
+    quantity: Annotated[int, Field(ge=1)] = 1
 
 
 class TurnIntent(BaseModel):
@@ -72,7 +85,7 @@ class TurnIntent(BaseModel):
         str | None, Field(description="A restaurant's name exactly as written, with its number.")
     ] = None
     diet: Annotated[
-        Literal["veg", "jain", "eggetarian"] | None,
+        DietName | None,
         Field(description="Only if this message states it."),
     ] = None
     avoid: Annotated[
@@ -84,13 +97,25 @@ class TurnIntent(BaseModel):
         Field(description="less_spicy and more_spicy compare with the dish that is changed."),
     ] = None
     light: Annotated[bool, Field(description="Asks for light or healthy food.")] = False
+    cheaper: Annotated[
+        bool, Field(description="Asks for something cheap or cheaper, without a number.")
+    ] = False
     max_total: Annotated[Limit, Field(description="Price limit in rupees.")] = None
     max_minutes: Annotated[Limit, Field(description="Delivery time limit in minutes.")] = None
     quantity: Annotated[
         Limit,
         Field(description="How many of the dish. 'For two' is 2. For an edit, the new number."),
     ] = None
-    edit: Annotated[Edit | None, Field(description="Only for the action edit.")] = None
+    also: Annotated[
+        list[Extra],
+        Field(description="Only if the message names several dishes: all after the first."),
+    ] = []
+    edit: Annotated[
+        Edit | None,
+        Field(
+            description="Only for the action edit. 'Remove that and get me a dessert' is a swap."
+        ),
+    ] = None
     target: Annotated[
         str | None,
         Field(
@@ -110,6 +135,18 @@ class TurnIntent(BaseModel):
     @classmethod
     def vague_is_none(cls, value: str | None) -> str | None:
         return value if value and words(value) - VAGUE else None
+
+    @field_validator("target")
+    @classmethod
+    def pointing_is_none(cls, value: str | None) -> str | None:
+        return value if value and words(value) - POINTING else None
+
+    @field_validator("avoid")
+    @classmethod
+    def only_names(cls, value: list[str]) -> list[str]:
+        """A model may write a sentence here, and the tools would refuse the whole search."""
+        named = [word.strip() for word in value if ALLERGEN_NAME.fullmatch(word.strip())]
+        return named[:MAX_AVOIDED]
 
     @field_validator("max_total", "max_minutes")
     @classmethod
@@ -143,6 +180,7 @@ class TurnIntent(BaseModel):
             or self.avoid
             or self.spice
             or self.light
+            or self.cheaper
             or self.max_total
             or self.max_minutes
         )
@@ -257,9 +295,12 @@ async def interpret(turn: LlmTurn, message: str, situation: Situation) -> TurnIn
         check=check,
     )
     intent = _read(reply)
-    # An allergen must not depend on a model noticing it.
+    # An allergen and a price limit must not depend on a model noticing them.
     avoid = {word.casefold() for word in [*intent.avoid, *allergens_in(message)]}
-    return intent.model_copy(update={"avoid": sorted(avoid)})
+    limits = [limit for limit in (intent.max_total, price_limit_in(message)) if limit]
+    return intent.model_copy(
+        update={"avoid": sorted(avoid), "max_total": min(limits, default=None)}
+    )
 
 
 _ALLERGEN = "|".join(
@@ -276,6 +317,22 @@ _AVOIDED = re.compile(
     rf"free\s+of|free\s+from)\s+({_LIST})\b"
     rf"|\b({_LIST})(?:\s+|-)(?:free|allergy|allergies|intolerant|intolerance)\b"
 )
+
+
+_RUPEES = r"(?:₹|rs\.?|inr|rupees)?\s*"
+_PRICE_LIMIT = re.compile(
+    rf"\b(?:under|below|within|less\s+than|up\s?to|not\s+more\s+than|max(?:imum)?)\s+{_RUPEES}"
+    # "Within 30 minutes" and "up to 4 people" are not about money.
+    r"(\d[\d,]*)\b(?!\s*(?:-\s*)?(?:min|hour|hr|km|people|person|friend|dish|item|\d))"
+    rf"|\b(\d[\d,]*)\s*{_RUPEES}(?:ke\s+andar|se\s+kam)\b"
+)
+
+
+def price_limit_in(message: str) -> int | None:
+    """The price in "under 300" or "300 ke andar"."""
+    found = [match[1] or match[2] for match in _PRICE_LIMIT.finditer(message.casefold())]
+    limits = [int(number.replace(",", "")) for number in found]
+    return min((limit for limit in limits if limit), default=None)
 
 
 def allergens_in(message: str) -> list[str]:

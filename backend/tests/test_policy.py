@@ -255,6 +255,7 @@ DISH = {
     "jain_friendly": False,
     "spice_level": 3,
     "price": 100,
+    "rating": 4.0,
     "eta_minutes": 30,
 }
 
@@ -298,7 +299,7 @@ async def test_the_search_gets_every_limit() -> None:
         "veg_only": True,
         "max_price": 150,
         "min_spice": 3,
-        "exclude_allergens": ["soy", "egg"],
+        "exclude_allergens": ["egg", "soy"],
         "limit": 10,
     }
     assert search_arguments(order(spice="mild", max_minutes=20), facts()) == {
@@ -321,8 +322,15 @@ class SmallCity:
             for name, price in menu
             if price <= arguments.get("max_price", 999)
         ]
-        restaurant = {"id": "R1", "name": "Dosa Co 25", "matching_dishes": dishes}
-        return {"restaurants": [restaurant] if dishes else [], "blocked_matches": None}
+        restaurant = {
+            "id": "R1",
+            "name": "Dosa Co 25",
+            "cuisine": "South Indian",
+            "matching_dishes": dishes,
+            "matching_dish_count": len(dishes),
+        }
+        found = [restaurant] if dishes else []
+        return {"restaurants": found, "total_restaurants": len(found), "blocked_matches": None}
 
 
 async def test_alternatives_are_different_dishes_and_the_cheapest_first() -> None:
@@ -528,6 +536,77 @@ async def test_genie_never_says_there_is_none_when_there_is_one(
             assert found <= right, cuisine
         else:
             assert not right, cuisine
+
+
+@pytest.mark.parametrize("profile", ["nonveg", "eggetarian", "veg"])
+@pytest.mark.parametrize("spice", ["spicy", "mild"])
+@pytest.mark.parametrize("city", sorted({row["city"] for row in RESTAURANTS.values()}))
+async def test_a_cut_off_search_is_narrowed(
+    people: People, city: str, spice: str, profile: str
+) -> None:
+    """Jain and spicy in Delhi: 18 restaurants match, the search returns ten, and the only
+    ones with a right dish were among the other eight."""
+    right = {
+        dish["id"]
+        for dish in open_dishes(city)
+        if allowed(dish, "jain") and (dish["spice_level"] >= 3) == (spice == "spicy")
+    }
+    assert right
+    decision = await people.consider(order(diet="jain", spice=spice), city=city, diet=profile)
+    assert decision.kind is Kind.ACT, decision.text
+    assert {option.dish_id for option in decision.options} <= right
+
+
+class EndlessCity:
+    """The right dish is always among the results that the search leaves out."""
+
+    def __init__(self) -> None:
+        self.searches: list[dict[str, Any]] = []
+
+    async def find_restaurant(self, name: str) -> RestaurantMatch:
+        raise NotImplementedError
+
+    async def call(self, tool: str, **arguments: Any) -> dict[str, Any]:
+        place = {"id": "R1", "name": "Dosa Co 25", "cuisine": "South Indian"}
+        dishes = [DISH | {"id": "D1", "name": "Vada"}]
+        if tool == "get_menu":
+            return {
+                "restaurant": place,
+                "dishes": [dish | {"blocked_reasons": []} for dish in dishes],
+            }
+        self.searches.append(arguments)
+        return {
+            "restaurants": [place | {"matching_dishes": dishes, "matching_dish_count": 9}],
+            "total_restaurants": 18,
+            "available_cuisines": ["Chinese", "South Indian"],
+            "blocked_matches": None,
+        }
+
+
+@pytest.mark.parametrize("wish", [{}, {"dish": "vada"}, {"cuisine": "Chinese"}, {"spice": "spicy"}])
+async def test_a_cut_off_search_is_never_called_nothing(wish: dict[str, Any]) -> None:
+    city = EndlessCity()
+    decision = await consider(city, order(diet="jain", **wish), facts())
+    assert summary(decision) == (Kind.OFFER, Rule.NOT_AVAILABLE)
+    assert "among the closest matches in Bengaluru" in decision.text
+    for claim in ("There is no", "couldn't find anything", "None of the matches", "can't order"):
+        assert claim not in decision.text
+    # It did try each cuisine first, unless the user had named one.
+    tried = [search.get("cuisine") for search in city.searches[:3]]
+    assert (
+        tried[:1] == ["Chinese"]
+        if "cuisine" in wish
+        else tried == [None, "Chinese", "South Indian"]
+    )
+
+
+@pytest.mark.parametrize(
+    ("target", "found"),
+    [("the first one", DOSA), ("second one", MYSORE), ("last", IDLI), ("fourth", None)],
+)
+async def test_a_dish_can_be_named_by_its_place(target: str, found: Line | None) -> None:
+    decision = decide_edit(edit(quantity=2, target=target), facts(shown=[DOSA, MYSORE, IDLI]))
+    assert decision.target == found
 
 
 async def test_no_restaurant_text_reaches_genie(people: People) -> None:

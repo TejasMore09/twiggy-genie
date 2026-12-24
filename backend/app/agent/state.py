@@ -1,0 +1,56 @@
+"""What Genie remembers between two messages, stored as JSON in `chat_sessions.state`."""
+
+from collections.abc import Iterable
+from enum import StrEnum
+
+from pydantic import BaseModel
+
+from app.agent.intent import DietName
+from app.agent.lookup import Option
+from app.domain.profile_words import parse_allergens
+
+MAX_UNKNOWN_ALLERGENS = 10
+
+
+class Waiting(StrEnum):
+    """What a "yes" would mean now."""
+
+    # Place the order. The only one that spends money.
+    ORDER = "order"
+    # Take the first of the dishes that Genie offered.
+    CHOICE = "choice"
+    # Give up the cart for a dish from another restaurant.
+    NEW_CART = "new_cart"
+    # Take out dishes that the user must not have.
+    REMOVE = "remove"
+    # Cancel an order that was already placed.
+    CANCEL = "cancel"
+    # Nothing. Genie asked for something that a yes does not answer.
+    ANSWER = "answer"
+
+
+class Pending(BaseModel):
+    """What Genie's last message asked. It is gone after the next message, whatever that says."""
+
+    waiting: Waiting
+    confirmation_id: str | None = None
+    order_id: str | None = None
+    dish_ids: list[str] = []
+    quantity: int | None = None
+
+
+class ChatState(BaseModel):
+    pending: Pending | None = None
+    # The dishes that Genie's last message named.
+    shown: list[Option] = []
+    # Allergens named in this conversation. They apply until it ends.
+    avoid: list[str] = []
+    # Limits of the request that filled the cart. A swap has to keep them.
+    diet: DietName | None = None
+    max_total: int | None = None
+    # The confirmation of the last order, so that a second press of the button is understood.
+    placed: str | None = None
+
+    def also_avoiding(self, words: Iterable[str]) -> list[str]:
+        known, unknown = parse_allergens([*self.avoid, *words])
+        return [*known, *unknown[:MAX_UNKNOWN_ALLERGENS]]

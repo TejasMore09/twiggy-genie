@@ -1,0 +1,94 @@
+"""Did the user say yes? Decided by a list of words, never by a model.
+
+Only a message that is entirely an approval counts. "Yes, but make it two" is a change and
+"yes?" is a question, so neither of them orders anything. If a real yes is missed, Genie asks
+for it once more, which costs a sentence. The other mistake would cost money.
+"""
+
+import re
+import unicodedata
+
+YES = frozenset(
+    "yes yeah yep yup ok okay sure absolutely definitely confirm confirmed approve approved "
+    "haan haa han ji theek thik bilkul zaroor chalega हाँ हां जी ठीक बिल्कुल 👍".split()
+)
+# Several words that only together mean yes.
+YES_PHRASES = (
+    "go ahead",
+    "do it",
+    "place it",
+    "place the order",
+    "place my order",
+    "place order",
+    "order it",
+    "order kar",
+    "kar do",
+    "kardo",
+    "kar dijiye",
+    "kar dijie",
+    "mangwa do",
+    "कर दो",
+    "कर दीजिए",
+)
+# These add nothing to a yes, and mean nothing without one.
+POLITE = frozenset(
+    "please pls it the my this order now hai na bhai yaar then and great perfect do kar kardo "
+    "है please".split()
+)
+NO = frozenset("no nope nah nahi nahin na mat cancel stop dont ruko नहीं मत रुको".split())
+NO_PHRASES = ("do not", "not now", "leave it", "never mind", "nevermind", "rehne do", "forget it")
+WITH_NO = frozenset(
+    "thanks thank you please pls it the that my this order place karo kar karna now ji yaar bhai "
+    "i want to".split()
+)
+CANCEL = re.compile(r"\bcancel(led|ling)?\b|\bradd\b")
+NOT = frozenset("not dont nahi nahin mat never without नहीं मत".split())
+
+
+def _plain(message: str) -> str:
+    text = unicodedata.normalize("NFKC", message).casefold()
+    # "don't" is one word, and a skin tone does not change what a thumb says.
+    text = re.sub(r"['\u2019\U0001f3fb-\U0001f3ff\ufe0f]", "", text)
+    # Everything that is not a letter, a digit or a sign with a meaning becomes a space.
+    kept = [c if c in "👍👎?" or unicodedata.category(c)[0] in "LMN" else " " for c in text]
+    return " ".join("".join(kept).split())
+
+
+def _only(text: str, clear: frozenset[str], phrases: tuple[str, ...], rest: frozenset[str]) -> bool:
+    """Is this made of nothing but these words, with at least one that is clear?"""
+    padded, found = f" {text} ", False
+    for phrase in phrases:
+        if f" {phrase} " in padded:
+            padded, found = padded.replace(f" {phrase} ", " "), True
+    left = padded.split()
+    return (found or any(word in clear for word in left)) and all(
+        word in clear or word in rest for word in left
+    )
+
+
+def is_yes(message: str) -> bool:
+    return _only(_plain(message), YES, YES_PHRASES, POLITE)
+
+
+def is_no(message: str) -> bool:
+    """Less strict than a yes, because after a no nothing happens."""
+    text = _plain(message)
+    return text == "👎" or (not is_yes(message) and _only(text, NO, NO_PHRASES, WITH_NO))
+
+
+def begins_with_yes(message: str) -> bool:
+    """For "yes, and make it three". Enough to change a cart, never enough to order."""
+    first, *_ = [*_plain(message).split(), ""]
+    return first in YES
+
+
+def wants_checkout(message: str) -> bool:
+    """With no preview open, this shows one. It never orders."""
+    phrases = (*YES_PHRASES, "check out")
+    return _only(_plain(message), frozenset({"checkout"}), phrases, POLITE)
+
+
+def asks_to_cancel(message: str) -> bool:
+    """The user's own word, so that no order is cancelled because a model misread a message."""
+    text = _plain(message)
+    return bool(CANCEL.search(text)) and "?" not in text and not NOT & set(text.split())

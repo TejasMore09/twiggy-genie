@@ -11,7 +11,14 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from app.agent.intent import Action, Edit, Line, Situation, TurnIntent
-from app.agent.lookup import MAX_CHOICES, Findings, Option, Problem, ShopTools, look_up
+from app.agent.lookup import (
+    Findings,
+    Option,
+    Problem,
+    ShopTools,
+    different_dishes,
+    look_up,
+)
 from app.domain.menu_search import base_name, correct_spelling, words
 
 
@@ -42,7 +49,7 @@ class Decision:
     reason: str
     # What Genie says, for a question or an offer.
     text: str = ""
-    # For an order: what to choose from, best first. For an offer: the alternatives.
+    # For an order: what to choose from, best first. Otherwise the dishes that `text` names.
     options: Sequence[Option] = ()
     # For an edit: the dish that changes.
     target: Line | None = None
@@ -81,7 +88,7 @@ def decide_edit(intent: TurnIntent, situation: Situation) -> Decision:
         )
         return Decision(Kind.ASK, Rule.NOTHING_TO_EDIT, "There is nothing to change yet.", text)
 
-    matching = _matching(intent.target, lines)
+    matching = matching_lines(intent.target, lines)
     if len(matching) == 1:
         [target] = matching
         return Decision(Kind.ACT, Rule.ACT, f"Changes {target.name}.", target=target)
@@ -103,9 +110,12 @@ def decide_edit(intent: TurnIntent, situation: Situation) -> Decision:
     return Decision(Kind.ASK, Rule.WHICH_LINE, reason, text)
 
 
-def _matching(target: str | None, lines: Sequence[Line]) -> list[Line]:
+def matching_lines(target: str | None, lines: Sequence[Line]) -> list[Line]:
     if not target:
         return list(lines)
+    if (place := PLACES.get(" ".join(words(target) - {"one"}))) is not None:
+        # "The second one". Beyond the end of the list, nothing matches.
+        return list(lines[place:][:1])
     names = {line.dish_id: words(line.name) for line in lines}
     wanted = correct_spelling(words(target), frozenset().union(*names.values()))
     exact = [line for line in lines if words(base_name(line.name)) == wanted]
@@ -143,13 +153,13 @@ def decide_order(
         return Decision(Kind.ASK, Rule.OTHER_RESTAURANT, reason, text, options)
 
     if not intent.has_signal and not situation.already_asked:
-        dishes = list(dict.fromkeys(base_name(option.dish) for option in options))
+        ideas = different_dishes(options)
         text = (
-            f"What are you in the mood for: {_either(dishes[:MAX_CHOICES])}?"
-            if dishes
+            f"What are you in the mood for: {_either([base_name(idea.dish) for idea in ideas])}?"
+            if ideas
             else "What would you like to eat?"
         )
-        return Decision(Kind.ASK, Rule.TOO_VAGUE, "Nothing to choose by.", text)
+        return Decision(Kind.ASK, Rule.TOO_VAGUE, "Nothing to choose by.", text, ideas)
 
     if options:
         if not intent.has_signal:
@@ -163,9 +173,14 @@ def _offer(intent: TurnIntent, situation: Situation, findings: Findings) -> Deci
     wanted, city = intent.dish or intent.cuisine, situation.city
     rule = Rule.NOT_AVAILABLE
     match findings.problem:
+        case Problem.BLOCKED | Problem.LIMITS | Problem.MISSING if not findings.complete:
+            # Something may be among the results that the search left out.
+            text = f"I haven't found {wanted or 'a dish'} that fits among the closest matches in "
+            text += f"{city}. A dish or a cuisine would help me look further."
+            reason = "The search was cut off, so this is not a 'there is none'."
         case Problem.BLOCKED:
             rule = Rule.NOT_SAFE
-            why = " ".join(_to_you(reason) for reason in findings.reasons)
+            why = " ".join(to_you(reason) for reason in findings.reasons)
             text, reason = (
                 f"I can't order {wanted or 'that'} for you. {why}",
                 "Blocked by the food rules.",
@@ -188,6 +203,7 @@ def _offer(intent: TurnIntent, situation: Situation, findings: Findings) -> Deci
     return Decision(Kind.OFFER, rule, reason, text, findings.alternatives)
 
 
+PLACES = {"first": 0, "second": 1, "third": 2, "last": -1}
 COUNT: dict[int | None, str] = {1: "One", 2: "Two", 3: "Three", 4: "Four", 5: "Five", 6: "Six"}
 
 
@@ -197,6 +213,8 @@ def _either(names: Sequence[str]) -> str:
     return f"{', '.join(first)} or {last}" if first else last
 
 
-def _to_you(reason: str) -> str:
+def to_you(reason: str) -> str:
     """The tools write their reasons for an assistant. Genie says them to the user."""
-    return reason.replace("the user is", "you are")
+    for theirs, ours in (("the user is", "you are"), ("the user's", "your")):
+        reason = reason.replace(theirs, ours)
+    return reason
