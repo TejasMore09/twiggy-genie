@@ -61,10 +61,14 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
+      # Fails if the types were not written again after openapi.json changed.
+      - run: npm run types -- --check
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # Every screen on a phone and a wide screen, in light and dark, with an accessibility check.
+      - run: npm run test:e2e
 
   secrets:
     runs-on: ubuntu-24.04

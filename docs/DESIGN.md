@@ -730,7 +730,7 @@ Live addresses: web `https://twiggy-genie-delta-sable.vercel.app`, API and MCP `
 
 Both database URLs use Neon's direct host, not the pooled one. One backend instance with a small pool of its own does not need a second pooler, and prepared statements and migration locks work without special handling.
 
-`backend/scripts/check_live.py` checks a deployment from the outside: health, MCP auth, tool calls, an order, and a conversation with Genie through the web proxy (order, "make it two", swap, "yes"), which also shows that the events are not held back.
+`backend/scripts/check_live.py` checks a deployment from the outside: health, MCP auth, tool calls, an order, and a conversation with Genie through the web proxy (order, "make it two", swap, "yes"), which also shows that the events are not held back. It also signs up, logs out and logs in through the web app, which leaves one account with a made-up email.
 
 ### 12.2 Configuration
 
@@ -762,7 +762,7 @@ Only `.env.example` is committed. CI runs `gitleaks` on the full history.
 Three jobs run in parallel on every push to `main` and on pull requests. They need no secrets.
 
 - **Backend:** lockfile check, `ruff check`, `ruff format --check`, strict `mypy` on all Python code, and `pytest` with a Postgres service container. One of the tests is Alembic's check that the models match the migrations.
-- **Web:** ESLint, `tsc --noEmit`, unit tests, build.
+- **Web:** API types up to date, ESLint, `tsc --noEmit`, unit tests, build, and browser tests of the built site (Playwright with the Chrome that GitHub's machines already have).
 - **Security:** `gitleaks` on the full history, with extra rules in `.gitleaks.toml` for Neon passwords and Twiggy tokens.
 - **Manual workflow:** contract suite and evals against the live URL. These are not run on every push, because they would use up the LLM allowance.
 
@@ -789,7 +789,7 @@ twiggy-genie/
 │  ├─ tests/                unit, integration, contract
 │  ├─ start.sh              migrate, seed, serve
 │  └─ pyproject.toml
-├─ web/                     Next.js: app/, components/, lib/
+├─ web/                     Next.js: app/, components/, lib/, e2e/ (browser tests), openapi.json
 ├─ evals/                   run.py, graders.py, extra/, results/
 ├─ data/                    provided dataset, unchanged
 ├─ docs/
@@ -917,11 +917,12 @@ Status: **approved** (23 Dec 2026). These sections describe the target, and §13
 | Colours | Cream background `#FFF9F2`, plum as the main colour `#7A2E5D`, text `#2B1B24`. Dark mode: `#1A1216`, `#EBA6CF`, `#F7ECEF`. **Amber is used only for the second warning, and green and brick red only for the veg and non-veg marks**, so these colours always mean one thing |
 | Contrast | Text is at least 5.4:1 in both modes and control borders at least 3.8:1 (calculated). WCAG AA asks for 4.5:1 and 3:1 |
 | Type | Bricolage Grotesque for headings, Geist for text. The `latin-ext` subset is loaded too, because it holds the ₹ sign |
-| Components | shadcn/ui on Tailwind 4. The source is copied into the repo, so we own and can explain every component |
+| Components | shadcn/ui on Tailwind 4, with Base UI underneath. The source is copied into the repo and cut down to what we use, so we own and can explain every component |
+| Errors in forms | Bold text with an icon and a thicker border in plum. Not red, because red is only for the non-veg mark |
 | Pictures | The dataset has none. We draw one simple illustration per cuisine (8) and use no stock or brand photos |
 | Mobile (from 360 px) | Bottom tab bar: Home, Explore, Orders, Account. The cart is a bottom sheet, opened from a bar that shows items and total |
 | Desktop (from 1024 px) | The same four links in a left rail, content in the middle, live cart panel on the right |
-| Light and dark | Follows the device, with a switch in Account |
+| Light and dark | Follows the device, with a switch in Account. Each colour is written once with CSS `light-dark()`, and a unit test calculates the contrast of every pair |
 | Motion | 150 to 250 ms fades and slides. With `prefers-reduced-motion` there is no movement and no confetti |
 | Loading | Skeletons in the shape of the content. After 3 seconds the text "Waking the kitchen up" appears, because a cold server can take a minute |
 | Empty and error states | One sentence about what happened and one button that helps. Error text comes from the API's `message` |
@@ -929,6 +930,14 @@ Status: **approved** (23 Dec 2026). These sections describe the target, and §13
 **Accessibility (WCAG AA).** Everything works by keyboard with a visible focus ring. Touch targets are at least 44 px. Veg, egg and non-veg marks differ in shape and have a text label, not only a colour. The streaming reply is announced once per sentence, not once per word. The cart sheet and dialogs trap and return focus. CI opens every screen in light and dark at 375 and 1280 px and runs axe on it.
 
 **Reference only.** assistant-ui, Tool UI and Vercel's generative UI examples guide how tool steps and cards look. The stream stays our own (§10), read by `web/lib/sse.ts`.
+
+**How the web app knows the API.** `openapi.json` describes our REST API and becomes TypeScript types (`npm run types`). A backend test fails if the file is out of date, so a changed field shows up as a type error in the web app and not on the screen.
+
+**How the web app knows who is signed in.** Every page is a static file, so it appears at once even while the server is asleep. The browser then asks `GET /api/me`, because JavaScript cannot read the session cookie. The page also remembers in the browser that somebody was signed in, and a small script in `<head>` uses this before the first paint: a returning user never sees the welcome page, and a new visitor never waits. This is only a hint. The server decides.
+
+- A page that needs an account sends the user to `/login?next=…` and back. `next` is only accepted if it is a path on this site.
+- Signing out loads the page anew, so nothing about the user stays in memory.
+- Forms use `method="post"`. A form that is sent before the scripts have loaded would otherwise put the password into the address of the page.
 
 ### 15.2 Shared objects
 
@@ -951,7 +960,7 @@ New fields are marked **+**. All other fields are live today or already specifie
 
 | Screen | States | API and fields |
 |---|---|---|
-| Landing `/` (signed out) | Normal, festive banner | None. Says what Twiggy is, with Sign up, Log in and "Use it from Claude" |
+| Landing `/` (signed out) | Normal, festive banner (step 20) | None. Says what Twiggy is, with Sign up, Log in and "Use it from Claude" (the link follows with its guide in step 21) |
 | Sign-up, login | Empty, submitting, field errors, email taken, wrong password, too many attempts with the wait time, return to the page that asked for login | `POST /api/auth/signup`, `/login`; `GET /api/profile/options` → `diets[]`, `allergens[]`, `localities{}` |
 
 #### Home (Genie) `/`

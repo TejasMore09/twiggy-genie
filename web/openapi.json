@@ -1,0 +1,2563 @@
+{
+  "components": {
+    "schemas": {
+      "Account": {
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/ProfileView"
+          }
+        },
+        "required": [
+          "email",
+          "profile"
+        ],
+        "title": "Account",
+        "type": "object"
+      },
+      "Allergen": {
+        "description": "Allergens we can check. Anything else a user names is stored as unverified.",
+        "enum": [
+          "dairy",
+          "egg",
+          "fish",
+          "gluten",
+          "peanut",
+          "shellfish",
+          "soy",
+          "tree_nut"
+        ],
+        "title": "Allergen",
+        "type": "string"
+      },
+      "BlockedMatches": {
+        "description": "Dishes that match the words but are not allowed for this user.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "examples": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Examples",
+            "type": "array"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "examples",
+          "reasons"
+        ],
+        "title": "BlockedMatches",
+        "type": "object"
+      },
+      "CartChange": {
+        "additionalProperties": false,
+        "properties": {
+          "dish_id": {
+            "description": "An id from search_restaurants or get_menu.",
+            "title": "Dish Id",
+            "type": "string"
+          },
+          "exclude_allergens": {
+            "default": [],
+            "description": "Checked in addition to the allergens in the user's profile.",
+            "items": {
+              "maxLength": 40,
+              "pattern": "^[\\w \\-]*$",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Exclude Allergens",
+            "type": "array"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/Mode",
+            "default": "add",
+            "description": "'add' adds to what is in the cart. 'set' makes it exactly quantity."
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "1 to 50, or 0 with mode 'set' to remove the dish. Left out, it is 1, or for a swap the quantity of the dish that is replaced.",
+            "title": "Quantity"
+          },
+          "replace_cart": {
+            "default": false,
+            "description": "Remove everything already in the cart first. Only after the user agreed.",
+            "title": "Replace Cart",
+            "type": "boolean"
+          },
+          "replace_dish_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Swap: a dish in the cart to take out as dish_id goes in.",
+            "title": "Replace Dish Id"
+          }
+        },
+        "required": [
+          "dish_id"
+        ],
+        "title": "CartChange",
+        "type": "object"
+      },
+      "CartLine": {
+        "properties": {
+          "allergens": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allergens",
+            "type": "array"
+          },
+          "blocked_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "title": "Blocked Reasons",
+            "type": "array"
+          },
+          "dish_id": {
+            "title": "Dish Id",
+            "type": "string"
+          },
+          "jain_friendly": {
+            "title": "Jain Friendly",
+            "type": "boolean"
+          },
+          "line_total": {
+            "title": "Line Total",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "prep_minutes": {
+            "title": "Prep Minutes",
+            "type": "integer"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "spice_level": {
+            "title": "Spice Level",
+            "type": "integer"
+          },
+          "unit_price": {
+            "title": "Unit Price",
+            "type": "integer"
+          },
+          "veg_type": {
+            "$ref": "#/components/schemas/VegType"
+          }
+        },
+        "required": [
+          "dish_id",
+          "name",
+          "quantity",
+          "unit_price",
+          "line_total",
+          "veg_type",
+          "jain_friendly",
+          "spice_level",
+          "allergens",
+          "prep_minutes",
+          "blocked_reasons"
+        ],
+        "title": "CartLine",
+        "type": "object"
+      },
+      "CartView": {
+        "properties": {
+          "budget": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget"
+          },
+          "cart_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cart Id"
+          },
+          "currency": {
+            "default": "INR",
+            "title": "Currency",
+            "type": "string"
+          },
+          "delivery_address": {
+            "$ref": "#/components/schemas/DeliveryAddress"
+          },
+          "discount": {
+            "title": "Discount",
+            "type": "integer"
+          },
+          "eta_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta Minutes"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CartLine"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "restaurant": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RestaurantView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subtotal": {
+            "title": "Subtotal",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "cart_id",
+          "restaurant",
+          "items",
+          "subtotal",
+          "discount",
+          "total",
+          "budget",
+          "eta_minutes",
+          "delivery_address",
+          "warnings"
+        ],
+        "title": "CartView",
+        "type": "object"
+      },
+      "ChatRequest": {
+        "additionalProperties": false,
+        "description": "Either a message or a button.",
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "enum": [
+                  "preview",
+                  "confirm"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action"
+          },
+          "confirmation_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmation Id"
+          },
+          "gemini_only": {
+            "default": false,
+            "title": "Gemini Only",
+            "type": "boolean"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          }
+        },
+        "title": "ChatRequest",
+        "type": "object"
+      },
+      "City": {
+        "enum": [
+          "Bengaluru",
+          "Chennai",
+          "Delhi",
+          "Hyderabad",
+          "Mumbai",
+          "Pune"
+        ],
+        "title": "City",
+        "type": "string"
+      },
+      "Constraints": {
+        "description": "The saved rules that were applied, so an assistant can explain the results.",
+        "properties": {
+          "allergens": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allergens",
+            "type": "array"
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget"
+          },
+          "city": {
+            "$ref": "#/components/schemas/City"
+          },
+          "diet": {
+            "$ref": "#/components/schemas/Diet"
+          },
+          "unverified_allergens": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unverified Allergens",
+            "type": "array"
+          }
+        },
+        "required": [
+          "diet",
+          "allergens",
+          "unverified_allergens",
+          "budget",
+          "city"
+        ],
+        "title": "Constraints",
+        "type": "object"
+      },
+      "Conversation": {
+        "properties": {
+          "confirmation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmation Id"
+          },
+          "is_answering": {
+            "title": "Is Answering",
+            "type": "boolean"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/SavedMessage"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "messages",
+          "confirmation_id",
+          "is_answering"
+        ],
+        "title": "Conversation",
+        "type": "object"
+      },
+      "DeliveryAddress": {
+        "properties": {
+          "address_line": {
+            "title": "Address Line",
+            "type": "string"
+          },
+          "city": {
+            "title": "City",
+            "type": "string"
+          },
+          "locality": {
+            "title": "Locality",
+            "type": "string"
+          }
+        },
+        "required": [
+          "address_line",
+          "locality",
+          "city"
+        ],
+        "title": "DeliveryAddress",
+        "type": "object"
+      },
+      "Diet": {
+        "description": "What a user eats.",
+        "enum": [
+          "veg",
+          "eggetarian",
+          "jain",
+          "nonveg"
+        ],
+        "title": "Diet",
+        "type": "string"
+      },
+      "DishView": {
+        "properties": {
+          "allergens": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allergens",
+            "type": "array"
+          },
+          "blocked_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "title": "Blocked Reasons",
+            "type": "array"
+          },
+          "eta_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta Minutes"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "jain_friendly": {
+            "title": "Jain Friendly",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "orderable": {
+            "title": "Orderable",
+            "type": "boolean"
+          },
+          "prep_minutes": {
+            "title": "Prep Minutes",
+            "type": "integer"
+          },
+          "price": {
+            "title": "Price",
+            "type": "integer"
+          },
+          "rating": {
+            "title": "Rating",
+            "type": "number"
+          },
+          "spice_level": {
+            "title": "Spice Level",
+            "type": "integer"
+          },
+          "veg_type": {
+            "$ref": "#/components/schemas/VegType"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "veg_type",
+          "jain_friendly",
+          "spice_level",
+          "allergens",
+          "price",
+          "prep_minutes",
+          "rating",
+          "eta_minutes",
+          "orderable",
+          "blocked_reasons"
+        ],
+        "title": "DishView",
+        "type": "object"
+      },
+      "EvalToken": {
+        "properties": {
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "EvalToken",
+        "type": "object"
+      },
+      "FoodRules": {
+        "properties": {
+          "allergens": {
+            "default": [],
+            "items": {
+              "maxLength": 40,
+              "pattern": "^[\\w \\-]*$",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Allergens",
+            "type": "array"
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget"
+          },
+          "city": {
+            "$ref": "#/components/schemas/City"
+          },
+          "diet": {
+            "$ref": "#/components/schemas/Diet"
+          }
+        },
+        "required": [
+          "diet",
+          "city"
+        ],
+        "title": "FoodRules",
+        "type": "object"
+      },
+      "FoundRestaurant": {
+        "properties": {
+          "city": {
+            "$ref": "#/components/schemas/City"
+          },
+          "cuisine": {
+            "title": "Cuisine",
+            "type": "string"
+          },
+          "eta_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta Minutes"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_open": {
+            "title": "Is Open",
+            "type": "boolean"
+          },
+          "matching_dish_count": {
+            "title": "Matching Dish Count",
+            "type": "integer"
+          },
+          "matching_dishes": {
+            "items": {
+              "$ref": "#/components/schemas/DishView"
+            },
+            "title": "Matching Dishes",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "open_hours": {
+            "title": "Open Hours",
+            "type": "string"
+          },
+          "rating": {
+            "title": "Rating",
+            "type": "number"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "travel_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Travel Minutes"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "city",
+          "cuisine",
+          "summary",
+          "rating",
+          "is_open",
+          "open_hours",
+          "travel_minutes",
+          "eta_minutes",
+          "matching_dish_count",
+          "matching_dishes"
+        ],
+        "title": "FoundRestaurant",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "LoginInput": {
+        "properties": {
+          "email": {
+            "maxLength": 254,
+            "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "format": "password",
+            "maxLength": 128,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "LoginInput",
+        "type": "object"
+      },
+      "MenuResult": {
+        "properties": {
+          "constraints_applied": {
+            "$ref": "#/components/schemas/Constraints"
+          },
+          "dishes": {
+            "items": {
+              "$ref": "#/components/schemas/DishView"
+            },
+            "title": "Dishes",
+            "type": "array"
+          },
+          "restaurant": {
+            "$ref": "#/components/schemas/RestaurantView"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "restaurant",
+          "dishes",
+          "constraints_applied",
+          "warnings"
+        ],
+        "title": "MenuResult",
+        "type": "object"
+      },
+      "Mode": {
+        "enum": [
+          "add",
+          "set"
+        ],
+        "title": "Mode",
+        "type": "string"
+      },
+      "NewToken": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "prefix": {
+            "title": "Prefix",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "prefix",
+          "created_at",
+          "last_used_at",
+          "expires_at",
+          "token"
+        ],
+        "title": "NewToken",
+        "type": "object"
+      },
+      "Notice": {
+        "description": "Something the user should know. The text is ours, never the restaurant's.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "Notice",
+        "type": "object"
+      },
+      "OrderLine": {
+        "properties": {
+          "dish_id": {
+            "title": "Dish Id",
+            "type": "string"
+          },
+          "line_total": {
+            "title": "Line Total",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "unit_price": {
+            "title": "Unit Price",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dish_id",
+          "name",
+          "quantity",
+          "unit_price",
+          "line_total"
+        ],
+        "title": "OrderLine",
+        "type": "object"
+      },
+      "OrderPage": {
+        "description": "Newest first.",
+        "properties": {
+          "next_before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Before"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/OrderView"
+            },
+            "title": "Orders",
+            "type": "array"
+          }
+        },
+        "required": [
+          "orders",
+          "next_before"
+        ],
+        "title": "OrderPage",
+        "type": "object"
+      },
+      "OrderRestaurant": {
+        "properties": {
+          "cuisine": {
+            "title": "Cuisine",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "cuisine"
+        ],
+        "title": "OrderRestaurant",
+        "type": "object"
+      },
+      "OrderStatus": {
+        "enum": [
+          "PLACED",
+          "ACCEPTED",
+          "PREPARING",
+          "OUT_FOR_DELIVERY",
+          "DELIVERED",
+          "CANCELLED"
+        ],
+        "title": "OrderStatus",
+        "type": "string"
+      },
+      "OrderView": {
+        "properties": {
+          "can_cancel": {
+            "title": "Can Cancel",
+            "type": "boolean"
+          },
+          "cancel_before": {
+            "format": "date-time",
+            "title": "Cancel Before",
+            "type": "string"
+          },
+          "currency": {
+            "default": "INR",
+            "title": "Currency",
+            "type": "string"
+          },
+          "delivery_address": {
+            "$ref": "#/components/schemas/DeliveryAddress"
+          },
+          "discount": {
+            "title": "Discount",
+            "type": "integer"
+          },
+          "eta_minutes": {
+            "title": "Eta Minutes",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OrderLine"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "minutes_remaining": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes Remaining"
+          },
+          "payment_method": {
+            "$ref": "#/components/schemas/PaymentMethod"
+          },
+          "payment_note": {
+            "default": "Demo: no real payment is taken.",
+            "title": "Payment Note",
+            "type": "string"
+          },
+          "placed_at": {
+            "format": "date-time",
+            "title": "Placed At",
+            "type": "string"
+          },
+          "restaurant": {
+            "$ref": "#/components/schemas/OrderRestaurant"
+          },
+          "simulation_note": {
+            "title": "Simulation Note",
+            "type": "string"
+          },
+          "simulation_speed": {
+            "title": "Simulation Speed",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OrderStatus"
+          },
+          "subtotal": {
+            "title": "Subtotal",
+            "type": "integer"
+          },
+          "timeline": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineStep"
+            },
+            "title": "Timeline",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "restaurant",
+          "items",
+          "subtotal",
+          "discount",
+          "total",
+          "payment_method",
+          "delivery_address",
+          "placed_at",
+          "eta_minutes",
+          "minutes_remaining",
+          "timeline",
+          "can_cancel",
+          "cancel_before",
+          "simulation_speed",
+          "simulation_note"
+        ],
+        "title": "OrderView",
+        "type": "object"
+      },
+      "PaymentMethod": {
+        "description": "Only a label on the order. Nothing is ever charged.",
+        "enum": [
+          "pay_on_delivery",
+          "upi_demo"
+        ],
+        "title": "PaymentMethod",
+        "type": "string"
+      },
+      "ProfileInput": {
+        "properties": {
+          "address_line": {
+            "maxLength": 200,
+            "title": "Address Line",
+            "type": "string"
+          },
+          "allergens": {
+            "default": [],
+            "items": {
+              "maxLength": 40,
+              "pattern": "^[\\w \\-]*$",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Allergens",
+            "type": "array"
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget"
+          },
+          "city": {
+            "$ref": "#/components/schemas/City"
+          },
+          "diet": {
+            "$ref": "#/components/schemas/Diet"
+          },
+          "display_name": {
+            "maxLength": 60,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "locality": {
+            "default": "City centre",
+            "title": "Locality",
+            "type": "string"
+          }
+        },
+        "required": [
+          "diet",
+          "city",
+          "display_name",
+          "address_line"
+        ],
+        "title": "ProfileInput",
+        "type": "object"
+      },
+      "ProfileOptions": {
+        "properties": {
+          "allergens": {
+            "items": {
+              "$ref": "#/components/schemas/Allergen"
+            },
+            "title": "Allergens",
+            "type": "array"
+          },
+          "diets": {
+            "items": {
+              "$ref": "#/components/schemas/Diet"
+            },
+            "title": "Diets",
+            "type": "array"
+          },
+          "localities": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/City"
+            },
+            "title": "Localities",
+            "type": "object"
+          }
+        },
+        "required": [
+          "diets",
+          "allergens",
+          "localities"
+        ],
+        "title": "ProfileOptions",
+        "type": "object"
+      },
+      "ProfileView": {
+        "properties": {
+          "address_line": {
+            "title": "Address Line",
+            "type": "string"
+          },
+          "allergens": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allergens",
+            "type": "array"
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget"
+          },
+          "city": {
+            "$ref": "#/components/schemas/City"
+          },
+          "diet": {
+            "$ref": "#/components/schemas/Diet"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "locality": {
+            "title": "Locality",
+            "type": "string"
+          },
+          "unverified_allergens": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unverified Allergens",
+            "type": "array"
+          }
+        },
+        "required": [
+          "display_name",
+          "diet",
+          "allergens",
+          "unverified_allergens",
+          "budget",
+          "city",
+          "locality",
+          "address_line"
+        ],
+        "title": "ProfileView",
+        "type": "object"
+      },
+      "RestaurantView": {
+        "properties": {
+          "city": {
+            "$ref": "#/components/schemas/City"
+          },
+          "cuisine": {
+            "title": "Cuisine",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_open": {
+            "title": "Is Open",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "open_hours": {
+            "title": "Open Hours",
+            "type": "string"
+          },
+          "rating": {
+            "title": "Rating",
+            "type": "number"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "travel_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Travel Minutes"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "city",
+          "cuisine",
+          "summary",
+          "rating",
+          "is_open",
+          "open_hours",
+          "travel_minutes"
+        ],
+        "title": "RestaurantView",
+        "type": "object"
+      },
+      "SavedMessage": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "trace": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trace"
+          }
+        },
+        "required": [
+          "role",
+          "content",
+          "created_at",
+          "trace"
+        ],
+        "title": "SavedMessage",
+        "type": "object"
+      },
+      "SearchResult": {
+        "properties": {
+          "available_cuisines": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available Cuisines"
+          },
+          "blocked_matches": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockedMatches"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "constraints_applied": {
+            "$ref": "#/components/schemas/Constraints"
+          },
+          "no_match_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Match Reason"
+          },
+          "restaurants": {
+            "items": {
+              "$ref": "#/components/schemas/FoundRestaurant"
+            },
+            "title": "Restaurants",
+            "type": "array"
+          },
+          "total_restaurants": {
+            "title": "Total Restaurants",
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "restaurants",
+          "total_restaurants",
+          "constraints_applied",
+          "warnings"
+        ],
+        "title": "SearchResult",
+        "type": "object"
+      },
+      "SignUpInput": {
+        "properties": {
+          "email": {
+            "maxLength": 254,
+            "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "format": "password",
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          },
+          "profile": {
+            "$ref": "#/components/schemas/ProfileInput"
+          }
+        },
+        "required": [
+          "email",
+          "password",
+          "profile"
+        ],
+        "title": "SignUpInput",
+        "type": "object"
+      },
+      "SortBy": {
+        "enum": [
+          "relevance",
+          "rating",
+          "price",
+          "eta"
+        ],
+        "title": "SortBy",
+        "type": "string"
+      },
+      "TimelineStep": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OrderStatus"
+          }
+        },
+        "required": [
+          "status",
+          "at"
+        ],
+        "title": "TimelineStep",
+        "type": "object"
+      },
+      "TokenRequest": {
+        "properties": {
+          "name": {
+            "maxLength": 60,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "TokenRequest",
+        "type": "object"
+      },
+      "TokenView": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "prefix": {
+            "title": "Prefix",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "prefix",
+          "created_at",
+          "last_used_at",
+          "expires_at"
+        ],
+        "title": "TokenView",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "VegType": {
+        "description": "What a dish is.",
+        "enum": [
+          "veg",
+          "egg",
+          "nonveg"
+        ],
+        "title": "VegType",
+        "type": "string"
+      }
+    }
+  },
+  "info": {
+    "title": "Twiggy API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/auth/login": {
+      "post": {
+        "operationId": "log_in_api_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Log In",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "description": "Also works without a valid session, so the user always ends up logged out.",
+        "operationId": "log_out_api_auth_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Log Out",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/signup": {
+      "post": {
+        "operationId": "sign_up_api_auth_signup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignUpInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sign Up",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/cart": {
+      "get": {
+        "operationId": "view_cart_api_cart_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CartView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "View Cart",
+        "tags": [
+          "cart"
+        ]
+      }
+    },
+    "/api/cart/items": {
+      "post": {
+        "description": "Add, set, remove or swap a dish. Returns the whole cart.",
+        "operationId": "change_cart_api_cart_items_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CartChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CartView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Cart",
+        "tags": [
+          "cart"
+        ]
+      }
+    },
+    "/api/chat": {
+      "post": {
+        "operationId": "chat_api_chat_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "properties": {
+                    "data": {
+                      "type": "string"
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Chat",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/chat/{session_id}": {
+      "get": {
+        "description": "For a page that was reloaded, or that lost its connection.",
+        "operationId": "read_chat_api_chat__session_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Chat",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/eval/token": {
+      "post": {
+        "description": "Create a fresh user with this profile. The token works on /mcp.",
+        "operationId": "eval_token_api_eval_token_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FoodRules"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvalToken"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Eval Token",
+        "tags": [
+          "evals"
+        ]
+      }
+    },
+    "/api/me": {
+      "get": {
+        "operationId": "me_api_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Me",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
+    "/api/orders": {
+      "get": {
+        "operationId": "list_orders_api_orders_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Orders",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/{order_id}": {
+      "get": {
+        "operationId": "get_order_api_orders__order_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Order",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/{order_id}/cancel": {
+      "post": {
+        "operationId": "cancel_order_api_orders__order_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Order",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/profile": {
+      "put": {
+        "operationId": "update_profile_api_profile_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Profile",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
+    "/api/profile/options": {
+      "get": {
+        "description": "The choices for the profile form.",
+        "operationId": "profile_options_api_profile_options_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Profile Options",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
+    "/api/restaurants": {
+      "get": {
+        "operationId": "search_restaurants_api_restaurants_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "description": "Words from a dish name or cuisine, such as 'masala dosa', or a restaurant's full name. Use the other fields for price, spice, time and diet.",
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Query"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cuisine",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cuisine"
+            }
+          },
+          {
+            "description": "Leave out to use the user's own city.",
+            "in": "query",
+            "name": "city",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/City"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Leave out to use the user's own city.",
+              "title": "City"
+            }
+          },
+          {
+            "in": "query",
+            "name": "veg_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Veg Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Per dish, in rupees.",
+            "in": "query",
+            "name": "max_price",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "maximum": 1000000,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Per dish, in rupees.",
+              "title": "Max Price"
+            }
+          },
+          {
+            "description": "Of the restaurant.",
+            "in": "query",
+            "name": "min_rating",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 5,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Of the restaurant.",
+              "title": "Min Rating"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_eta_minutes",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "maximum": 600,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Eta Minutes"
+            }
+          },
+          {
+            "description": "3 or more is spicy.",
+            "in": "query",
+            "name": "min_spice",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 5,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "3 or more is spicy.",
+              "title": "Min Spice"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_spice",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 5,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Spice"
+            }
+          },
+          {
+            "description": "Avoided in addition to the allergens in the user's profile.",
+            "in": "query",
+            "name": "exclude_allergens",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Avoided in addition to the allergens in the user's profile.",
+              "items": {
+                "maxLength": 40,
+                "pattern": "^[\\w \\-]*$",
+                "type": "string"
+              },
+              "maxItems": 20,
+              "title": "Exclude Allergens",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_closed",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Closed",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SortBy",
+              "default": "relevance"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 5,
+              "maximum": 10,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Restaurants",
+        "tags": [
+          "restaurants"
+        ]
+      }
+    },
+    "/api/restaurants/{restaurant_id}/menu": {
+      "get": {
+        "operationId": "get_menu_api_restaurants__restaurant_id__menu_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "restaurant_id",
+            "required": true,
+            "schema": {
+              "title": "Restaurant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "description": "Words from a dish name or cuisine, such as 'masala dosa', or a restaurant's full name. Use the other fields for price, spice, time and diet.",
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Query"
+            }
+          },
+          {
+            "in": "query",
+            "name": "orderable_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Orderable Only",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MenuResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Menu",
+        "tags": [
+          "restaurants"
+        ]
+      }
+    },
+    "/api/tokens": {
+      "get": {
+        "operationId": "list_tokens_api_tokens_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TokenView"
+                  },
+                  "title": "Response List Tokens Api Tokens Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Tokens",
+        "tags": [
+          "tokens"
+        ]
+      },
+      "post": {
+        "description": "The only reply that ever contains the full token.",
+        "operationId": "create_token_api_tokens_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewToken"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Token",
+        "tags": [
+          "tokens"
+        ]
+      }
+    },
+    "/api/tokens/{token_id}": {
+      "delete": {
+        "operationId": "revoke_token_api_tokens__token_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Token Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Token",
+        "tags": [
+          "tokens"
+        ]
+      }
+    },
+    "/healthz": {
+      "get": {
+        "description": "The keepalive ping calls this. A database query here would stop Neon from sleeping\nand use up its free hours.",
+        "operationId": "healthz_healthz_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Healthz Healthz Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Healthz"
+      }
+    },
+    "/readyz": {
+      "get": {
+        "description": "For checking a deployment by hand: is the database reachable and up to date?",
+        "operationId": "readyz_readyz_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Readyz Readyz Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Readyz"
+      }
+    }
+  }
+}

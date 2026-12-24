@@ -1,29 +1,49 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Bricolage_Grotesque, Geist } from "next/font/google";
+
+import { Frame } from "@/components/frame";
+import { SessionProvider } from "@/components/session";
+import { firstPaintScript } from "@/lib/first-paint";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+// "latin-ext" holds the ₹ sign.
+const geist = Geist({ variable: "--font-geist", subsets: ["latin", "latin-ext"] });
+const bricolage = Bricolage_Grotesque({
+  variable: "--font-bricolage",
+  subsets: ["latin", "latin-ext"],
 });
 
 export const metadata: Metadata = {
-  title: "Twiggy Genie",
-  description: "Order food from any AI assistant.",
+  title: { default: "Twiggy: order food by asking for it", template: "%s | Twiggy" },
+  description:
+    "Tell Genie what you feel like eating. It checks every dish against your diet and allergies, and orders only after you say yes.",
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fff9f2" },
+    { media: "(prefers-color-scheme: dark)", color: "#1a1216" },
+  ],
+  // Lets the bottom bar keep clear of the line at the bottom of an iPhone.
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
+    // The script changes attributes of <html> before React starts, which is what we want.
     <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      lang="en-IN"
+      suppressHydrationWarning
+      className={`${geist.variable} ${bricolage.variable} antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: firstPaintScript }} />
+      </head>
+      <body>
+        <SessionProvider>
+          <Frame>{children}</Frame>
+        </SessionProvider>
+      </body>
     </html>
   );
 }

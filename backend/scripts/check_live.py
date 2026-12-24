@@ -3,11 +3,13 @@
     uv run python -m scripts.check_live --api https://API_HOST --web https://WEB_HOST
 
 It needs no secrets. The tokens come from the public test token endpoint, so every run creates
-three test users. The conversation with Genie uses about six calls of the free models.
+three test users, and one account with a made-up email. The conversation with Genie uses about
+six calls of the free models.
 """
 
 import argparse
 import json
+import secrets
 import sys
 import time
 from collections.abc import Generator
@@ -169,6 +171,31 @@ async def check_genie(http: httpx2.AsyncClient, web: str, api: str) -> bool:
     )
 
 
+async def check_account(web: str) -> bool:
+    """Sign up, log out and log in through the web app, with the cookie a browser would keep."""
+    login = {"email": f"check-{secrets.token_hex(8)}@example.com", "password": secrets.token_hex()}
+    address = {"city": "Pune", "locality": "Kothrud", "address_line": "Check"}
+    profile = {"display_name": "Check", "diet": "jain", "allergens": ["peanut"], **address}
+    steps: list[tuple[str, str, dict[str, Any] | None, int]] = [
+        ("POST", "auth/signup", login | {"profile": profile}, 201),
+        ("GET", "me", None, 200),
+        ("POST", "auth/logout", None, 204),
+        ("GET", "me", None, 401),
+        ("POST", "auth/login", login, 204),
+        ("GET", "me", None, 200),
+    ]
+    async with httpx2.AsyncClient(timeout=90, headers={"Origin": web}) as browser:
+        found = [
+            (await browser.request(method, f"{web}/api/{path}", json=body)).status_code
+            for method, path, body, _ in steps
+        ]
+        foreign = {"Origin": "https://evil.example"}
+        refused = await browser.post(f"{web}/api/auth/logout", headers=foreign)
+    passed = found == [status for *_, status in steps] and refused.status_code == 403
+    detail = f"{found}, from another website: {refused.status_code}"
+    return report("Sign up, log out, log in through the web app", passed, detail)
+
+
 async def main(api: str, web: str) -> bool:
     # Generous timeout: a sleeping free instance needs about a minute to wake up.
     async with httpx2.AsyncClient(timeout=90) as http:
@@ -182,6 +209,7 @@ async def main(api: str, web: str) -> bool:
             await check_order(http, api),
             await check_status(http, "Web page loads", "GET", web, 200),
             await check_status(http, "Web app reaches the API", "GET", f"{web}/healthz", 200),
+            await check_account(web),
             await check_genie(http, web, api),
         ]
     return all(results)
