@@ -3,7 +3,7 @@ import Link from "next/link";
 import { NewYearBanner } from "@/components/new-year";
 import { buttonVariants } from "@/components/ui/button";
 
-const PROMISES = [
+const PROMISES: { title: string; text: string; link?: { href: string; name: string } }[] = [
   {
     title: "Your food rules always count",
     text: "Vegetarian, Jain, allergic to peanuts: a dish that breaks your rules never gets into the cart.",
@@ -15,6 +15,7 @@ const PROMISES = [
   {
     title: "It works in your assistant too",
     text: "Order from Claude or Cursor. The cart, the prices and your rules stay the same.",
+    link: { href: "/account/connect", name: "Use it from Claude" },
   },
 ];
 
@@ -43,10 +44,18 @@ export function Landing() {
         <ExampleChat />
       </div>
       <ul className="grid gap-8 border-t pt-10 md:grid-cols-3">
-        {PROMISES.map(({ title, text }) => (
+        {PROMISES.map(({ title, text, link }) => (
           <li key={title} className="flex flex-col gap-2">
             <h2 className="text-xl font-bold">{title}</h2>
             <p className="text-muted-foreground">{text}</p>
+            {link && (
+              <Link
+                href={link.href}
+                className="inline-flex min-h-11 items-center self-start font-medium text-primary underline underline-offset-4"
+              >
+                {link.name}
+              </Link>
+            )}
           </li>
         ))}
       </ul>

@@ -1,13 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useSyncExternalStore } from "react";
 
+import { Details } from "@/components/account-details";
+import { Addresses } from "@/components/addresses";
+import { DeleteAccount } from "@/components/delete-account";
 import { Choice, FormError, useSubmit } from "@/components/form";
 import { SignedInOnly, useSession } from "@/components/session";
-import { Button } from "@/components/ui/button";
-import type { Account, Allergen } from "@/lib/api";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { currentTheme, setTheme, subscribeToTheme, THEMES, type Theme } from "@/lib/theme";
-import { ALLERGENS, DIETS, rupees } from "@/lib/words";
 
 const THEME_NAMES: Record<Theme, string> = {
   system: "Same as my device",
@@ -21,36 +24,27 @@ export function AccountPage() {
       {(account) => (
         <>
           <Details {...account} />
+          <Addresses />
+          <Connect />
           <Appearance />
           <SignOut />
+          <DeleteAccount />
         </>
       )}
     </SignedInOnly>
   );
 }
 
-function Details({ email, profile }: Account) {
-  const checked = profile.allergens.map((allergen) => ALLERGENS[allergen as Allergen]);
-  const rows = [
-    ["Name", profile.display_name],
-    ["Email", email],
-    ["Diet", DIETS[profile.diet].name],
-    ["Allergies", checked.join(", ") || "None"],
-    ["Not on our menus, check yourself", profile.unverified_allergens.join(", ")],
-    ["Budget per order", profile.budget ? rupees(profile.budget) : "None"],
-    ["Address", `${profile.address_line}, ${profile.locality}, ${profile.city}`],
-  ];
+/** The keys and the guide have their own page, because visitors may read the guide too. */
+function Connect() {
   return (
-    <dl className="flex flex-col divide-y rounded-lg border bg-card px-4">
-      {rows
-        .filter(([, value]) => value)
-        .map(([name, value]) => (
-          <div key={name} className="flex flex-col gap-0.5 py-3 sm:flex-row sm:gap-4">
-            <dt className="text-muted-foreground sm:w-48 sm:shrink-0">{name}</dt>
-            <dd className="min-w-0 wrap-anywhere">{value}</dd>
-          </div>
-        ))}
-    </dl>
+    <Card title="Your assistant" className="items-start gap-4">
+      <h2 className="text-xl font-bold">Your assistant</h2>
+      <p>Order from Claude or Cursor, with the same cart and food rules.</p>
+      <Link href="/account/connect" className={buttonVariants({ variant: "outline" })}>
+        Connect an assistant
+      </Link>
+    </Card>
   );
 }
 

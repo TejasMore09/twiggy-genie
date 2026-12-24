@@ -72,6 +72,20 @@ export function dayAndTimeOf(date: string): string {
   return `${day}, ${timeOf(date)}`;
 }
 
+/** "24 Mar 2027" */
+export function dayOf(date: string): string {
+  return new Date(date).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+/** "+919876543210" as "+91 98765 43210" */
+export function phoneNumber(phone: string): string {
+  return phone.replace(/^(\+91)(\d{5})(\d{5})$/, "$1 $2 $3");
+}
+
 /** "1:05" */
 export function countdown(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;

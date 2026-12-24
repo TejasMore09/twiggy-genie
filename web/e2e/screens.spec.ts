@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import {
+  ACCESS_KEY,
   ACCOUNT,
   BLOCKED_ONLY,
   cancelled,
@@ -246,7 +247,45 @@ const SCREENS: Screen[] = [
     name: "account",
     path: "/account",
     signedIn: true,
-    open: (page) => expect(page.getByText("sesame")).toBeVisible(),
+    open: (page) => expect(page.getByText("Phoenix Road")).toBeVisible(),
+  },
+  {
+    name: "account, edit details with an error",
+    path: "/account",
+    signedIn: true,
+    open: async (page) => {
+      await page.getByRole("button", { name: "Edit your details" }).click();
+      await page.getByLabel("Phone").fill("12345");
+      await page.getByRole("button", { name: "Save" }).click();
+      await expect(page.getByText("mobile number with 10 digits")).toBeVisible();
+    },
+  },
+  {
+    name: "account, address form and questions",
+    path: "/account",
+    signedIn: true,
+    open: async (page) => {
+      await page.getByRole("button", { name: "Edit Home" }).click();
+      await expect(page.getByLabel("Name of this address")).toHaveValue("Home");
+      await page.getByRole("button", { name: "Delete Office" }).click();
+      await page.getByRole("button", { name: "Delete my account" }).click();
+      await expect(page.getByLabel("Your password")).toBeVisible();
+    },
+  },
+  { name: "connect, signed out", path: "/account/connect" },
+  {
+    name: "connect, new key",
+    path: "/account/connect",
+    signedIn: true,
+    api: {
+      "GET /api/tokens": { body: [{ ...ACCESS_KEY, id: "k0", name: "Cursor" }] },
+      "POST /api/tokens": { status: 201, body: ACCESS_KEY },
+    },
+    open: async (page) => {
+      await page.getByLabel("Which assistant").fill("Claude");
+      await page.getByRole("button", { name: "Create a key" }).click();
+      await expect(page.getByText("You will not see it again")).toBeVisible();
+    },
   },
   {
     name: "orders",
@@ -358,6 +397,11 @@ for (const { size, viewport } of [
           ]);
           expect(content, "the page scrolls sideways").toBeLessThanOrEqual(screen!);
           expect(await tooSmall(page), "smaller than 44 px").toEqual([]);
+          // An iPhone draws its own ones as dark squares in dark mode.
+          const drawnByTheBrowser = await page
+            .locator("input[type=checkbox], input[type=radio]")
+            .evaluateAll((boxes) => boxes.filter((b) => getComputedStyle(b).appearance !== "none"));
+          expect(drawnByTheBrowser).toHaveLength(0);
           expect(errors).toEqual([]);
         });
       }

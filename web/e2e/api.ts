@@ -4,11 +4,13 @@ import type { Page, Request } from "@playwright/test";
 
 import type {
   Account,
+  Address,
   Cart,
   Conversation,
   Dish,
   HomeView,
   Menu,
+  NewAccessKey,
   Order,
   ProfileOptions,
   SearchResult,
@@ -27,7 +29,37 @@ export const ACCOUNT: Account = {
     city: "Pune",
     locality: "Kothrud",
     address_line: "12 Lane 4",
+    phone: "+919876543210",
+    payment_preference: "pay_on_delivery",
   },
+};
+
+export const HOUSE: Address = {
+  id: "a1",
+  label: "Home",
+  address_line: "12 Lane 4",
+  locality: "Kothrud",
+  city: "Pune",
+  is_default: true,
+};
+export const OFFICE: Address = {
+  id: "a2",
+  label: "Office",
+  address_line: "4th floor, Phoenix Road",
+  locality: "Viman Nagar",
+  city: "Pune",
+  is_default: false,
+};
+
+/** Not a real key. */
+export const ACCESS_KEY: NewAccessKey = {
+  id: "k1",
+  name: "Claude",
+  prefix: "twg_example0",
+  token: `twg_example0${"0".repeat(35)}`,
+  created_at: "2026-12-24T10:00:00Z",
+  last_used_at: null,
+  expires_at: "2027-03-24T10:00:00Z",
 };
 
 const OPTIONS: ProfileOptions = {
@@ -255,11 +287,16 @@ export function sessionEndsAt(name: string): Record<string, Handler> {
 /** Answers every call to the API. Returns the calls, such as "POST /api/auth/login". */
 export async function playApi(page: Page, changes: Record<string, Handler> = {}) {
   const calls: { name: string; body: unknown }[] = [];
+  /** Like the real API, it only answers someone who is signed in. */
+  const signedIn = (reply: Reply) => () =>
+    handlers["GET /api/me"] === SIGNED_OUT ? SIGNED_OUT : reply;
   const handlers: Record<string, Handler> = {
     "GET /api/me": SIGNED_OUT,
     "GET /api/profile/options": { body: OPTIONS },
     "GET /api/cart": { body: EMPTY_CART },
     "GET /api/home": { body: HOME },
+    "GET /api/addresses": signedIn({ body: [HOUSE, OFFICE] }),
+    "GET /api/tokens": signedIn({ body: [] }),
     ...changes,
   };
   await page.route("**/api/**", async (route) => {

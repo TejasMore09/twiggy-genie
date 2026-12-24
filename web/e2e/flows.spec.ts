@@ -325,7 +325,7 @@ test("the keyboard can skip the navigation", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
   await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("radio", { name: "Same as my device" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Edit your details" })).toBeFocused();
 });
 
 test("email and address are plain text, also on an iPhone", async ({ page }) => {
@@ -333,7 +333,7 @@ test("email and address are plain text, also on an iPhone", async ({ page }) => 
   await playApi(page, { "GET /api/me": { body: ACCOUNT } });
   await page.goto("/account");
   await expect(page.getByText("asha@example.com")).toBeVisible();
-  await expect(page.locator("main a")).toHaveCount(0);
+  await expect(page.locator("main a")).toHaveText(["Connect an assistant"]);
   // Safari reads this and leaves such texts alone.
   const content = await page.locator("meta[name=format-detection]").getAttribute("content") ?? "";
   for (const kind of ["email", "address", "telephone"]) expect(content).toContain(`${kind}=no`);

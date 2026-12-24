@@ -167,6 +167,14 @@ export function FormError({ error, secondsLeft }: { error: ApiError | null; seco
   );
 }
 
+/**
+ * A `ref` for something that takes the place of the button that was pressed. Outside of the
+ * components on purpose: the same function means that React calls it only when the element appears.
+ */
+export function focusWhenShown(element: HTMLElement | null): void {
+  element?.focus();
+}
+
 /** Moves the focus to the first wrong field, every time `problems` changes. */
 export function useFocusOnProblem(problems: object) {
   const form = useRef<HTMLFormElement>(null);

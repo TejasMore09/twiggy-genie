@@ -3,7 +3,15 @@
  * everything that came back. Live events and a saved conversation lead to the same turns, so a
  * reloaded page looks exactly as before.
  */
-import type { Cart, Conversation, Notice, Order, OrderStatus, VegType } from "./api.ts";
+import type {
+  Cart,
+  Conversation,
+  Notice,
+  Order,
+  OrderStatus,
+  PaymentMethod,
+  VegType,
+} from "./api.ts";
 import type { SseEvent } from "./sse.ts";
 import { rupees, toYou } from "./words.ts";
 
@@ -44,6 +52,7 @@ export type Preview = {
   cart: Cart;
   total: number;
   eta_minutes: number;
+  payment_method: PaymentMethod;
   needs_second_confirmation: boolean;
   reasons: Notice[];
 };

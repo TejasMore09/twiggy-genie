@@ -28,7 +28,7 @@ import {
 } from "@/lib/chat";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
-import { countdown, rupees, toYou } from "@/lib/words";
+import { countdown, PAYMENT_METHODS, rupees, toYou } from "@/lib/words";
 
 /** Dishes of several restaurants, side by side. */
 export function Comparison({ rows }: { rows: OfferedRow[] }) {
@@ -284,7 +284,7 @@ function OpenPreview({ preview }: { preview: Preview }) {
         </div>
       )}
       <p className="text-sm text-muted-foreground">
-        Pay on delivery. This is a demo, so no real payment is taken.
+        {PAYMENT_METHODS[preview.payment_method]}. This is a demo, so no real payment is taken.
       </p>
     </Card>
   );

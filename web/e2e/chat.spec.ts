@@ -145,6 +145,14 @@ test.describe("ordering", () => {
     await expect(card.getByRole("button")).toHaveText(["Confirm, ₹456", "Cancel"]);
   });
 
+  test("the card names the way to pay that the user prefers", async ({ page }) => {
+    const { body } = savedUntil("preview") as { body: object };
+    const saved = JSON.stringify(body).replaceAll("pay_on_delivery", "upi_demo");
+    await openChat(page, "preview", { [`GET ${CHAT_PATH}`]: { body: JSON.parse(saved) } });
+    const card = page.getByRole("region", { name: "Your order" });
+    await expect(card).toContainText("UPI. This is a demo, so no real payment is taken.");
+  });
+
   test("the card is whole while its answer still arrives", async ({ page }) => {
     // Seen on a phone: until the last event, the new preview was one grey line.
     const live = await liveStream(page);
@@ -762,7 +770,7 @@ test.describe("the cart", () => {
       const { y, height } = (await bar.boundingBox())!;
       expect(y + height).toBeLessThan(await top("Message to Genie"));
       await page.getByRole("link", { name: "Account" }).tap();
-      await expect(page.getByRole("heading", { name: "Account" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Account", exact: true })).toBeVisible();
       await expect(bar).toBeInViewport({ ratio: 1 });
       await bar.tap();
       await expect(page.getByRole("dialog", { name: "Your cart" })).toBeVisible();
@@ -831,7 +839,7 @@ test.describe("the cart", () => {
       await lookAgain();
       await expect(note).toBeInViewport();
       await page.getByRole("link", { name: "Account" }).tap();
-      await expect(page.getByRole("heading", { name: "Account" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Account", exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "View cart" })).toBeVisible();
       // At once: after a moment it would be gone anyway.
       expect(await note.count()).toBe(0);

@@ -55,6 +55,15 @@ function wasSignedIn(): boolean {
   }
 }
 
+/** For someone who has signed out, or whose account is gone. */
+export function forgetUser(): void {
+  rememberSignedIn(false);
+  rememberChat(null);
+  // A full page load, so that nothing about this user stays in memory.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  window.location.assign("/");
+}
+
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session>({ status: "loading" });
   const router = useRouter();
@@ -72,11 +81,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, [router, refresh]);
   const signOut = useCallback(async () => {
     await request("POST", "/api/auth/logout");
-    rememberSignedIn(false);
-    rememberChat(null);
-    // A full page load, so that nothing about this user stays in memory.
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.assign("/");
+    forgetUser();
   }, []);
 
   useEffect(() => {
