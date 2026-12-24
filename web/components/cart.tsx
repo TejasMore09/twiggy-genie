@@ -2,17 +2,21 @@
 
 import { Drawer } from "@base-ui/react/drawer";
 import { Info, ShoppingBag, X } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { Bill } from "@/components/bill";
 import { useCart } from "@/components/cart-state";
 import { useChat } from "@/components/chat-state";
 import { Facts, PlaceFacts, Quantity, spice, VegMark } from "@/components/dish";
 import { ErrorText } from "@/components/form";
+import { CartOffer } from "@/components/offer";
 import { Starters } from "@/components/starters";
 import { Problem, Waiting } from "@/components/states";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import type { Cart, CartLine } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import { count, rupees, toYou } from "@/lib/words";
 
 function itemsIn(cart: Cart): number {
@@ -118,7 +122,7 @@ export function CartBar() {
 }
 
 function CartContent({ onLeave }: { onLeave?: () => void }) {
-  const { cart, problem, refresh, quantityOf } = useCart();
+  const { cart, lines, problem, refresh } = useCart();
   const { isBusy, send } = useChat();
   const router = useRouter();
   const pathname = usePathname();
@@ -128,7 +132,6 @@ function CartContent({ onLeave }: { onLeave?: () => void }) {
     if (pathname !== "/") router.push("/");
     send({ message });
   };
-  const lines = cart?.items.filter(({ dish_id }) => quantityOf(dish_id) > 0) ?? [];
   let content;
   if (!cart) {
     content = problem ? <Problem message={problem} onRetry={refresh} /> : <Waiting />;
@@ -152,12 +155,9 @@ function CartContent({ onLeave }: { onLeave?: () => void }) {
             {cart.delivery_address.address_line}, {cart.delivery_address.locality}
           </p>
         </div>
-        <ul className="flex flex-col divide-y border-y">
-          {lines.map((line) => (
-            // The button that was pressed goes away with its line, so the focus needs a new place.
-            <Line key={line.dish_id} line={line} onRemoved={() => box.current?.focus()} />
-          ))}
-        </ul>
+        {/* The button that was pressed goes away with its line, so the focus needs a new place. */}
+        <CartLines onRemoved={() => box.current?.focus()} />
+        <CartOffer />
         <Summary cart={cart} onLeave={onLeave} />
       </>
     );
@@ -173,41 +173,59 @@ function CartContent({ onLeave }: { onLeave?: () => void }) {
 }
 
 function Summary({ cart, onLeave }: { cart: Cart; onLeave?: () => void }) {
-  const { isSaving } = useCart();
-  const { send, isBusy } = useChat();
-  const router = useRouter();
-  const pathname = usePathname();
-  const review = () => {
-    onLeave?.();
-    if (pathname !== "/") router.push("/");
-    send({ action: "preview" });
-  };
   return (
     <div className="mt-auto flex flex-col gap-4">
-      {cart.warnings.length > 0 && (
-        <ul className="flex flex-col gap-2 text-sm">
-          {cart.warnings.map(({ code, message }) => (
-            <li key={code} className="flex gap-2">
-              <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
-              {toYou(message)}
-            </li>
-          ))}
-        </ul>
-      )}
-      <dl
-        aria-busy={isSaving}
-        className="flex items-baseline justify-between text-lg font-bold aria-busy:opacity-60"
-      >
-        <dt>Total</dt>
-        <dd className="tabular-nums">{rupees(cart.total)}</dd>
-      </dl>
-      <Button disabled={isBusy} focusableWhenDisabled className="w-full" onClick={review}>
-        Review order
-      </Button>
+      <CartWarnings cart={cart} />
+      <CartBill cart={cart} />
+      <Link href="/checkout" onClick={onLeave} className={cn(buttonVariants(), "w-full")}>
+        Checkout
+      </Link>
       <p className="text-center text-sm text-muted-foreground">
         Nothing is ordered until you confirm.
       </p>
     </div>
+  );
+}
+
+/** What the user should know about this cart before an order. */
+export function CartWarnings({ cart: { warnings } }: { cart: Cart }) {
+  if (warnings.length === 0) return null;
+  return (
+    <ul className="flex flex-col gap-2 text-sm">
+      {warnings.map(({ code, message }) => (
+        <li key={code} className="flex gap-2">
+          <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
+          {toYou(message)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Pale while a tap is being saved, because the total is then about to change. */
+export function CartBill({ cart }: { cart: Cart }) {
+  const { isSaving } = useCart();
+  return (
+    <Bill
+      subtotal={cart.subtotal}
+      discount={cart.discount}
+      total={cart.total}
+      code={cart.offer?.code}
+      aria-busy={isSaving}
+      className="aria-busy:opacity-60"
+    />
+  );
+}
+
+/** The dishes in the cart, with buttons to change how many. */
+export function CartLines({ onRemoved }: { onRemoved: () => void }) {
+  const { lines } = useCart();
+  return (
+    <ul className="flex flex-col divide-y border-y">
+      {lines.map((line) => (
+        <Line key={line.dish_id} line={line} onRemoved={onRemoved} />
+      ))}
+    </ul>
   );
 }
 

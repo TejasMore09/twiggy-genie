@@ -42,8 +42,8 @@ export function Frame({ children }: { children: React.ReactNode }) {
       <main id="content" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
         <OfflineNotice />
         {children}
-        {/* The chat has the bar above its message field. */}
-        {status === "signed-in" && pathname !== "/" && (
+        {/* The chat has the bar above its message field, and the checkout shows the whole cart. */}
+        {status === "signed-in" && pathname !== "/" && pathname !== "/checkout" && (
           // It takes its own room below the content, and nothing shines through around it.
           <div className="sticky bottom-(--bottom-edge) mt-auto bg-background lg:hidden">
             <div className="mx-auto flex w-full max-w-2xl flex-col px-4 pt-2 pb-3 empty:hidden">

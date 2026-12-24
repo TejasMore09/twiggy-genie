@@ -4,6 +4,7 @@ import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 
+import { Bill } from "@/components/bill";
 import { PlaceFacts } from "@/components/dish";
 import { CancelOrder, OrderProgress, useLiveOrder } from "@/components/order";
 import { SignedInOnly } from "@/components/session";
@@ -12,7 +13,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useLoaded } from "@/components/use-loaded";
 import type { Order } from "@/lib/api";
-import { dayAndTimeOf, PAYMENT_METHODS, rupees } from "@/lib/words";
+import { dayAndTimeOf, PAYMENT_METHODS } from "@/lib/words";
 
 export function OrderPage({ id }: { id: string }) {
   return (
@@ -77,26 +78,13 @@ function Details({ initial }: { initial: Order }) {
           <h2 className="text-lg font-bold">{restaurant.name}</h2>
           <PlaceFacts rating={restaurant.rating} km={restaurant.distance_km} />
         </div>
-        <ul className="flex flex-col divide-y">
-          {order.items.map((item) => (
-            <li key={item.dish_id} className="flex justify-between gap-4 py-2">
-              <span className="min-w-0 wrap-anywhere">
-                {item.quantity} x {item.name}
-              </span>
-              <span className="tabular-nums">{rupees(item.line_total)}</span>
-            </li>
-          ))}
-        </ul>
-        {order.discount > 0 && (
-          <p className="flex justify-between gap-4">
-            <span>Discount</span>
-            <span className="tabular-nums">−{rupees(order.discount)}</span>
-          </p>
-        )}
-        <p className="flex justify-between gap-4 border-t pt-3 font-semibold">
-          <span>Total</span>
-          <span className="tabular-nums">{rupees(order.total)}</span>
-        </p>
+        <Bill
+          lines={order.items}
+          subtotal={order.subtotal}
+          discount={order.discount}
+          total={order.total}
+          code={order.offer_code}
+        />
         <p className="text-sm">
           {PAYMENT_METHODS[order.payment_method]}. {order.payment_note}
         </p>

@@ -1,8 +1,10 @@
 "use client";
 
 import { Bike, Clock, Info, MapPin, Plus, Sparkles, TriangleAlert } from "lucide-react";
+import Link from "next/link";
 import { useRef } from "react";
 
+import { Bill } from "@/components/bill";
 import { useCart } from "@/components/cart-state";
 import { useChat } from "@/components/chat-state";
 import {
@@ -163,14 +165,20 @@ const PREVIEW_LINES: Record<Exclude<PreviewState, "newest">, string> = {
   declined: "Not ordered",
 };
 
+type ConfirmationProps = {
+  preview: Preview;
+  /** On the checkout page: back to the choices. In the chat there is Cancel instead. */
+  onBack?: () => void;
+};
+
 /**
  * What would be ordered, and the buttons for it. The second question is the same card in amber.
  * Typing "yes" or "no" does the same as the buttons.
  */
-export function Confirmation({ preview }: { preview: Preview }) {
+export function Confirmation({ preview, onBack }: ConfirmationProps) {
   const { turns } = useChat();
   const state = previewState(turns, preview.confirmation_id);
-  if (state === "newest") return <OpenPreview preview={preview} />;
+  if (state === "newest") return <OpenPreview preview={preview} onBack={onBack} />;
   return (
     <p className="text-sm text-muted-foreground">
       {PREVIEW_LINES[state]}: {rupees(preview.total)}
@@ -178,7 +186,7 @@ export function Confirmation({ preview }: { preview: Preview }) {
   );
 }
 
-function OpenPreview({ preview }: { preview: Preview }) {
+function OpenPreview({ preview, onBack }: ConfirmationProps) {
   const { confirmationId, turns, isBusy, send } = useChat();
   const { cart: cartNow, isSaving } = useCart();
   const now = useNow(preview.expires_at);
@@ -195,6 +203,11 @@ function OpenPreview({ preview }: { preview: Preview }) {
   else if (secondsLeft === 0) problem = "This preview has expired, because prices can change.";
   else if (isOutOfDate) problem = "We talked about something else since. Please look at it again.";
   const { address_line, locality, city } = cart.delivery_address;
+  const back = onBack && (
+    <Button variant="outline" disabled={isBusy} focusableWhenDisabled onClick={onBack}>
+      Back
+    </Button>
+  );
   return (
     <Card
       title={isSecond ? "Please check once more" : "Your order"}
@@ -219,7 +232,13 @@ function OpenPreview({ preview }: { preview: Preview }) {
         </h2>
         <PlaceFacts rating={cart.restaurant?.rating} km={cart.restaurant?.distance_km} />
       </div>
-      <Lines lines={cart.items} total={total} />
+      <Bill
+        lines={cart.items}
+        subtotal={cart.subtotal}
+        discount={cart.discount}
+        total={total}
+        code={cart.offer?.code}
+      />
       {!isSecond && reasons.length > 0 && (
         <ul className="flex flex-col gap-1.5">
           {reasons.map(({ code, message }) => (
@@ -252,13 +271,17 @@ function OpenPreview({ preview }: { preview: Preview }) {
       {problem ? (
         <>
           <p className="font-medium">{problem}</p>
-          <Button
-            disabled={isBusy}
-            focusableWhenDisabled
-            onClick={() => send({ action: "preview" })}
-          >
-            Show my order again
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              disabled={isBusy}
+              focusableWhenDisabled
+              onClick={() => send({ action: "preview" })}
+              className="min-w-0 flex-1 px-3"
+            >
+              Show my order again
+            </Button>
+            {back}
+          </div>
         </>
       ) : (
         <div className="flex gap-2">
@@ -272,47 +295,30 @@ function OpenPreview({ preview }: { preview: Preview }) {
               ? "Placing your order"
               : `${isSecond ? "Order anyway" : "Confirm"}, ${rupees(total)}`}
           </Button>
-          <Button
-            variant="outline"
-            disabled={isBusy}
-            focusableWhenDisabled
-            // Not the word "cancel": with nothing open, that could cancel the last order.
-            onClick={() => send({ message: "No, don’t order" })}
-          >
-            Cancel
-          </Button>
+          {back ?? (
+            <Button
+              variant="outline"
+              disabled={isBusy}
+              focusableWhenDisabled
+              // Not the word "cancel": with nothing open, that could cancel the last order.
+              onClick={() => send({ message: "No, don’t order" })}
+            >
+              Cancel
+            </Button>
+          )}
         </div>
       )}
       <p className="text-sm text-muted-foreground">
         {PAYMENT_METHODS[preview.payment_method]}. This is a demo, so no real payment is taken.
       </p>
+      {!onBack && !isSecond && (
+        <Link
+          href="/checkout"
+          className="flex min-h-11 items-center self-start font-medium text-primary underline underline-offset-4"
+        >
+          Change address or payment
+        </Link>
+      )}
     </Card>
-  );
-}
-
-function Lines({
-  lines,
-  total,
-}: {
-  lines: { dish_id: string; name: string; quantity: number; line_total: number }[];
-  total: number;
-}) {
-  return (
-    <dl className="grid grid-cols-[1fr_auto] gap-y-1.5">
-      {lines.map(({ dish_id, name, quantity, line_total }) => (
-        <div key={dish_id} className="contents">
-          <dt>
-            {quantity} x {name}
-          </dt>
-          <dd className="pl-6 text-right tabular-nums">{rupees(line_total)}</dd>
-        </div>
-      ))}
-      <div className="contents text-lg font-bold">
-        <dt className="border-t border-foreground/15 pt-2">Total</dt>
-        <dd className="border-t border-foreground/15 pt-2 pl-6 text-right tabular-nums">
-          {rupees(total)}
-        </dd>
-      </div>
-    </dl>
   );
 }

@@ -4,8 +4,9 @@ import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 
 import { useChat } from "@/components/chat-state";
-import { CuisineRail } from "@/components/cuisines";
+import { CuisineDrawing, CuisineRail } from "@/components/cuisines";
 import { NewYearBanner } from "@/components/new-year";
+import { OfferNote } from "@/components/offer";
 import { Starters } from "@/components/starters";
 import { buttonVariants } from "@/components/ui/button";
 import { useLoaded } from "@/components/use-loaded";
@@ -28,7 +29,8 @@ export function Welcome({ name }: { name: string }) {
   );
 }
 
-function Ideas({ home: { greeting, suggestion, chips, cuisines } }: { home: HomeView }) {
+function Ideas({ home }: { home: HomeView }) {
+  const { greeting, suggestion, chips, cuisines, offers } = home;
   const { send } = useChat();
   return (
     <>
@@ -60,7 +62,37 @@ function Ideas({ home: { greeting, suggestion, chips, cuisines } }: { home: Home
         </ul>
       )}
       {cuisines.length > 0 && <CuisineRail cuisines={cuisines} />}
+      {offers.length > 0 && <Offers places={offers} />}
     </>
+  );
+}
+
+function Offers({ places }: { places: HomeView["offers"] }) {
+  return (
+    <section aria-labelledby="offers" className="flex flex-col gap-3">
+      <h2 id="offers" className="text-xl font-bold">
+        Offers near you
+      </h2>
+      {/* One line that moves sideways on a phone, like the cuisines. */}
+      <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 py-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:px-0">
+        {places.map(({ id, name, cuisine, offer }) => (
+          <li
+            key={id}
+            className="relative flex w-72 shrink-0 items-center gap-3 rounded-xl border bg-card p-3 hover:bg-muted has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary sm:w-auto"
+          >
+            <CuisineDrawing name={cuisine} className="size-12" />
+            <div className="min-w-0">
+              <h3 className="font-sans font-semibold">
+                <Link href={`/explore/${id}`} className="outline-none after:absolute after:inset-0">
+                  {name}
+                </Link>
+              </h3>
+              <OfferNote offer={offer} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

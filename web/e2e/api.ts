@@ -197,10 +197,20 @@ export type TurnName = "comparison" | "preview" | "warning" | "placed" | "tracki
 
 /** The cart after the turn "preview": two of one dish. */
 export const CART = RECORDED.cart;
+/** An offer that would work for this cart, and the same cart with it. */
+export const OFFER = CART.available_offers[0]!;
+export const CART_WITH_OFFER: Cart = {
+  ...CART,
+  offer: OFFER,
+  available_offers: [],
+  discount: OFFER.discount,
+  total: CART.total - OFFER.discount,
+};
 export const EMPTY_CART: Cart = {
   ...CART,
   restaurant: null,
   items: [],
+  available_offers: [],
   subtotal: 0,
   total: 0,
   eta_minutes: null,
@@ -262,9 +272,20 @@ export function cancelled(order: Order): Order {
   };
 }
 
+/** The preview of the recording, for another cart. */
+export function previewFor(cart: Cart, name: "preview" | "warning" = "preview"): ChatEvent[] {
+  return eventsOf(name).map((event) => {
+    if (event.event === "cart.updated") return { ...event, data: { cart } };
+    if (event.event !== "preview") return event;
+    const { preview } = event.data;
+    return { ...event, data: { preview: { ...preview, cart, total: cart.total } } };
+  });
+}
+
 /** A whole answer of Genie at once. */
-export function answer(name: TurnName): Reply {
-  return { body: sse(eventsOf(name)), headers: { "Content-Type": "text/event-stream" } };
+export function answer(turn: TurnName | ChatEvent[]): Reply {
+  const events = typeof turn === "string" ? eventsOf(turn) : turn;
+  return { body: sse(events), headers: { "Content-Type": "text/event-stream" } };
 }
 
 /** The conversation as the server has saved it, up to and including this turn. */

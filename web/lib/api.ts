@@ -24,6 +24,7 @@ export type NewAccessKey = Schemas["NewToken"];
 export type Notice = Schemas["Notice"];
 export type Order = Schemas["OrderView"];
 export type OrderPage = Schemas["OrderPage"];
+export type Offer = Schemas["OfferView"];
 export type OrderStatus = Schemas["OrderStatus"];
 export type PaymentMethod = Schemas["PaymentMethod"];
 export type Profile = Schemas["AccountProfile"];

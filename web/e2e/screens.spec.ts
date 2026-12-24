@@ -5,9 +5,11 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   ACCESS_KEY,
   ACCOUNT,
+  answer,
   BLOCKED_ONLY,
   cancelled,
   CART,
+  CART_WITH_OFFER,
   CHAT_PATH,
   eventsOf,
   liveStream,
@@ -15,6 +17,7 @@ import {
   placedAgo,
   PLACES,
   playApi,
+  previewFor,
   problem,
   returning,
   savedUntil,
@@ -238,9 +241,57 @@ const SCREENS: Screen[] = [
     api: { "GET /api/cart": { body: CART } },
     open: async (page) => {
       const bar = page.getByRole("button", { name: "View cart" });
-      await expect(page.getByText("Review order").or(bar).first()).toBeVisible();
+      const checkout = page.getByRole("link", { name: "Checkout" });
+      await expect(checkout.or(bar).first()).toBeVisible();
       if (await bar.isVisible()) await bar.click();
-      await expect(page.getByRole("button", { name: "Review order" })).toBeVisible();
+      await expect(checkout).toBeVisible();
+    },
+  },
+  {
+    name: "checkout",
+    path: "/checkout",
+    signedIn: true,
+    api: { "GET /api/cart": { body: CART } },
+    open: (page) => expect(page.getByText("Phoenix Road")).toBeVisible(),
+  },
+  {
+    name: "checkout, new address and offer in use",
+    path: "/checkout",
+    signedIn: true,
+    api: { "GET /api/cart": { body: CART_WITH_OFFER } },
+    open: async (page) => {
+      await page.getByRole("button", { name: "Add an address" }).click();
+      await page.getByRole("button", { name: "Save address" }).click();
+      await expect(page.getByText("Choose your city.")).toBeVisible();
+    },
+  },
+  {
+    name: "checkout, nothing in the cart",
+    path: "/checkout",
+    signedIn: true,
+    open: (page) => expect(page.getByText("Your cart is empty.")).toBeVisible(),
+  },
+  {
+    name: "checkout, review",
+    path: "/checkout",
+    signedIn: true,
+    api: {
+      "GET /api/cart": { body: CART_WITH_OFFER },
+      "POST /api/chat": () => answer(previewFor(CART_WITH_OFFER)),
+    },
+    open: async (page) => {
+      await page.getByRole("button", { name: /^Review order/ }).click();
+      await expect(page.getByRole("button", { name: /^Confirm/ })).toBeVisible();
+    },
+  },
+  {
+    name: "checkout, second question",
+    path: "/checkout",
+    signedIn: true,
+    api: { "GET /api/cart": { body: CART }, "POST /api/chat": () => answer("warning") },
+    open: async (page) => {
+      await page.getByRole("button", { name: /^Review order/ }).click();
+      await expect(page.getByRole("button", { name: /^Order anyway/ })).toBeVisible();
     },
   },
   {
@@ -316,6 +367,11 @@ const SCREENS: Screen[] = [
     [
       ["placed", () => placedAgo(5), "Cancel order"],
       ["on its way", () => placedAgo(120), "can no longer be cancelled"],
+      [
+        "with an offer",
+        () => placedAgo(120, { discount: 45, total: 411, offer_code: "TWIGGY059" }),
+        "Discount (TWIGGY059)",
+      ],
       ["cancelled", () => cancelled(placedAgo(60)), "Delivery address"],
     ] as const
   ).map(

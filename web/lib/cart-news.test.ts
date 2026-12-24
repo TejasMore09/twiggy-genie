@@ -7,6 +7,7 @@ import { cartNews } from "./cart-news.ts";
 const cart = (total: number, items: Record<string, number>) =>
   ({
     total,
+    discount: 0,
     items: Object.entries(items).map(([name, quantity]) => ({ dish_id: name, name, quantity })),
   }) as Cart;
 
@@ -29,4 +30,13 @@ test("the note says what changed", () => {
   ] as const) {
     assert.equal(cartNews(before, after), text);
   }
+});
+
+test("the note says what an offer changed", () => {
+  const cheaper = { ...DOSA, discount: 75, total: 1125 };
+  assert.equal(cartNews(DOSA, cheaper), "You save ₹75. Total ₹1,125");
+  assert.equal(cartNews(cheaper, DOSA), "Total ₹1,200");
+  // A new dish is the news, also when it brings the discount.
+  const more = { ...cart(1300, { Dosa: 1, Vada: 1 }), discount: 75 };
+  assert.equal(cartNews(DOSA, more), "Added 1 x Vada. Total ₹1,300");
 });

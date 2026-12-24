@@ -65,7 +65,7 @@ export function Chat({ account }: { account: Account }) {
 }
 
 function TurnView({ turn, later, isLast }: { turn: Turn; later: Turn[]; isLast: boolean }) {
-  const { retry, send, isBusy, secondsBlocked } = useChat();
+  const { send, isBusy } = useChat();
   const comparison = last(turn, "comparison");
   const dishes = last(turn, "dishes");
   const preview = last(turn, "preview")?.preview;
@@ -89,20 +89,7 @@ function TurnView({ turn, later, isLast }: { turn: Turn; later: Turn[]; isLast: 
         {preview && <Confirmation preview={preview} />}
         {order && isNewest && <Tracking order={order} />}
         <Progress turn={turn} />
-        {turn.status === "failed" && (
-          <div className="flex flex-col items-start gap-3">
-            <ErrorText className="text-base">{turn.problem}</ErrorText>
-            {isLast && turn.input && (
-              <Button
-                variant="outline"
-                disabled={isBusy || secondsBlocked > 0}
-                onClick={() => retry(turn)}
-              >
-                {secondsBlocked > 0 ? `Try again in ${secondsBlocked} s` : "Try again"}
-              </Button>
-            )}
-          </div>
-        )}
+        {turn.status === "failed" && <Failure turn={turn} isLast={isLast} />}
         {chips.length > 0 && (
           <ul aria-label="Suggestions" className="flex flex-wrap gap-2">
             {chips.map(({ label, message }) => (
@@ -124,7 +111,26 @@ function TurnView({ turn, later, isLast }: { turn: Turn; later: Turn[]; isLast: 
   );
 }
 
-function Progress({ turn }: { turn: Turn }) {
+/** Why there is no answer. Only the last message can be sent again. */
+export function Failure({ turn, isLast }: { turn: Turn; isLast: boolean }) {
+  const { retry, isBusy, secondsBlocked } = useChat();
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <ErrorText className="text-base">{turn.problem}</ErrorText>
+      {isLast && turn.input && (
+        <Button
+          variant="outline"
+          disabled={isBusy || secondsBlocked > 0}
+          onClick={() => retry(turn)}
+        >
+          {secondsBlocked > 0 ? `Try again in ${secondsBlocked} s` : "Try again"}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export function Progress({ turn, text: doing = "Genie is thinking" }: { turn: Turn; text?: string }) {
   const { status, text } = turn;
   const isSlow = useIsSlow();
   if (status === "lost") {
@@ -136,7 +142,7 @@ function Progress({ turn }: { turn: Turn }) {
   const isWaking = status === "waiting" && isSlow;
   return (
     <p role="status" className="text-muted-foreground">
-      <span className="animate-pulse">{isWaking ? WAKING_UP : "Genie is thinking"}</span>
+      <span className="animate-pulse">{isWaking ? WAKING_UP : doing}</span>
     </p>
   );
 }
@@ -201,7 +207,7 @@ function Composer() {
 }
 
 /** Reads out each new answer once, when it is complete. An answer that was loaded stays silent. */
-function Announcer({ turns }: { turns: Turn[] }) {
+export function Announcer({ turns }: { turns: Turn[] }) {
   const newest = turns.at(-1);
   const isLive = newest?.input && (newest.status === "done" || newest.status === "failed");
   return (

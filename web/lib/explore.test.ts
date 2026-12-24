@@ -22,6 +22,7 @@ const ALL: Filters = {
   max_spice: 0,
   veg_only: true,
   jain_only: true,
+  has_offer: true,
   sort: "distance",
 };
 
@@ -80,6 +81,7 @@ test("each filter has a chip, but the order of the list has none", () => {
       "North Indian",
       "Veg dishes",
       "Jain",
+      "With an offer",
       "Up to ₹299",
       "Up to 25 min",
       "Rated 4.5 or higher",

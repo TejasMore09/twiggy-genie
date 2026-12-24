@@ -6,6 +6,7 @@ import {
   ACCOUNT,
   answer,
   CART,
+  CART_WITH_OFFER,
   CHAT_PATH,
   EMPTY_CART,
   eventsOf,
@@ -232,6 +233,26 @@ test.describe("ordering", () => {
     await page.getByRole("button", { name: "Show my order again" }).click();
     await expect(bubble(page, "Show my order")).toBeVisible();
     expect(sent()).toMatchObject([{ action: "preview" }]);
+  });
+
+  test("so does another offer or another address", async ({ page }) => {
+    const { handlers } = await openChat(page, "preview");
+    const confirm = page.getByRole("button", { name: /^Confirm/ });
+    const show = async (cart: Cart) => {
+      handlers["GET /api/cart"] = { body: cart };
+      await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    };
+    await expect(confirm).toBeVisible();
+    await show(CART_WITH_OFFER);
+    await expect(page.getByText("Your cart has changed since this preview.")).toBeVisible();
+    await show(CART);
+    await expect(confirm).toBeVisible();
+    await show({
+      ...CART,
+      delivery_address: { ...CART.delivery_address, address_line: "4th floor, Phoenix Road" },
+    });
+    await expect(page.getByText("Your cart has changed since this preview.")).toBeVisible();
+    await expect(confirm).toHaveCount(0);
   });
 
   test("a preview counts down and expires", async ({ page }) => {
@@ -559,8 +580,8 @@ test.describe("the cart", () => {
     });
     const panel = page.getByRole("complementary", { name: "Your cart" });
     await panel.getByRole("button", { name: "One more" }).click();
-    await panel.getByRole("button", { name: "Review order" }).click();
-    await expect(bubble(page, "Show my order")).toBeVisible();
+    await write(page, "order that");
+    await expect(bubble(page, "order that")).toBeVisible();
     expect(bodies(calls, "POST /api/chat")).toHaveLength(0);
     await expect.poll(() => bodies(calls, "POST /api/chat").length).toBe(1);
   });
@@ -717,7 +738,7 @@ test.describe("the cart", () => {
       await bar.focus();
       await page.keyboard.press("Enter");
       const sheet = page.getByRole("dialog", { name: "Your cart" });
-      await expect(sheet.getByRole("button", { name: "Review order" })).toBeVisible();
+      await expect(sheet.getByRole("link", { name: "Checkout" })).toBeVisible();
       for (let press = 0; press < 8; press += 1) {
         await page.keyboard.press("Tab");
         expect(
@@ -729,13 +750,17 @@ test.describe("the cart", () => {
       await expect(bar).toBeFocused();
     });
 
-    test("Review order closes the sheet and shows the order", async ({ page }) => {
-      await openHome(page, ["preview"], { "GET /api/cart": { body: CART } });
+    test("Checkout closes the sheet and leaves a page that scrolls", async ({ page }) => {
+      await openHome(page, [], { "GET /api/cart": { body: CART } });
       await page.getByRole("button", { name: "View cart" }).tap();
-      await page.getByRole("button", { name: "Review order" }).tap();
+      await page.getByRole("link", { name: "Checkout" }).tap();
+      await expect(page).toHaveURL("/checkout");
       await expect(page.getByRole("dialog")).toHaveCount(0);
-      const order = page.getByRole("button", { name: /^Confirm/ });
-      await expect(order).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole("button", { name: "View cart" })).toHaveCount(0);
+      const review = page.getByRole("button", { name: /^Review order/ });
+      await expect(review).toBeVisible();
+      await page.mouse.wheel(0, 5000);
+      await expect(review).toBeInViewport({ ratio: 1 });
     });
 
     test("a long answer shows from its start, and an order to its button", async ({ page }) => {
@@ -916,7 +941,7 @@ test.describe("the cart", () => {
       await page.getByRole("button", { name: "View cart" }).tap();
       const sheet = page.getByRole("dialog");
       const more = sheet.getByRole("button", { name: "One more" });
-      await expect(sheet.getByRole("button", { name: "Review order" })).toBeVisible();
+      await expect(sheet.getByRole("link", { name: "Checkout" })).toBeVisible();
       await page.waitForTimeout(400);
       const before = await more.boundingBox();
       const { x, y, width, height } = before!;

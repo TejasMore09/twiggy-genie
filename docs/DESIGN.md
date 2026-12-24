@@ -18,7 +18,7 @@ Facts marked **[verified]** were checked against the dataset or the vendor's cur
 | # | Decision | Why | Alternative rejected |
 |---|---|---|---|
 | D1 | "Closed" means `is_open = false` only. `open_hours` is shown but never blocks an order. | The dataset README defines closed by `is_open`. Enforcing hours as well would make most of the catalogue unorderable overnight. | Enforcing hours against the IST clock |
-| D2 | Total = sum of item prices. No invented delivery fee or tax. | The dataset has no fees. An invented fee could push a valid ₹290 order over a ₹300 limit. | Flat delivery fee |
+| D2 | Total = sum of item prices, minus an offer that the user chose (§16.2). No invented delivery fee or tax. | The dataset has no fees. An invented fee could push a valid ₹290 order over a ₹300 limit. | Flat delivery fee |
 | D3 | Going over the *profile* budget needs a second confirmation. It is not a hard block. A limit the user *states in the request* is a hard block. | A default budget is a preference, and "10 biryanis for the office" is a legitimate reason to exceed it. The second step is a normal result with instructions, never an MCP error (§5.4). | Hard block, or warning only |
 | D4 | A dish from another city can be added to a cart with a warning, but `preview_order` refuses it. | Nothing undeliverable can be ordered, while `add_to_cart` still works for the fixed ids the dataset README names. | Refusing at `add_to_cart` |
 | D5 | MCP exposes exactly 8 tools. Edits use optional arguments on `add_to_cart`. | Keeps the required contract exact. | Extra `update_cart` and `remove_from_cart` tools |
@@ -121,6 +121,7 @@ erDiagram
   users ||--o{ orders : owns
   users ||--o{ chat_sessions : owns
   restaurants ||--o{ dishes : serves
+  restaurants ||--o| offers : has
   carts ||--o{ cart_items : contains
   carts ||--o{ order_confirmations : previewed_as
   order_confirmations ||--o| orders : authorises
@@ -137,10 +138,11 @@ erDiagram
 | `api_tokens` | `user_id`, `name`, `prefix`, `token_hash bytea`, `last_used_at`, `expires_at`, `revoked_at` | Unique hash, index on `user_id` |
 | `restaurants` | `id text` (R001), `name`, `city`, `cuisine`, `description_raw`, `injection_flag`, `lat`, `lng`, `rating`, `open_hours`, `is_open`, `price_band` | Index `(city, cuisine)`. `price_band` 1 to 4 |
 | `dishes` | `id text` (D0001), `restaurant_id`, `name`, `veg_type`, `jain_friendly`, `spice_level`, `allergens text[]`, `price_paise`, `prep_minutes`, `rating` | Index on `restaurant_id`. Spice **0** to 5. Check: Jain-friendly implies `veg` |
-| `carts` | `id uuid`, `user_id`, `restaurant_id null`, `status` | **Partial unique index: one active cart per user** |
+| `offers` | `code` PK, `restaurant_id`, `percent null`, `amount_paise null`, `max_discount_paise null`, `min_total_paise` | One per restaurant (§16.2). The app can only read it |
+| `carts` | `id uuid`, `user_id`, `restaurant_id null`, `offer_code null`, `status` | **Partial unique index: one active cart per user**. Composite FK `(offer_code, restaurant_id)`, so a cart cannot use the offer of another restaurant |
 | `cart_items` | `cart_id`, `user_id`, `dish_id`, `quantity` | Unique `(cart_id, dish_id)`. Quantity 1 to 50. Composite FK `(cart_id, user_id)` |
-| `order_confirmations` | `id text`, `user_id`, `cart_id`, `cart_hash`, `subtotal_paise`, `discount_paise`, `total_paise`, `payment_method`, `stage`, `reasons text[]`, `parent_id null`, `expires_at`, `consumed_at` | Composite FK `(cart_id, user_id)`, index `(user_id, expires_at)`. Total = subtotal − discount |
-| `orders` | `id text`, `user_id`, `restaurant_id`, `confirmation_id`, `subtotal_paise`, `discount_paise`, `total_paise`, `payment_method`, `address_snapshot jsonb`, `prep_minutes`, `travel_minutes`, `sim_speed`, `placed_at`, `cancelled_at` | **Unique `confirmation_id`**. Index `(user_id, placed_at desc)`. No `status` column (§7) |
+| `order_confirmations` | `id text`, `user_id`, `cart_id`, `cart_hash`, `subtotal_paise`, `discount_paise`, `offer_code null`, `total_paise`, `payment_method`, `stage`, `reasons text[]`, `parent_id null`, `expires_at`, `consumed_at` | Composite FK `(cart_id, user_id)`, index `(user_id, expires_at)`. Total = subtotal − discount. No discount without an offer |
+| `orders` | `id text`, `user_id`, `restaurant_id`, `confirmation_id`, `subtotal_paise`, `discount_paise`, `offer_code null`, `total_paise`, `payment_method`, `address_snapshot jsonb`, `prep_minutes`, `travel_minutes`, `sim_speed`, `placed_at`, `cancelled_at` | **Unique `confirmation_id`**. Index `(user_id, placed_at desc)`. No `status` column (§7) |
 | `order_items` | `order_id`, `user_id`, `dish_id`, name, quantity and price snapshots | Composite FK `(order_id, user_id)` |
 | `chat_sessions` | `id`, `user_id`, `state jsonb`, `updated_at` | Index `(user_id, updated_at desc)` |
 | `chat_messages` | `session_id`, `user_id`, `role`, `content`, `trace jsonb` | Index `(session_id, id)` |
@@ -235,7 +237,9 @@ sequenceDiagram
 
 ### 5.2 What a confirmation is bound to
 
-`cart_hash` is a SHA-256 of canonical JSON containing the cart id, restaurant id, sorted `(dish_id, quantity, unit_price)`, delivery address and coordinates, diet and allergens. If any of these change after the preview, the hash no longer matches and `place_order` returns `CART_CHANGED`. No event listeners or "invalidate" calls are needed, so none can be forgotten.
+`cart_hash` is a SHA-256 of canonical JSON containing the cart id, restaurant id, sorted `(dish_id, quantity, unit_price)`, the offer code and its discount, delivery address and coordinates, diet and allergens. If any of these change after the preview, the hash no longer matches and `place_order` returns `CART_CHANGED`. No event listeners or "invalidate" calls are needed, so none can be forgotten.
+
+The payment method is not in the hash. It is stored with the confirmation and copied from there to the order, so it cannot change after the preview either.
 
 ### 5.3 Rules in `place_order`
 
@@ -418,8 +422,8 @@ Shared rules:
 | `search_restaurants` | `query?`, `cuisine?`, `city?`, `veg_only?`, `max_price?`, `min_rating?`, `max_eta_minutes?`, `min_spice?`, `max_spice?`, `exclude_allergens?`, `include_closed=false`, `sort?`, `limit=5` (max 10) | `restaurants[]` {id, name, city, cuisine, summary, rating, is_open, open_hours, travel_minutes, eta_minutes, matching_dish_count, `matching_dishes[≤3]`}, `total_restaurants`, `constraints_applied`, `warnings[]`, `no_match_reason?`, `available_cuisines?`, `blocked_matches?` | `INVALID_ARGUMENT` | read-only, idempotent |
 | `get_menu` | `restaurant_id`, `query?`, `orderable_only=false` | `restaurant`, `dishes[]` {id, name, veg_type, jain_friendly, spice_level, allergens, price, prep_minutes, rating, eta_minutes, `orderable`, `blocked_reasons[]`}, `constraints_applied`, `warnings[]` | `RESTAURANT_NOT_FOUND` | read-only, idempotent |
 | `add_to_cart` | `dish_id`, `quantity?` (0 to 50), `mode="add"\|"set"`, `replace_dish_id?`, `replace_cart=false`, `exclude_allergens?` | `Cart` | `DISH_NOT_FOUND`, `DISH_NOT_IN_CART`, `ALLERGEN_CONFLICT`, `DIET_CONFLICT`, `RESTAURANT_CLOSED`, `CART_RESTAURANT_CONFLICT`, `INVALID_QUANTITY` | write, not destructive |
-| `view_cart` | none | `Cart` {cart_id, restaurant, items[], total, currency, budget, eta_minutes, delivery_address, warnings[]} | none (an empty cart is valid) | read-only, idempotent |
-| `preview_order` | `max_total?` | `confirmation_id`, `expires_at`, `cart`, `total`, `eta_minutes`, `delivery_address`, `needs_second_confirmation`, `reasons[]`, `message` | `CART_EMPTY`, `MAX_TOTAL_EXCEEDED`, `OUT_OF_DELIVERY_AREA`, `RESTAURANT_CLOSED`, guardrail errors | write (saves a confirmation), not destructive |
+| `view_cart` | none | `Cart` {cart_id, restaurant, items[], subtotal, discount, offer, available_offers[], total, currency, budget, eta_minutes, delivery_address, warnings[]} | none (an empty cart is valid) | read-only, idempotent |
+| `preview_order` | `max_total?`, `payment_method?`, `offer_code?` | `confirmation_id`, `expires_at`, `cart`, `total`, `eta_minutes`, `delivery_address`, `needs_second_confirmation`, `reasons[]`, `message` | `CART_EMPTY`, `MAX_TOTAL_EXCEEDED`, `OUT_OF_DELIVERY_AREA`, `RESTAURANT_CLOSED`, `OFFER_NOT_FOUND`, `OFFER_NOT_APPLICABLE`, guardrail errors | write (saves a confirmation), not destructive |
 | `place_order` | `confirmation_id` | `status: "placed"` with `order`, or `status: "reconfirmation_required"` with `confirmation_id`, `reasons[]`, `message` (`isError: false` in both cases); plus `idempotent_replay` | `CONFIRMATION_INVALID`, `CONFIRMATION_EXPIRED`, `CART_CHANGED`, `RESTAURANT_CLOSED`, guardrail errors | **destructive**, idempotent |
 | `track_order` | `order_id?` (latest if omitted) | `Order` {id, status, items[], total, placed_at, eta_minutes, minutes_remaining, timeline[], can_cancel, `simulation_speed`, `simulation_note`} | `ORDER_NOT_FOUND` | read-only, idempotent |
 | `cancel_order` | `order_id` | `Order` with `CANCELLED` | `ORDER_NOT_FOUND`, `CANNOT_CANCEL` | **destructive**, idempotent |
@@ -770,7 +774,7 @@ Live addresses: web `https://twiggy-genie-delta-sable.vercel.app`, API and MCP `
 
 Both database URLs use Neon's direct host, not the pooled one. One backend instance with a small pool of its own does not need a second pooler, and prepared statements and migration locks work without special handling.
 
-`backend/scripts/check_live.py` checks a deployment from the outside: health, MCP auth, tool calls, an order, and a conversation with Genie through the web proxy (order, "make it two", swap, "yes"), which also shows that the events are not held back. It also signs up, logs out and logs in through the web app, which leaves one account with a made-up email. And it opens every filter that the home page offers, and compares what Explore finds with what was promised.
+`backend/scripts/check_live.py` checks a deployment from the outside: health, MCP auth, tool calls, an order, and a conversation with Genie through the web proxy (order, "make it two", swap, "yes"), which also shows that the events are not held back. It also signs up, logs out and logs in through the web app, which leaves one account with a made-up email. And it opens every filter that the home page offers, and compares what Explore finds with what was promised. One order goes the way of the checkout page, with an offer: it checks that the bill adds up, and that an offer taken off after the preview stops the order.
 
 ### 12.2 Configuration
 
@@ -818,7 +822,7 @@ twiggy-genie/
 │  ├─ app/
 │  │  ├─ main.py            app factory, lifespan, route order
 │  │  ├─ config.py
-│  │  ├─ domain/            guardrails, eta, lifecycle, checkout, cart_hash, day_part, menu_data, menu_search, places, profile_words, vocabulary
+│  │  ├─ domain/            guardrails, eta, lifecycle, checkout, pricing, cart_hash, day_part, menu_data, menu_search, places, profile_words, vocabulary
 │  │  ├─ db/                models, engine (sets app.user_id)
 │  │  ├─ services/          accounts, tokens, profiles, catalog, home, cart, checkout, orders, chats, memory
 │  │  ├─ api/               REST routes, chat SSE, order events
@@ -866,7 +870,7 @@ Times are IST and are elapsed time, including tests, your commit and the deploy.
 | | 19. Orders pages and live tracking | 1.5 h | Tracking moves without a reload. Built on 24 Dec |
 | | 20. Home (chips, rail, time of day, New Year), Explore, restaurant page | 3 h | Chips and filters match an independent count. Built on 24 Dec |
 | | 21. Account: addresses, phone, payment label, tokens and connect guide, delete account (migration 0004) | 2 h | Nothing is left after deleting. Built on 24 Dec |
-| **Sat 26** | 22. Offers and checkout page (migration 0005) | 2.5 h | A changed offer always gives `CART_CHANGED` |
+| **Sat 26** | 22. Offers and checkout page (migration 0005) | 2.5 h | A changed offer always gives `CART_CHANGED`. Built on 25 Dec |
 | | 23. Weather and Hinglish | 1 h | Works when the weather service is down |
 | | 24. Ratings, reorder, "your usual", ranking (migration 0006) | 2 h | Eval results unchanged for new users |
 | | 25. Voice in and out | 1.5 h | Works in Chrome and on a phone |
@@ -990,7 +994,7 @@ New fields are marked **+**. All other fields are live today or already specifie
 | `Offer` **+** | `code`, `title` ("20% off up to ₹80"), `min_total`, `applies` (true or false), `missing_amount` ("add ₹40 more"), `discount` |
 | `Cart` | As in §8, **+** `subtotal`, `discount`, `offer`, `available_offers[]`. `total` is the amount to pay |
 | `Preview` | As in §8, **+** `payment_method`, `payment_note`. The bill is in its `cart` |
-| `Order` | As in §8, **+** `subtotal`, `discount`, `offer`, `payment_method`, `can_rate`, `rating` |
+| `Order` | As in §8, **+** `subtotal`, `discount`, `offer_code`, `payment_method`, `can_rate`, `rating` |
 | `Address` **+** | `id`, `label`, `address_line`, `locality`, `city`, `is_default` |
 | `Chip` **+** | `label` and `filters`, with the names that `GET /api/restaurants` uses |
 | `Suggestion` **+** | `label` and `message` (text to send to Genie) |
@@ -1013,7 +1017,7 @@ New fields are marked **+**. All other fields are live today or already specifie
 | Quick chips | Loading; only chips that have a result for this user; three fixed ideas if the page cannot load them | `chips[]` (§15.4) |
 | Cuisine rail | Loading; only cuisines with an open restaurant in the user's city | `cuisines[]` {`label`, `filters`, `restaurant_count`} |
 | Order again | Hidden without a delivered order; restaurant closed; some dishes no longer allowed | `order_again[]` {`order_id`, `restaurant`, `items_text`, `total`, `available`, `reason`} (up to 3) |
-| Offers near you | Loading; hidden when there are none | `offers[]` {`Offer`, `restaurant`} (up to 6) |
+| Offers near you | Loading; hidden when there are none | `offers[]`: restaurants with their `offer` (up to 6) |
 | Rate your last order | Hidden when there is nothing to rate; dismissed | `rate_order` {`order_id`, `restaurant_name`} or null |
 
 The whole page needs one request. When a conversation starts, these parts fold away and the chat takes the space.
@@ -1038,6 +1042,8 @@ The whole page needs one request. When a conversation starts, these parts fold a
 |---|---|
 | Empty with three suggestions (a tap asks Genie), filled, saving a change, an item no longer allowed, restaurant closed, other city, over budget, above ₹2,000, offer applied, offer needs more items, switch restaurant? | `GET /api/cart`, `POST /api/cart/items`, `PUT /api/cart/offer` → `Cart` |
 
+The button of the panel leads to `/checkout`. Asking Genie for the order still works as well, and that card has a link to the checkout for another address or way to pay.
+
 #### Explore `/explore`
 
 | Part | States | API and fields |
@@ -1061,11 +1067,17 @@ The data has no menu sections. A section is therefore the dish without its size:
 | Part | States | API and fields |
 |---|---|---|
 | Address picker | One address, several, add a new one, an address in another city (warning) | `GET`/`POST /api/addresses`, `POST /api/addresses/{id}/use` |
+| Dishes | Quantity can change here too; an empty cart leads to Explore | `Cart`, `POST /api/cart/items` |
+| Offer | None (hidden), can be used, in use, needs more in the cart, refused with the reason | `PUT /api/cart/offer` |
 | Bill | No offer, offer applied, offer no longer applies | `Cart`: `items[]`, `subtotal`, `discount`, `total` |
 | Payment | Pay on delivery, UPI demo. Always labelled "Demo: no real payment". No UPI id or card number is ever asked for | `payment_method` |
 | Review and confirm | The same confirmation and amber cards as in the chat | `POST /api/chat` with `action: "preview"`, then `action: "confirm"` |
 
 Checkout is a second view of the same chat session. It sends the same two actions, so the rule that **only the graph places orders** has no exception, and these steps use no LLM call.
+
+- **A new address is saved as soon as it is chosen**, because the cart, its warnings and the delivery time depend on it. "Review order" waits until the address, the dishes and the offer are saved.
+- **The page never shows an old preview.** After "Back", or if Genie answers without a preview, there is no Confirm button.
+- After the order the page is replaced by the order page, so the browser's way back does not lead to the checkout again.
 
 #### Orders `/orders`
 
@@ -1152,9 +1164,9 @@ Status: **approved** (23 Dec 2026).
 - Two kinds: a percentage with a cap ("20% off up to ₹80") and a flat amount. Each has a minimum cart value.
 - `domain/pricing.py` has one function, `bill(lines, offer)`, which returns `subtotal`, `discount` and `total`. The cart, preview, confirmation, order, checkout page and chat all use its result.
 - The discount is rounded down to whole rupees and is at most half of the subtotal, so a total is never zero.
-- If the cart falls below the minimum, the offer stays chosen but gives nothing, and the cart says how much is missing. An offer of another restaurant is dropped with the cart it belonged to.
+- If the cart falls below the minimum, the offer stays chosen but gives nothing, and the cart says how much is missing. An offer cannot be chosen while the cart is below its minimum. An offer of another restaurant is dropped with the cart it belonged to.
 - **Safety.** The offer code, discount and total are part of the cart hash. Any change after the preview gives `CART_CHANGED`. The budget check, the ₹2,000 check and `max_total` use the amount to pay.
-- **MCP.** Still 8 tools. `preview_order` gets an optional `offer_code`, and `Cart` lists `available_offers`. New errors: `OFFER_NOT_FOUND`, `OFFER_NOT_APPLICABLE`.
+- **MCP.** Still 8 tools. `preview_order` gets an optional `offer_code` ("none" takes it off) and `payment_method`, and `Cart` lists `available_offers`. The server's instructions say that an offer is only used if the user wants it. New errors: `OFFER_NOT_FOUND`, `OFFER_NOT_APPLICABLE`.
 
 ### 16.3 Ratings and personal ranking
 
@@ -1252,16 +1264,17 @@ The guide shows the address of the API itself, because assistants cannot connect
 | `PUT /api/profile`, `GET /api/me` | `phone`, `payment_preference`. `PUT` no longer takes an address: it has its own routes |
 | `POST /api/chat` | `payment_method` with `action: "preview"`. Chips do not need the chat (§15.4) |
 | Chat events | `comparison`, `dishes`, `suggestions` |
-| `preview_order` (MCP) | Optional `offer_code` |
-| `Cart`, `Preview`, `Order` | `subtotal`, `discount`, `offer`, `payment_method` |
+| `preview_order` (MCP) | Optional `offer_code` and `payment_method` |
+| `Cart` | `subtotal`, `discount`, `offer`, `available_offers` |
+| `Preview`, `Order` | `payment_method`; the order also has `subtotal`, `discount`, `offer_code` |
 
 **Migrations.** All of them only add, so the running version keeps working while a new one starts.
 
 | # | Step | Content |
 |---|---|---|
-| 0003 | 6 | `order_confirmations` and `orders`: `subtotal_paise`, `discount_paise`, `offer_id null`, `payment_method`. Check: total = subtotal − discount |
+| 0003 | 6 | `order_confirmations` and `orders`: `subtotal_paise`, `discount_paise`, `payment_method`. Check: total = subtotal − discount |
 | 0004 | 21 | Table `addresses`, filled from the profiles. `profiles`: `phone`, `payment_preference`, `address_id`. `llm_calls.user_id` may be empty. Function `delete_my_account()` |
-| 0005 | 22 | Table `offers`. `carts.offer_id`. Foreign keys for the `offer_id` columns |
+| 0005 | 22 | Table `offers`. `offer_code` in `carts`, `order_confirmations` and `orders`, with foreign keys. Check: no discount without an offer |
 | 0006 | 24 | Tables `order_ratings` and `dish_ratings` |
 | 0007 | 27 | Tables `group_orders`, `group_members`, `group_items`. Functions `is_group_member()` and `join_group()` |
 
@@ -1270,7 +1283,7 @@ The guide shows the address of the API itself, because assistants cannot connect
 | New table | Key columns | Constraints and access |
 |---|---|---|
 | `addresses` | `id uuid`, `user_id`, `label`, `address_line`, `locality`, `city`, `lat`, `lng` | At most 10 per user. Own rows only |
-| `offers` | `id text`, `restaurant_id`, `code`, `kind`, `percent null`, `amount_paise null`, `max_discount_paise null`, `min_total_paise` | One per restaurant. Unique code. Percent up to 50. The app can only read it |
+| `offers` | `code` PK, `restaurant_id`, `percent null`, `amount_paise null`, `max_discount_paise null`, `min_total_paise` | One per restaurant. Either a percentage (up to 50, with a cap) or an amount. The app can only read it |
 | `order_ratings` | `order_id` PK, `user_id`, `stars`, `updated_at` | Stars 1 to 5. Composite FK `(order_id, user_id)`. Own rows only |
 | `dish_ratings` | `order_id`, `dish_id`, `user_id`, `liked` | PK `(order_id, dish_id)`, which must exist in `order_items`. Own rows only |
 | `group_orders` | `id uuid`, `user_id` (host), `restaurant_id`, `code`, `diet`, `allergens text[]`, `unverified_allergens text[]`, `cart_id null`, `status`, `expires_at` | Unique code. One open group per host. Members read, the host changes |
@@ -1281,7 +1294,7 @@ The guide shows the address of the API itself, because assistants cannot connect
 
 | Section | Change |
 |---|---|
-| D2, §5.2 | Total = sum of the items minus a chosen offer. The hash also covers the offer. The payment method is stored with the confirmation and copied from there, so it cannot change either |
+| D2, §5.2 | The offer in the total and in the hash (done) |
 | §1 | Rows for offers, ratings, group orders, weather and the theme |
 | §9.6 | "Your usual" also uses ratings |
 | §12.4 | Playwright and axe join the web job in CI |

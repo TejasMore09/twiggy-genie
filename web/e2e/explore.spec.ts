@@ -107,7 +107,7 @@ test.describe("explore", () => {
       .toBe("?max_eta_minutes=35&veg_only=true&sort=distance&include_closed=true");
   });
 
-  test("two quick taps both count, also if the server is slow", async ({ page }) => {
+  test("quick taps all count, also if the server is slow", async ({ page }) => {
     await open(page, "/explore");
     await page.getByRole("button", { name: "Filters", exact: true }).click();
     await page.route("**/explore?*", () => {});
@@ -116,8 +116,9 @@ test.describe("explore", () => {
         box.click();
       }
     });
-    await expect(filtersInUse(page).getByRole("button")).toHaveText(["Veg dishes", "Jain"]);
-    await expect(page).toHaveURL("/explore?veg_only=true&jain_only=true");
+    const names = ["Veg dishes", "Jain", "With an offer"];
+    await expect(filtersInUse(page).getByRole("button")).toHaveText(names);
+    await expect(page).toHaveURL("/explore?veg_only=true&jain_only=true&has_offer=true");
   });
 
   test("a reload and the way back from a menu keep the filters", async ({ page }) => {

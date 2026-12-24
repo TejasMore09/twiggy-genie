@@ -135,6 +135,18 @@ test("a changed cart is noticed, whatever the order of the dishes", () => {
   ]) {
     assert.equal(isSameCart(cart, { ...cart, items }), false);
   }
+  const [offer] = cart.available_offers;
+  const elsewhere = { ...cart.delivery_address, address_line: "4th floor, Phoenix Road" };
+  for (const change of [{ offer }, { discount: 45 }, { delivery_address: elsewhere }]) {
+    assert.equal(isSameCart(cart, { ...cart, ...change }), false);
+  }
+});
+
+test("a screen reader hears what an offer saves", () => {
+  const turn = play(NEW_CHAT, "preview").turns[0]!;
+  assert.ok(!aloud(turn).includes("You save"));
+  last(turn, "preview")!.preview.cart.discount = 45;
+  assert.ok(aloud(turn).includes("You save ₹45."));
 });
 
 test("the best of a comparison, and nobody in a tie", () => {

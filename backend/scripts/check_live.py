@@ -160,9 +160,18 @@ async def say(
     return events, arrivals[-1] - arrivals[0] if arrivals else 0.0
 
 
+def confirmation_of(shown: dict[str, Any]) -> dict[str, str]:
+    """The message of the button "Confirm" under a preview."""
+    return {
+        "action": "confirm",
+        "confirmation_id": shown["preview"]["preview"]["confirmation_id"],
+        "session_id": shown["turn.started"]["session_id"],
+    }
+
+
 async def check_checkout(http: httpx2.AsyncClient, web: str, api: str) -> bool:
     """What the checkout page does: choose an offer and a way to pay, look, and confirm. No model
-    takes part."""
+    takes part. An offer that is taken off after the preview must stop the order."""
     profile = {"diet": "veg", "allergens": [], "city": "Bengaluru"}
     token = (await http.post(f"{api}/api/eval/token", json=profile)).json().get("token", "")
     http.headers["Authorization"] = f"Bearer {token}"
@@ -174,20 +183,22 @@ async def check_checkout(http: httpx2.AsyncClient, web: str, api: str) -> bool:
         await http.put(f"{web}/api/cart/offer", json={"code": offer["code"]})
         look = {"action": "preview", "payment_method": "upi_demo"}
         shown, _ = await say(http, web, look)
-        confirm = {
-            "action": "confirm",
-            "confirmation_id": shown["preview"]["preview"]["confirmation_id"],
-            "session_id": shown["turn.started"]["session_id"],
-        }
-        done, _ = await say(http, web, confirm)
+        await http.put(f"{web}/api/cart/offer", json={"code": None})
+        changed, _ = await say(http, web, confirmation_of(shown))
+        full = changed["preview"]["preview"]["total"]
+        await http.put(f"{web}/api/cart/offer", json={"code": offer["code"]})
+        shown, _ = await say(http, web, look | {"session_id": shown["turn.started"]["session_id"]})
+        done, _ = await say(http, web, confirmation_of(shown))
     except (KeyError, ValueError) as error:
         return report("Checkout with an offer", False, repr(error))
     finally:
         del http.headers["Authorization"]
     order = done.get("order.updated", {}).get("order", {})
     paid = [order.get(name) for name in ("subtotal", "discount", "total", "payment_method")]
-    passed = cart["total"] == 544 and paid == [544, 75, 469, "upi_demo"]
-    return report("Checkout with an offer", passed, f"{offer['title']}: {paid}")
+    stopped = "order.updated" not in changed and full == 544
+    passed = cart["total"] == 544 and stopped and paid == [544, 75, 469, "upi_demo"]
+    found = f"{offer['title']}: {paid}, changed offer stops the order: {stopped}"
+    return report("Checkout with an offer", passed, found)
 
 
 async def check_genie(http: httpx2.AsyncClient, web: str, api: str) -> bool:

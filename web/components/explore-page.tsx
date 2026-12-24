@@ -9,6 +9,7 @@ import { BesideCart } from "@/components/cart";
 import { CuisineDrawing, CuisineRail } from "@/components/cuisines";
 import { PlaceFacts } from "@/components/dish";
 import { Choice } from "@/components/form";
+import { OfferNote } from "@/components/offer";
 import { SignedInOnly } from "@/components/session";
 import { Problem, Waiting } from "@/components/states";
 import { Button } from "@/components/ui/button";
@@ -257,7 +258,7 @@ function Nothing({ result, onClear }: { result: SearchResult; onClear?: () => vo
 }
 
 function Place({ restaurant }: { restaurant: FoundRestaurant }) {
-  const { id, name, cuisine, is_open, rating, distance_km, eta_minutes } = restaurant;
+  const { id, name, cuisine, is_open, rating, distance_km, eta_minutes, offer } = restaurant;
   const { matching_dishes: dishes, matching_dish_count: dishCount } = restaurant;
   const more = dishCount - dishes.length;
   return (
@@ -275,6 +276,7 @@ function Place({ restaurant }: { restaurant: FoundRestaurant }) {
           {is_open ? `, from ${eta_minutes} min` : <strong>, closed now</strong>}
         </p>
         <PlaceFacts rating={rating} km={distance_km} />
+        <OfferNote offer={offer} />
         <ul className="mt-1 flex flex-col text-sm">
           {dishes.map((dish) => (
             <li key={dish.id} className="flex justify-between gap-4">

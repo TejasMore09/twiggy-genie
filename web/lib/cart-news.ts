@@ -13,8 +13,11 @@ export function cartNews(before: Cart, after: Cart): string | null {
     const line = old.get(dish_id);
     return line && line.quantity !== quantity;
   });
-  if (added.length + gone.length + changed.length === 0) return null;
   const total = `Total ${rupees(after.total)}`;
+  if (added.length + gone.length + changed.length === 0) {
+    if (after.discount === before.discount) return null;
+    return after.discount > 0 ? `You save ${rupees(after.discount)}. ${total}` : total;
+  }
   const [first] = added;
   if (added.length === 1 && gone.length === 1) {
     return `${first!.name} instead of ${gone[0]!.name}. ${total}`;

@@ -95,7 +95,8 @@ export type ChatEvent = {
 /** What the user sends: a message, or one of the two buttons. */
 export type ChatInput =
   | { message: string }
-  | { action: "preview" }
+  /** The checkout page also says how to pay. Without it, the last choice or the profile counts. */
+  | { action: "preview"; payment_method?: PaymentMethod }
   | { action: "confirm"; confirmation_id: string };
 
 export type Turn = {
@@ -195,6 +196,7 @@ export function aloud(turn: Turn): string {
   if (preview) {
     const lines = preview.cart.items.map(({ quantity, name }) => `${quantity} x ${name}`);
     parts.push(`${lines.join(", ")}. Total ${rupees(preview.total)}.`);
+    if (preview.cart.discount > 0) parts.push(`You save ${rupees(preview.cart.discount)}.`);
     parts.push(`Arrives in about ${preview.eta_minutes} min.`);
     parts.push(...preview.reasons.map(({ message }) => toYou(message)));
   }
@@ -242,14 +244,17 @@ export function previewState(turns: Turn[], confirmationId: string): PreviewStat
   return later.some((turn) => last(turn, "decision")?.rule === "DECLINED") ? "declined" : "newest";
 }
 
-/** Would the order still be the one on the card? The cart can also be changed next to the chat. */
+/**
+ * Would the order still be the one on the card? The cart, the offer and the address can also be
+ * changed next to the chat. The server checks the same again before it places anything.
+ */
 export function isSameCart(shown: Cart, now: Cart): boolean {
-  const lines = (cart: Cart) =>
-    cart.items
-      .map(({ dish_id, quantity, unit_price }) => `${dish_id} ${quantity} ${unit_price}`)
-      .sort()
-      .join();
-  return lines(shown) === lines(now);
+  const facts = ({ items, offer, discount, delivery_address: address }: Cart) => {
+    const lines = items.map(({ dish_id, quantity, unit_price }) => [dish_id, quantity, unit_price]);
+    const place = [address.address_line, address.locality, address.city];
+    return JSON.stringify([lines.sort(), offer?.code, discount, place]);
+  };
+  return facts(shown) === facts(now);
 }
 
 export type Best = "cheapest" | "fastest" | "closest" | "best rated place";

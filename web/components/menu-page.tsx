@@ -8,6 +8,7 @@ import { BesideCart } from "@/components/cart";
 import { useCart } from "@/components/cart-state";
 import { CuisineDrawing } from "@/components/cuisines";
 import { AddProblem, DishFacts, PlaceFacts, Quantity, useAdd } from "@/components/dish";
+import { OfferNote } from "@/components/offer";
 import { SignedInOnly } from "@/components/session";
 import { Problem, Waiting } from "@/components/states";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -77,6 +78,7 @@ function Details({ menu: { restaurant, dishes, warnings } }: { menu: Menu }) {
             {restaurant.summary}, {restaurant.open_hours}
           </p>
           <PlaceFacts rating={restaurant.rating} km={restaurant.distance_km} />
+          <OfferNote offer={restaurant.offer} />
         </div>
       </div>
       {warnings.length > 0 && (

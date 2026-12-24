@@ -158,7 +158,7 @@ function Entry({
   );
 }
 
-function AddressForm({
+export function AddressForm({
   saved,
   onClose,
   onSaved,

@@ -22,7 +22,9 @@ The project has three parts that share one set of rules:
 | Cursor | **Untested.** The steps follow its documentation, but we have not tried them in the app |
 | ChatGPT | Not supported yet: it needs an OAuth login, and Twiggy uses a key |
 
-The payment, the delivery and the restaurants are simulated. The API runs on a free server that sleeps, so the first request can take about a minute.
+**Offers.** 51 of the 120 restaurants have one. An offer is used only if you choose it, in the cart, at the checkout or by telling Genie. If anything changes after the preview, such as the offer, the price or the address, the order is not placed and you see a new preview first.
+
+The payment, the delivery, the offers and the restaurants are simulated. The API runs on a free server that sleeps, so the first request can take about a minute.
 
 *This is a first version. Setup, test logins and the architecture follow.*
 

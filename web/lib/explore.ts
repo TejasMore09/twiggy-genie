@@ -59,7 +59,7 @@ export const LIMITS = {
 export type LimitName = keyof typeof LIMITS;
 export const LIMIT_NAMES = Object.keys(LIMITS) as LimitName[];
 
-export const SWITCHES = { veg_only: "Veg dishes", jain_only: "Jain" };
+export const SWITCHES = { veg_only: "Veg dishes", jain_only: "Jain", has_offer: "With an offer" };
 export type SwitchName = keyof typeof SWITCHES;
 export const SWITCH_NAMES = Object.keys(SWITCHES) as SwitchName[];
 
