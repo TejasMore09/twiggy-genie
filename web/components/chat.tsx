@@ -4,10 +4,11 @@ import { ArrowUp, SquarePen } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { CartBar } from "@/components/cart";
-import { Comparison, Confirmation, Dishes, Tracking } from "@/components/chat-cards";
+import { Comparison, Confirmation, Dishes } from "@/components/chat-cards";
 import { useChat } from "@/components/chat-state";
 import { Steps } from "@/components/chat-steps";
 import { ErrorText } from "@/components/form";
+import { Tracking } from "@/components/order";
 import { Starters } from "@/components/starters";
 import { useIsSlow, Waiting, WAKING_UP } from "@/components/states";
 import { Button } from "@/components/ui/button";

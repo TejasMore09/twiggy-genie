@@ -1,4 +1,4 @@
-import type { Allergen, Diet, OrderStatus, VegType } from "./api.ts";
+import type { Allergen, Diet, Order, OrderStatus, PaymentMethod, VegType } from "./api.ts";
 
 /** What the API's words are called on the screen. A new word in the API is a type error here. */
 export const DIETS: Record<Diet, { name: string; detail: string }> = {
@@ -33,6 +33,11 @@ export const ORDER_STATUS: Record<OrderStatus, string> = {
   CANCELLED: "Cancelled",
 };
 
+export const PAYMENT_METHODS: Record<PaymentMethod, string> = {
+  pay_on_delivery: "Pay on delivery",
+  upi_demo: "UPI",
+};
+
 /** The API writes its reasons for an assistant: "exceeds the user's budget". */
 export function toYou(reason: string): string {
   return reason
@@ -43,6 +48,32 @@ export function toYou(reason: string): string {
 
 export function count(number: number, word: string): string {
   return `${number} ${word}${number === 1 ? "" : "s"}`;
+}
+
+/** "2 x Masala Dosa, 1 x Filter Coffee" */
+export function dishesOf(order: Order): string {
+  return order.items.map(({ quantity, name }) => `${quantity} x ${name}`).join(", ");
+}
+
+/** "7:42 pm", in the time zone of the device. */
+export function timeOf(date: string): string {
+  return new Date(date).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+}
+
+/** "24 Dec, 7:42 pm", and with the year if it is not this one. */
+export function dayAndTimeOf(date: string): string {
+  const isThisYear = new Date(date).getFullYear() === new Date().getFullYear();
+  const day = new Date(date).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    ...(!isThisYear && { year: "numeric" }),
+  });
+  return `${day}, ${timeOf(date)}`;
+}
+
+/** "1:05" */
+export function countdown(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 export function rupees(amount: number): string {

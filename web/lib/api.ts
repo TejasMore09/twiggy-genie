@@ -13,7 +13,9 @@ export type Diet = Schemas["Diet"];
 export type LoginInput = Schemas["LoginInput"];
 export type Notice = Schemas["Notice"];
 export type Order = Schemas["OrderView"];
+export type OrderPage = Schemas["OrderPage"];
 export type OrderStatus = Schemas["OrderStatus"];
+export type PaymentMethod = Schemas["PaymentMethod"];
 export type ProfileOptions = Schemas["ProfileOptions"];
 export type SignUpInput = Schemas["SignUpInput"];
 export type VegType = Schemas["VegType"];
@@ -45,20 +47,30 @@ export async function request<T = void>(method: Method, path: string, body?: unk
   return reply as T;
 }
 
-/** For the chat: the answer arrives piece by piece. See lib/sse.ts. */
-export async function openStream(path: string, body: unknown): Promise<ReadableStream<Uint8Array>> {
-  const response = await send("POST", path, body);
+/** For the chat and for tracking: the answer arrives piece by piece. See lib/sse.ts. */
+export async function openStream(
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<ReadableStream<Uint8Array>> {
+  const response = await send(body === undefined ? "GET" : "POST", path, body, signal);
   const isStream = response.headers.get("Content-Type")?.startsWith("text/event-stream");
   if (!isStream || !response.body) throw noAnswer();
   return response.body;
 }
 
-async function send(method: Method, path: string, body?: unknown): Promise<Response> {
+async function send(
+  method: Method,
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(path, {
       method,
       cache: "no-store",
+      signal,
       ...(body !== undefined && {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),

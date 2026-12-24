@@ -1,6 +1,6 @@
 "use client";
 
-import { Bike, Check, Clock, Info, MapPin, Plus, Sparkles, TriangleAlert } from "lucide-react";
+import { Bike, Clock, Info, MapPin, Plus, Sparkles, TriangleAlert } from "lucide-react";
 import { useRef } from "react";
 
 import { useCart } from "@/components/cart-state";
@@ -16,12 +16,11 @@ import {
   VegMark,
 } from "@/components/dish";
 import { Button } from "@/components/ui/button";
-import type { Order, OrderStatus } from "@/lib/api";
+import { Card } from "@/components/ui/card";
 import {
   bestOf,
   isSameCart,
   previewState,
-  progressOf,
   type Best,
   type ListedDish,
   type OfferedDish,
@@ -32,17 +31,7 @@ import {
 } from "@/lib/chat";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
-import { ORDER_STATUS, rupees, toYou } from "@/lib/words";
-
-function Card({ title, className, ...props }: { title: string } & React.ComponentProps<"section">) {
-  return (
-    <section
-      aria-label={title}
-      className={cn("flex flex-col gap-3 rounded-xl border bg-card p-4", className)}
-      {...props}
-    />
-  );
-}
+import { countdown, rupees, toYou } from "@/lib/words";
 
 /** Dishes of several restaurants, side by side. */
 export function Comparison({ rows }: { rows: OfferedRow[] }) {
@@ -266,7 +255,7 @@ function OpenPreview({ preview }: { preview: Preview }) {
         {!problem && (
           <li className="tabular-nums">
             <Clock aria-hidden />
-            Valid for {clock(secondsLeft)}
+            Valid for {countdown(secondsLeft)}
           </li>
         )}
       </ul>
@@ -311,10 +300,6 @@ function OpenPreview({ preview }: { preview: Preview }) {
   );
 }
 
-function clock(seconds: number): string {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
-
 function Lines({
   lines,
   total,
@@ -339,74 +324,5 @@ function Lines({
         </dd>
       </div>
     </dl>
-  );
-}
-
-const STEPS: OrderStatus[] = [
-  "PLACED",
-  "ACCEPTED",
-  "PREPARING",
-  "OUT_FOR_DELIVERY",
-  "DELIVERED",
-];
-
-/** Where the order is. The steps move on by themselves, see `progressOf`. */
-export function Tracking({ order }: { order: Order }) {
-  const now = useNow(order.timeline.at(-1)?.at);
-  const { status, minutesLeft, canCancel } = progressOf(order, now);
-  const reached = STEPS.indexOf(status);
-  const { delivery_address } = order;
-  return (
-    <Card title="Order status" className="animate-arrive">
-      <div className="flex items-baseline justify-between gap-4">
-        <h2 className="text-lg font-bold">{ORDER_STATUS[status]}</h2>
-        {minutesLeft > 0 && <p className="font-medium">{minutesLeft} min left</p>}
-      </div>
-      {status !== "CANCELLED" && (
-        <ol className="flex flex-col">
-          {STEPS.map((step, index) => {
-            const isDone = index <= reached;
-            return (
-              <li
-                key={step}
-                aria-current={index === reached ? "step" : undefined}
-                className={cn(
-                  "flex min-h-8 items-center gap-3",
-                  !isDone && "text-muted-foreground",
-                  index === reached && "font-semibold",
-                )}
-              >
-                <span
-                  className={cn(
-                    "grid size-5 shrink-0 place-items-center rounded-full border border-input",
-                    isDone && "border-primary bg-primary text-primary-foreground",
-                  )}
-                >
-                  {isDone && <Check aria-hidden className="size-3.5" />}
-                </span>
-                {ORDER_STATUS[step]}
-              </li>
-            );
-          })}
-        </ol>
-      )}
-      <div className="flex flex-col gap-0.5">
-        <p className="font-medium">{order.restaurant.name}</p>
-        <PlaceFacts rating={order.restaurant.rating} km={order.restaurant.distance_km} />
-        <p className="text-sm">
-          {order.items.map(({ quantity, name }) => `${quantity} x ${name}`).join(", ")},{" "}
-          {rupees(order.total)}
-        </p>
-        <p className="text-sm wrap-anywhere">
-          To {delivery_address.address_line}, {delivery_address.locality}, {delivery_address.city}
-        </p>
-      </div>
-      {canCancel && (
-        <p className="text-sm">
-          Changed your mind? Write “cancel my order” before the kitchen starts.
-        </p>
-      )}
-      <p className="text-sm text-muted-foreground">{order.simulation_note}</p>
-    </Card>
   );
 }

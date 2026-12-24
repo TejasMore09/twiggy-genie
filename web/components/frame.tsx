@@ -1,6 +1,6 @@
 "use client";
 
-import { House, UserRound } from "lucide-react";
+import { House, ReceiptText, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
@@ -12,9 +12,10 @@ import { buttonVariants } from "@/components/ui/button";
 import { watchKeyboard } from "@/lib/keyboard";
 import { cn } from "@/lib/utils";
 
-/** Explore and Orders are added here in the same step as their pages. */
+/** Explore is added here in the same step as its page. */
 const SECTIONS = [
   { href: "/", name: "Home", Icon: House },
+  { href: "/orders", name: "Orders", Icon: ReceiptText },
   { href: "/account", name: "Account", Icon: UserRound },
 ];
 
@@ -71,7 +72,10 @@ function Sections() {
           <li key={href} className="flex-1">
             <Link
               href={href}
-              aria-current={pathname === href ? "page" : undefined}
+              // One order belongs to Orders.
+              aria-current={
+                pathname === href || pathname.startsWith(`${href}/`) ? "page" : undefined
+              }
               className="flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-md text-sm font-medium text-muted-foreground -outline-offset-2 hover:text-foreground aria-[current=page]:text-primary lg:min-h-11 lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-base lg:hover:bg-muted lg:aria-[current=page]:bg-muted"
             >
               <Icon aria-hidden className="size-5" />

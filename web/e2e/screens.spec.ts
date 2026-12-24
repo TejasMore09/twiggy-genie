@@ -4,10 +4,12 @@ import { expect, test, type Page } from "@playwright/test";
 
 import {
   ACCOUNT,
+  cancelled,
   CART,
   CHAT_PATH,
   eventsOf,
   liveStream,
+  placedAgo,
   playApi,
   problem,
   returning,
@@ -168,6 +170,67 @@ const SCREENS: Screen[] = [
     path: "/account",
     signedIn: true,
     open: (page) => expect(page.getByText("sesame")).toBeVisible(),
+  },
+  {
+    name: "orders",
+    path: "/orders",
+    signedIn: true,
+    api: {
+      "GET /api/orders": {
+        body: {
+          orders: [
+            placedAgo(30, { id: "ord_1" }),
+            placedAgo(90_000, { id: "ord_2" }),
+            cancelled(placedAgo(200_000, { id: "ord_3" })),
+          ],
+          next_before: "ord_3",
+        },
+      },
+    },
+    open: (page) => expect(page.getByRole("heading", { name: "Earlier" })).toBeVisible(),
+  },
+  {
+    name: "orders, none yet",
+    path: "/orders",
+    signedIn: true,
+    api: { "GET /api/orders": { body: { orders: [], next_before: null } } },
+    open: (page) => expect(page.getByText("not ordered anything")).toBeVisible(),
+  },
+  ...(
+    [
+      ["placed", () => placedAgo(5), "Cancel order"],
+      ["on its way", () => placedAgo(120), "can no longer be cancelled"],
+      ["cancelled", () => cancelled(placedAgo(60)), "Delivery address"],
+    ] as const
+  ).map(
+    ([name, order, sees]): Screen => ({
+      name: `order, ${name}`,
+      path: "/orders/ord_1",
+      signedIn: true,
+      api: { "GET /api/orders/ord_1": () => ({ body: { ...order(), id: "ord_1" } }) },
+      open: (page) => expect(page.getByText(sees)).toBeVisible(),
+    }),
+  ),
+  {
+    name: "order, asks before it cancels",
+    path: "/orders/ord_1",
+    signedIn: true,
+    api: {
+      "GET /api/orders/ord_1": () => ({ body: placedAgo(5, { id: "ord_1" }) }),
+      "GET /api/orders/ord_1/events": problem(500, "INTERNAL", "Oops."),
+    },
+    open: async (page) => {
+      await page.getByRole("button", { name: "Cancel order" }).click();
+      await expect(page.getByRole("button", { name: "Yes, cancel it" })).toBeVisible();
+      await expect(page.getByText("Connection lost")).toBeVisible();
+    },
+  },
+  {
+    name: "order, unknown",
+    path: "/orders/ord_9",
+    signedIn: true,
+    api: { "GET /api/orders/ord_9": problem(404, "ORDER_NOT_FOUND", "There is no such order.") },
+    open: (page) => expect(page.getByText("does not exist")).toBeVisible(),
   },
   { name: "not found", path: "/pizza" },
 ];

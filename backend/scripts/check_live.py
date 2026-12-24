@@ -70,7 +70,7 @@ async def check_mcp_tool(http: httpx2.AsyncClient, api: str) -> bool:
     return report("MCP tools", names == TOOLS and bool(dishes) and safe, detail)
 
 
-async def check_order(http: httpx2.AsyncClient, api: str) -> bool:
+async def check_order(http: httpx2.AsyncClient, api: str, web: str) -> bool:
     """Order over budget: the first yes must not be enough, and the second one must be."""
     profile = {"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}
     token = (await http.post(f"{api}/api/eval/token", json=profile)).json().get("token", "")
@@ -96,23 +96,49 @@ async def check_order(http: httpx2.AsyncClient, api: str) -> bool:
     )
     if not report("Order with two confirmations", passed, f"{seen}, total {order.get('total')}"):
         return False
-    return await check_tracking(http, api, token, order["id"])
+    return await check_tracking(http, api, web, token, order["id"])
 
 
-async def check_tracking(http: httpx2.AsyncClient, api: str, token: str, order_id: str) -> bool:
-    """The order that was just placed can still be cancelled, and the history shows that."""
+async def check_tracking(
+    http: httpx2.AsyncClient, api: str, web: str, token: str, order_id: str
+) -> bool:
+    """The order that was just placed can still be cancelled, the history shows that, and an open
+    page of the web app hears it at once."""
     http.headers["Authorization"] = f"Bearer {token}"
     try:
         url = f"{api}/api/orders/{order_id}"
         tracked = (await http.get(url)).json()
-        cancelled = (await http.post(f"{url}/cancel")).json()
+        live, delay, cancelled = await _follow_and_cancel(http, web, url, order_id)
         history = (await http.get(f"{api}/api/orders")).json()
     finally:
         del http.headers["Authorization"]
     seen = [tracked.get("status"), cancelled.get("status")]
     listed = [(order["id"], order["status"]) for order in history.get("orders", [])]
     passed = seen[0] in ("PLACED", "ACCEPTED") and listed == [(order_id, "CANCELLED")]
-    return report("Track, cancel and history", passed, f"{seen}, {len(listed)} order in history")
+    passed = report("Track, cancel and history", passed, f"{seen}, {len(listed)} order in history")
+    # The website passes the stream on. If something on the way collected it, it would come late.
+    is_live = live[:1] == seen[:1] and live[-1:] == ["CANCELLED"] and delay < 3
+    detail = f"{live}, {delay:.1f} s after cancelling"
+    return report("Live tracking through the web app", is_live, detail) and passed
+
+
+async def _follow_and_cancel(
+    http: httpx2.AsyncClient, web: str, url: str, order_id: str
+) -> tuple[list[str], float, dict[str, Any]]:
+    """What the stream says while the order is cancelled, and how long that took to arrive."""
+    live: list[str] = []
+    cancelled: dict[str, Any] = {}
+    started = time.monotonic()
+    with anyio.move_on_after(20):
+        async with http.stream("GET", f"{web}/api/orders/{order_id}/events") as stream:
+            async for line in stream.aiter_lines():
+                if not line.startswith("data: "):
+                    continue
+                live.append(json.loads(line.removeprefix("data: "))["order"]["status"])
+                if not cancelled:
+                    started = time.monotonic()
+                    cancelled = (await http.post(f"{url}/cancel")).json()
+    return live, time.monotonic() - started, cancelled
 
 
 async def say(
@@ -206,7 +232,7 @@ async def main(api: str, web: str) -> bool:
             await check_status(http, "MCP refuses a missing token", "POST", f"{api}/mcp", 401),
             await check_status(http, "No OAuth metadata", "GET", metadata, 404),
             await check_mcp_tool(http, api),
-            await check_order(http, api),
+            await check_order(http, api, web),
             await check_status(http, "Web page loads", "GET", web, 200),
             await check_status(http, "Web app reaches the API", "GET", f"{web}/healthz", 200),
             await check_account(web),

@@ -50,6 +50,8 @@ class Limits:
         self.eval_per_address = RateLimiter(60)
         # One message needs two to four model calls, and a free model allows 15 a minute.
         self.chat_per_user = RateLimiter(12)
+        # A page opens one stream for each order it shows, and again after a lost connection.
+        self.tracking_per_user = RateLimiter(60)
         # A script that calls one tool after another reaches about 400 a minute on the live site.
         self.mcp_per_token = RateLimiter(600)
 

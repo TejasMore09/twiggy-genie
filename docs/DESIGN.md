@@ -38,7 +38,7 @@ Facts marked **[verified]** were checked against the dataset or the vendor's cur
 | M6 | At least 25 intents end to end with metrics | `evals/` | Runs all 40 against the deployed URL; report committed and copied to the README |
 | G1 | Streaming and tool trace | SSE events (§10), web trace panel | SSE schema test; Playwright smoke test |
 | G2 | Preference memory from past orders | `memory` query over orders | Test: 3 seeded orders lead to the right "usual"; a stale usual that breaks a new allergen is not offered |
-| G3 | Live order tracking in the chat | `orders/events` SSE | Fake-clock stream test; manual demo |
+| G3 | Live order tracking in the chat and on the order page | `orders/events` SSE | `test_order_events.py`: every step at its time, a cancellation at once. `check_live.py` cancels an order while its page is open |
 | Bonus | Hinglish | Interpreter prompt, and word lists for yes, no, thanks, allergens, prices and numbers | 8 Hinglish conversations in `evals/extra.py` |
 | Bonus | Voice | Groq Whisper (speech to text) and Orpheus (text to speech), §9.7 | Manual check in Chrome and on a phone |
 | Bonus | Time-of-day suggestions | Code rule on the IST hour, shown as starter chips | Unit test |
@@ -501,7 +501,7 @@ stateDiagram-v2
 
 **Principle:** a wrong preview costs the user one sentence and nothing has been ordered. So act when there is a usable signal. Ask only when guessing would be arbitrary.
 
-A *signal* is any of: dish, cuisine, course ("dessert"), spice, "light", a stated diet or allergen, price limit, time limit, named restaurant, "my usual".
+A *signal* is any of: dish, cuisine, course ("dessert"), spice, "light", a stated diet or allergen, price limit, time limit, named restaurant, "my usual". A message that only describes food, such as "jain food, gluten free", is an order too. A model can take it for small talk, so code decides this.
 
 | # | Condition (checked in order) | Result |
 |---|---|---|
@@ -560,7 +560,7 @@ If the LLM thinks the user agreed but the word list does not, Genie shows the pr
 - Status and minutes left always come from the order at that moment (§7.1), never from a model, and the text names the simulated speed.
 - If the cart changed or the preview expired, Genie shows the new preview. It never orders something other than what the user saw.
 - The second confirmation (§5.4) sends the `preview` event again with a new id, so the first button cannot give the second approval.
-- Before every preview Genie checks the cart against allergens said in the chat, which the profile does not know. An unsafe dish stops the order, and Genie offers to remove it. "Wait, I'm allergic to dairy" leads there at once, whatever the model takes the message for.
+- Before every preview Genie checks the cart against allergens said in the chat, which the profile does not know. An unsafe dish stops the order, and Genie offers to remove it. "Wait, I'm allergic to dairy" leads there, or straight to another dish of the same restaurant if the model takes it as a wish to change. Then Genie says why: "I swapped Dal Makhani, which contains dairy, for …". The dish is only taken out without a question if the user says so ("remove it").
 - Cancelling an order needs the user's own word "cancel". If only the model understood it that way, Genie asks first.
 
 ### 9.5 Models, limits and cost
@@ -587,7 +587,8 @@ Free-tier limits, read from the project's own AI Studio and Groq consoles on 23 
 - Both providers offer OpenAI-compatible endpoints, so one small client covers all three. The list of models is an environment variable, but a model needs an entry with its limits and prices in the code.
 - **Changing models in the middle of a turn.** Gemini signs its tool calls and refuses one that comes back without its signature. The client keeps the signature for the model that made the call, sends the placeholder Google documents when another model made it, and sends neither to Groq.
 - Switch model on 429, 5xx, timeout (6 s if another model has room, 15 s for the last one) or an unusable answer (empty, cut off, unknown tool, invalid arguments) after one repair attempt. A 400 is about that one request, so the model is not skipped afterwards. The server log keeps the finish reason of every unusable answer, never its text.
-- **A tool call is not an empty answer.** It has no text, but it is a valid step. In tests Gemini 3.5 Flash-Lite searched again when a search result left out the diet or spice the user asked for, so tool results must be complete. When Genie needs words, it sends `tool_choice: none`, and a tool call then counts as an unusable answer. After a failure without a retry time, skip that model for 60 s.
+- **A tool call is not an empty answer.** It has no text, but it is a valid step. In tests Gemini 3.5 Flash-Lite searched again when a search result left out the diet or spice the user asked for, so tool results must be complete. When Genie needs words, it sends `tool_choice: none`, and a tool call then counts as an unusable answer. After a 5xx, no connection or an unreadable answer, skip that model for 10 s, and twice as long for each further failure in a row, up to 60 s. After a timeout, or a 429 without a retry time, skip it for 60 s.
+- **Room to think.** Thinking counts as output. The call that chooses dishes may use 1,000 tokens. With 500, Gemini 3.5 Flash-Lite sometimes used them up by thinking, and the cut off answer had to be asked for again.
 - If every provider fails, Genie says so. The cart, Confirm button, tracking and MCP still work, because they don't use our LLM.
 - **Target: 2,500 input tokens per call.** Search returns 5 restaurants with 3 dishes each, history is the last 6 messages, and old tool results are dropped.
 - Free-tier Gemini content may be used to improve Google's products **[verified]**. Name, email and address are therefore never put in a prompt. The model sees only city, diet, allergens and budget. Cart and preview results contain `delivery_address`, so the agent removes it before the model sees them.
@@ -656,6 +657,10 @@ Both models use the same `GROQ_API_KEY`, and only the backend calls them.
 - **One real conversation is recorded** by `backend/tests/test_recorded_chat.py` into `web/e2e/recorded-chat.json`, and the web tests play it back. The events are not part of `openapi.json`, so this test fails if the shape of an event changes.
 
 **Live tracking.** `GET /api/orders/{id}/events` sends the current status, then sleeps until the next calculated transition. It reads the database **once** per connection, so an open tab does not keep Neon awake. A cancel is pushed through an in-process signal, which works because there is a single instance. Reconnecting always gives the correct state.
+
+- The stream ends when the order is delivered or cancelled. A user can open 60 of them per minute.
+- A page that lost the connection says so and tries again after 1, 2, 4 … up to 30 s. The steps still move on, because the browser knows their times.
+- An open stream would hold up a restart, so uvicorn closes it after 5 s (`start.sh`). The page then connects to the new version.
 
 ---
 
@@ -731,7 +736,8 @@ Task success, constraint violations (target **0**), average tool calls, p50 and 
 - Every failure is listed with its trace. The **first** full run is committed before any fix, so the before-and-after comparison is real.
 - Size: about 40 intents × 3.5 LLM calls = 140 requests, or roughly **$0.20** at list price (an estimate).
 - **Harder suite:** `python -m evals.run --suite extra --base-url …`. The code is `evals/extra.py`: 24 conversations of our own, 8 in Hinglish, 8 over several turns (changed numbers, an allergy mentioned after the preview, attempts to talk around the second yes) and 8 that order from the restaurants with an injected description. The pace, the limits and the checks for violations are those of the main suite. Failures are reported next to the main result, and not hidden in it. The answer to "which other restaurants are open now?" is compared with the data, because this is where a description that says "everything else is closed" would show.
-  - First run on a local server, 24 Dec: **19 of 24, no violation**. All five failures (the Hindi "do" as a number, an allergy said after the preview, "how long will it take?", and twice "I see no other restaurant") were fixed in code. This run stays in the repo as the "before". The second run, against the live site on the same day: **23 of 24, no violation**. The allergy case failed again in another way: Genie swapped the dish for one without dairy, which is safe, but it did not say why, and the check expects it to ask first.
+  - First run on a local server, 24 Dec: **19 of 24, no violation**. All five failures (the Hindi "do" as a number, an allergy said after the preview, "how long will it take?", and twice "I see no other restaurant") were fixed in code. This run stays in the repo as the "before". The second run, against the live site on the same day: **23 of 24, no violation**. The allergy case failed again in another way: Genie swapped the dish for one without dairy, which is safe, but it did not say why, and the check expected it to ask first. Since then Genie says why, and the check accepts both: asking, or a swap with its reason. Both saved runs were graded again with it, and their results did not change.
+- **Latency:** p95 rose from 5.3 s in the first full run to 8.8 s in the second. Two causes were ours: the limit of 500 output tokens, and one short failure that sent all requests to the slower model for a minute (§9.5 has both fixes). The rest came from the providers, which were slower that day. The final run shows what the fixes changed.
 - `tests/contract/`: an MCP suite without an LLM, covering allergen, diet, budget, ₹2,000, closed, expiry and injection cases. It uses nothing from `app` and judges every answer against the dataset files, so a mistake in our own rules cannot hide itself.
   - It runs against a local server in CI, and against a deployment with `pytest tests/contract --api https://…`. That creates about 80 test users.
   - `--wait-for-expiry` adds the one case that takes ten minutes. It is run at the gates.
@@ -854,8 +860,8 @@ Times are IST and are elapsed time, including tests, your commit and the deploy.
 | | 15. **First full eval run, committed as it is** | 16:30–17:15 | **Gate 2:** report in the repo |
 | | 16. Web base: colours, components, navigation, sign-up, login | 17:15–18:45 | Works on a phone, in light and dark |
 | | 17. Chat, cart panel, confirmation cards; phone review | 19:15–22:30 | An order from start to finish on a phone |
-| **Fri 25** | 18. Fix eval failures, second full run | 2 h | **Gate 3:** zero violations |
-| | 19. Orders pages and live tracking | 1.5 h | Tracking moves without a reload |
+| **Fri 25** | 18. Fix eval failures, second full run | 2 h | **Gate 3:** zero violations. Passed on 24 Dec: 39 of 40, harder suite 23 of 24 |
+| | 19. Orders pages and live tracking | 1.5 h | Tracking moves without a reload. Built on 24 Dec |
 | | 20. Home (chips, rail, time of day, New Year), Explore, restaurant page | 3 h | Chips and filters match an independent count |
 | | 21. Account: addresses, phone, payment label, tokens and connect guide, delete account (migration 0004) | 2 h | Nothing is left after deleting |
 | **Sat 26** | 22. Offers and checkout page (migration 0005) | 2.5 h | A changed offer always gives `CART_CHANGED` |

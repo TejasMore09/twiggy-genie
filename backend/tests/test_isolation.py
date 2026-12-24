@@ -46,6 +46,13 @@ async def order_of_b(client: httpx2.AsyncClient, database: Database) -> str:
     return result.order.id
 
 
+async def cancelled_order_of_b(client: httpx2.AsyncClient, database: Database) -> str:
+    """The stream of an order that goes on would not end."""
+    order_id = await order_of_b(client, database)
+    assert (await client.post(f"/api/orders/{order_id}/cancel")).is_success
+    return order_id
+
+
 async def chat_of_b(client: httpx2.AsyncClient, _: Database) -> str:
     # No model is needed to answer a button.
     reply = await client.post("/api/chat", json={"action": "preview"})
@@ -57,6 +64,7 @@ ROUTES: dict[str, tuple[Callable[[httpx2.AsyncClient, Database], Awaitable[str]]
     "DELETE /api/tokens/{token_id}": (token_of_b, "NOT_FOUND"),
     "GET /api/chat/{session_id}": (chat_of_b, "NOT_FOUND"),
     "GET /api/orders/{order_id}": (order_of_b, "ORDER_NOT_FOUND"),
+    "GET /api/orders/{order_id}/events": (cancelled_order_of_b, "ORDER_NOT_FOUND"),
     "POST /api/orders/{order_id}/cancel": (order_of_b, "ORDER_NOT_FOUND"),
 }
 

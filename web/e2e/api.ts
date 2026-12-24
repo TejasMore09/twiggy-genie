@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import type { Page, Request } from "@playwright/test";
 
-import type { Account, Cart, Conversation, ProfileOptions } from "../lib/api.ts";
+import type { Account, Cart, Conversation, Order, ProfileOptions } from "../lib/api.ts";
 import type { ChatEvent, Preview } from "../lib/chat.ts";
 
 /** The types come from the real API, so these answers cannot drift away from it. */
@@ -65,7 +65,7 @@ export function orderOf(name: "placed" | "tracking") {
 }
 
 /** Moves every time of the recording to today, as if it had just happened. */
-function today<T>(value: T): T {
+export function today<T>(value: T): T {
   const text = JSON.stringify(value).replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, (time) =>
     new Date(Date.parse(time) - RECORDED_AT + Date.now()).toISOString(),
   );
@@ -76,6 +76,32 @@ export function sse(events: ChatEvent[]): string {
   return today(events)
     .map(({ event, data }) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
     .join("");
+}
+
+/** One event of the stream of an order. Then the connection ends. */
+export function orderEvent(order: Order): Reply {
+  const body = `event: order.updated\ndata: ${JSON.stringify({ order })}\n\n`;
+  return { body, headers: { "Content-Type": "text/event-stream" } };
+}
+
+/** The order of the recording, placed this many seconds ago. */
+export function placedAgo(seconds: number, changes: Partial<Order> = {}): Order {
+  const text = JSON.stringify(today(orderOf("placed"))).replace(
+    /\d{4}-\d\d-\d\dT[\d:.]+Z/g,
+    (time) => new Date(Date.parse(time) - seconds * 1000).toISOString(),
+  );
+  return { ...(JSON.parse(text) as Order), ...changes };
+}
+
+export function cancelled(order: Order): Order {
+  const at = new Date().toISOString();
+  return {
+    ...order,
+    status: "CANCELLED",
+    minutes_remaining: null,
+    can_cancel: false,
+    timeline: [order.timeline[0]!, { status: "CANCELLED", at }],
+  };
 }
 
 /** A whole answer of Genie at once. */
@@ -99,7 +125,7 @@ export function savedUntil(name: TurnName): Reply {
 export const CHAT_PATH = `/api/chat/${RECORDED.saved.session_id}`;
 
 type Reply = { status?: number; body?: unknown; headers?: Record<string, string>; delay?: number };
-type Handler = Reply | ((request: Request) => Reply);
+type Handler = Reply | ((request: Request) => Reply | Promise<Reply>);
 
 export function problem(status: number, code: string, message: string, hint = ""): Reply {
   return { status, body: { code, message, hint } };
@@ -120,8 +146,10 @@ export async function playApi(page: Page, changes: Record<string, Handler> = {})
     const request = route.request();
     const name = `${request.method()} ${new URL(request.url()).pathname}`;
     calls.push({ name, body: request.postDataJSON() });
+    // The stream of an order stays open, and nothing happens to the order.
+    if (!handlers[name] && name.endsWith("/events")) return;
     const handler = handlers[name] ?? problem(404, "NOT_FOUND", `The test does not play ${name}`);
-    const reply = typeof handler === "function" ? handler(request) : handler;
+    const reply = typeof handler === "function" ? await handler(request) : handler;
     if (reply.delay) await new Promise((resolve) => setTimeout(resolve, reply.delay));
     await route
       .fulfill({
@@ -153,11 +181,11 @@ export async function returning(page: Page, { withChat = false } = {}) {
 }
 
 /** A chat stream that the test feeds piece by piece, because `route.fulfill` sends all at once. */
-export async function liveStream(page: Page) {
-  await page.addInitScript(() => {
+export async function liveStream(page: Page, path = "/api/chat") {
+  await page.addInitScript((path) => {
     const realFetch = window.fetch;
     window.fetch = async (input, init) => {
-      if (input !== "/api/chat") return realFetch(input, init);
+      if (input !== path) return realFetch(input, init);
       const body = new ReadableStream<Uint8Array>({
         start(controller) {
           Object.assign(window, { chatStream: controller });
@@ -165,7 +193,7 @@ export async function liveStream(page: Page) {
       });
       return new Response(body, { headers: { "Content-Type": "text/event-stream" } });
     };
-  });
+  }, path);
   type Live = { chatStream: ReadableStreamDefaultController<Uint8Array> };
   return {
     send: (events: ChatEvent[]) =>

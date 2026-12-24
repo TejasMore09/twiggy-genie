@@ -256,7 +256,7 @@ test.describe("ordering", () => {
     // Eight delivery minutes at 6x speed.
     await page.clock.runFor("01:25");
     await expect(status.getByRole("heading", { name: "Being prepared" })).toBeVisible();
-    await expect(status.locator("[aria-current=step]")).toHaveText("Being prepared");
+    await expect(status.locator("[aria-current=step]")).toContainText("Being prepared");
     await expect(status.getByText("cancel my order")).toHaveCount(0);
     await page.clock.runFor("06:00");
     await expect(status.getByRole("heading", { name: "Delivered" })).toBeVisible();

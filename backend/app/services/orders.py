@@ -4,7 +4,8 @@ The status is never stored. It is calculated from the time the order was placed,
 `domain/lifecycle.py`.
 """
 
-from collections.abc import Iterable, Sequence
+import asyncio
+from collections.abc import AsyncGenerator, Iterable, Sequence
 from datetime import datetime
 from uuid import UUID
 
@@ -17,6 +18,7 @@ from app.db.models import Order, OrderItem, Restaurant
 from app.domain.lifecycle import Lifecycle, OrderStatus, simulation_note
 from app.domain.places import LOCALITIES
 from app.domain.vocabulary import City, PaymentMethod
+from app.services import order_signal
 from app.services.cart import DeliveryAddress
 from app.services.catalog import distance_to
 from app.services.clock import utc_now
@@ -171,6 +173,51 @@ async def track_order(database: Database, user_id: UUID, order_id: str | None = 
         return await order_view(session, order, utc_now())
 
 
+async def follow_order(
+    database: Database, user_id: UUID, order_id: str
+) -> AsyncGenerator[OrderView]:
+    """The order as it is now, and again after each change. Ends when nothing more can happen.
+
+    The database is asked once, and once more after a cancellation. So a page that stays open does
+    not keep it awake."""
+    # Before the order is read, so that no cancellation gets lost in between.
+    with order_signal.watch(order_id) as changed:
+        while True:
+            changed.clear()
+            async with database.for_user(user_id) as session:
+                order, items, restaurant = await _load(session, user_id, order_id)
+            shown = None
+            while not changed.is_set():
+                now = utc_now()
+                view = _to_view(order, items, restaurant, now)
+                # The timer may wake up a moment too early, and then nothing is new.
+                if view.status is not shown:
+                    shown = view.status
+                    yield view
+                next_change = lifecycle_of(order).next_change(now)
+                if next_change is None:
+                    return
+                try:
+                    async with asyncio.timeout((next_change - now).total_seconds()):
+                        await changed.wait()
+                except TimeoutError:
+                    pass
+
+
+async def _load(
+    session: AsyncSession, user_id: UUID, order_id: str
+) -> tuple[Order, Sequence[OrderItem], Restaurant]:
+    order = await session.scalar(
+        select(Order).where(Order.user_id == user_id, Order.id == order_id)
+    )
+    if order is None:
+        raise _not_found()
+    lines = select(OrderItem).where(OrderItem.order_id == order_id).order_by(OrderItem.id)
+    items = (await session.scalars(lines)).all()
+    restaurant = await session.get_one(Restaurant, order.restaurant_id)
+    return order, items, restaurant
+
+
 async def list_orders(
     database: Database, user_id: UUID, limit: int = 10, before: str | None = None
 ) -> OrderPage:
@@ -213,4 +260,7 @@ async def cancel_order(database: Database, user_id: UUID, order_id: str) -> Orde
             # Another server's clock may run slightly behind the one that placed the order.
             order.cancelled_at = max(now, order.placed_at)
             await session.flush()
-        return await order_view(session, order, now)
+        view = await order_view(session, order, now)
+    # After the transaction, because whoever hears this reads the order again.
+    order_signal.tell(order_id)
+    return view
