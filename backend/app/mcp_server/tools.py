@@ -113,7 +113,9 @@ def create_tools(database: Database, settings: Settings) -> list[Tool]:
             READ,
             "Find dishes and restaurants in the user's city. The user's saved diet and allergens "
             "are always applied. Tell the user about the warnings. If nothing is found, tell them "
-            "the no_match_reason, and never suggest a dish that is not in a result.",
+            "the no_match_reason, and never suggest a dish that is not in a result. If "
+            "total_restaurants is higher than the number shown, the list was cut off: search "
+            "again with one of the available_cuisines before you say that something is missing.",
             SearchInput,
         ),
         make_tool(

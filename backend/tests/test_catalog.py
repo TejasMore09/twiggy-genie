@@ -223,6 +223,25 @@ async def test_dish_not_sold_in_this_city(database: Database) -> None:
         assert result.blocked_matches is None
 
 
+async def test_a_cut_off_list_says_where_the_rest_is(database: Database) -> None:
+    user_id = await user(database, city="Delhi")
+    everything = await search(database, user_id, limit=10)
+    assert (len(everything.restaurants), everything.total_restaurants) == (10, 18)
+    assert everything.available_cuisines
+    found = set()
+    for cuisine in everything.available_cuisines:
+        part = await search(database, user_id, limit=10, cuisine=cuisine)
+        found |= {restaurant.id for restaurant in part.restaurants}
+        assert part.available_cuisines is None
+    assert len(found) == 18
+    # Only cuisines with a match, or the next search would find nothing.
+    few = await search(database, user_id, query="paneer", limit=1)
+    assert few.total_restaurants > 1
+    assert few.available_cuisines
+    for cuisine in few.available_cuisines:
+        assert (await search(database, user_id, query="paneer", cuisine=cuisine)).restaurants
+
+
 async def test_everything_blocked_by_an_allergy(database: Database) -> None:
     user_id = await user(database, city="Pune", allergens=["soy"])
     result = await search(database, user_id, query="chinese food")

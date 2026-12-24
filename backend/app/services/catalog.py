@@ -142,10 +142,12 @@ class BlockedMatches(BaseModel):
 
 class SearchResult(BaseModel):
     restaurants: list[FoundRestaurant]
+    # More than the list holds if the limit cut it off.
     total_restaurants: int
     constraints_applied: Constraints
     warnings: list[Notice]
     no_match_reason: str | None = None
+    # Only if nothing matched, or if the list was cut off: what to search for next.
     available_cuisines: list[str] | None = None
     blocked_matches: BlockedMatches | None = None
 
@@ -424,7 +426,8 @@ async def search_restaurants(database: Database, user_id: UUID, data: SearchInpu
     if city != profile.city:
         message = f"The user's address is in {profile.city}. Nothing from {city} can be ordered."
         warnings.append(Notice(code="OUT_OF_DELIVERY_AREA", message=message))
-    nothing = not matches
+    nothing, cut_off = not matches, len(ranked) > data.limit
+    still_there = [offers[0].restaurant for offers in ranked] if cut_off else restaurants.values()
     return SearchResult(
         restaurants=[
             FoundRestaurant(
@@ -439,8 +442,8 @@ async def search_restaurants(database: Database, user_id: UUID, data: SearchInpu
         constraints_applied=_constraints(profile, rules, city),
         warnings=warnings,
         no_match_reason=_why_nothing(city, named, open_now, allowed) if nothing else None,
-        available_cuisines=sorted({r.cuisine for r in restaurants.values() if r.is_open})
-        if nothing
+        available_cuisines=sorted({row.cuisine for row in still_there if row.is_open})
+        if nothing or cut_off
         else None,
         blocked_matches=_blocked_matches([offer for offer in open_now if offer.not_allowed]),
     )
