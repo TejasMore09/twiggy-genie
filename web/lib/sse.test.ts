@@ -48,3 +48,22 @@ test("drops an event that was cut off", async () => {
     { event: "message", data: "whole" },
   ]);
 });
+
+test("a connection that has gone silent ends, and one with pings does not", async () => {
+  const text = new TextEncoder();
+  const withPings = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      for (let i = 0; i < 6; i += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        controller.enqueue(text.encode(": ping\n\n"));
+      }
+      controller.enqueue(text.encode("data: 1\n\n"));
+      // It stays open, and nothing comes any more.
+    },
+  });
+  const seen: string[] = [];
+  await assert.rejects(async () => {
+    for await (const { data } of readSse(withPings, 60)) seen.push(data);
+  }, /went silent/);
+  assert.deepEqual(seen, ["1"]);
+});

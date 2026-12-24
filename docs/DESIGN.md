@@ -624,6 +624,14 @@ Both models use the same `GROQ_API_KEY`, and only the backend calls them.
 - A turn ends after 120 s at the latest. A shutdown waits 20 s for running turns.
 - Cards and chips are made by code from tool results, never by a model.
 
+**In the browser.** `web/lib/chat.ts` turns events into a list of turns. Live events and saved messages go through the same code, so a reloaded page looks like the one before.
+
+- **A lost connection never sends a message twice.** The connection counts as lost when the stream breaks, or when nothing arrives for 40 s although the server sends a line every 15 s. The page then asks `GET /api/chat/{session_id}` with growing pauses until the answer is there. If the message never arrived, it says so and offers "Try again".
+- **Only the preview named by `confirmation_id` has a button.** The button also goes away when the preview expires (by the server's clock, because a phone's clock can be wrong) and when the cart has changed next to the chat. The server checks all of this again (§5.3).
+- **Changes in the cart are saved one after another as absolute numbers.** Quick taps are combined, an older answer never replaces a newer one, and a message to Genie waits until the cart is saved.
+- The chat id is kept in the browser until "New chat" or sign-out. The server checks that the chat belongs to the user.
+- **One real conversation is recorded** by `backend/tests/test_recorded_chat.py` into `web/e2e/recorded-chat.json`, and the web tests play it back. The events are not part of `openapi.json`, so this test fails if the shape of an event changes.
+
 **Live tracking.** `GET /api/orders/{id}/events` sends the current status, then sleeps until the next calculated transition. It reads the database **once** per connection, so an open tab does not keep Neon awake. A cancel is pushed through an in-process signal, which works because there is a single instance. Reconnecting always gives the correct state.
 
 ---
@@ -927,7 +935,7 @@ Status: **approved** (23 Dec 2026). These sections describe the target, and §13
 | Loading | Skeletons in the shape of the content. After 3 seconds the text "Waking the kitchen up" appears, because a cold server can take a minute |
 | Empty and error states | One sentence about what happened and one button that helps. Error text comes from the API's `message` |
 
-**Accessibility (WCAG AA).** Everything works by keyboard with a visible focus ring. Touch targets are at least 44 px. Veg, egg and non-veg marks differ in shape and have a text label, not only a colour. The streaming reply is announced once per sentence, not once per word. The cart sheet and dialogs trap and return focus. CI opens every screen in light and dark at 375 and 1280 px and runs axe on it.
+**Accessibility (WCAG AA).** Everything works by keyboard with a visible focus ring. Touch targets are at least 44 px. Veg, egg and non-veg marks differ in shape and have a text label, not only a colour. A reply is announced once, when it is complete. The cart sheet and dialogs trap and return focus. CI opens every screen in light and dark at 375 and 1280 px and runs axe on it.
 
 **Reference only.** assistant-ui, Tool UI and Vercel's generative UI examples guide how tool steps and cards look. The stream stays our own (§10), read by `web/lib/sse.ts`.
 
@@ -982,7 +990,7 @@ The whole page needs one request. When a conversation starts, these parts fold a
 | Part | States | Event or API, and fields |
 |---|---|---|
 | Message list | New, streaming, finished, connection lost and restored, all models busy, server waking up | Events of §10; `GET /api/chat/{session_id}` |
-| Tool steps | Running, done, failed; one readable line, opened for the details | `tool.started`, `tool.finished` → `name`, `args`, `summary`, `ok`, `latency_ms`, `error_code` |
+| Tool steps | Running, done, failed; one readable line, opened for the details. After the answer they fold into one line ("4 steps in 2.6 s") | `tool.started`, `tool.finished` → `name`, `args`, `summary`, `ok`, `latency_ms`, `error_code` |
 | Restaurant comparison | 2 or 3 restaurants; no offer; one of them closed | **+** `comparison` → `rows[]` {`restaurant`, `dish` {`id`, `name`, `price`}, `eta_minutes`} |
 | Dish cards | Normal, adding, added, blocked with the reason, conflict with the cart's restaurant | **+** `dishes` → `restaurant`, `dishes[]`; the Add button uses `POST /api/cart/items` |
 | Follow-up chips | 0 to 3, gone after the next message | **+** `suggestions` → `chips[]` |
@@ -1083,7 +1091,7 @@ A tap on a chip runs a search in code. It uses **no LLM call**, so chips still w
 | U2 | Colours, light and dark | **Decided:** both modes. The palette is in §15.1 |
 | U3 | Desktop layout | **Decided:** four sections, cart panel on the right |
 | U4 | Mobile layout | **Decided:** mobile first, cart as a bottom sheet |
-| U5 | Tool calls in the chat | **Decided:** one readable line per step, which can be opened |
+| U5 | Tool calls in the chat | **Decided:** one readable line per step, which can be opened. When the answer is there, the steps fold into one line, so the answer stays in view |
 | U6 | Confirmation and second warning | **Decided:** a card with a button, and typing "yes" also works. The second warning is a separate amber card with the reason. Only the graph places the order |
 | U7 | Tracking and history | **Decided:** live card in the chat, and an Orders section |
 | U8 | Guest mode | **Decided:** none. Test logins are in the README |

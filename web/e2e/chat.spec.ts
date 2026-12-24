@@ -1,0 +1,656 @@
+/** Talking to Genie, ordering, and the cart. The answers are a recorded conversation. */
+import { expect, test, type Page } from "@playwright/test";
+
+import type { Cart } from "../lib/api.ts";
+import {
+  ACCOUNT,
+  answer,
+  CART,
+  CHAT_PATH,
+  EMPTY_CART,
+  eventsOf,
+  liveStream,
+  orderOf,
+  playApi,
+  previewOf,
+  problem,
+  returning,
+  savedUntil,
+  SIGNED_OUT,
+  sse,
+  type TurnName,
+} from "./api.ts";
+
+const SIGNED_IN = { "GET /api/me": { body: ACCOUNT } };
+const HELLO = { name: "Hello, Asha" };
+const LINE = CART.items[0]!;
+
+type Changes = NonNullable<Parameters<typeof playApi>[1]>;
+
+/** The home page of someone who is signed in. Genie gives these answers, one after the other. */
+async function openHome(page: Page, answers: TurnName[] = [], changes: Changes = {}) {
+  await returning(page);
+  const api = await playApi(page, {
+    ...SIGNED_IN,
+    "POST /api/chat": () => {
+      const next = answers.shift()!;
+      const isFull = next === "preview" || next === "warning";
+      api.handlers["GET /api/cart"] = { body: isFull ? CART : EMPTY_CART };
+      return answer(next);
+    },
+    ...changes,
+  });
+  await page.goto("/");
+  await expect(page.getByRole("heading", HELLO)).toBeVisible();
+  return { ...api, sent: () => bodies(api.calls, "POST /api/chat") };
+}
+
+/** The home page with an earlier conversation, up to this turn. */
+async function openChat(page: Page, turn: TurnName, changes: Changes = {}) {
+  await returning(page, { withChat: true });
+  const api = await playApi(page, {
+    ...SIGNED_IN,
+    [`GET ${CHAT_PATH}`]: savedUntil(turn),
+    "GET /api/cart": { body: CART },
+    ...changes,
+  });
+  await page.goto("/");
+  await expect(page.getByRole("list", { name: "Conversation" })).toBeVisible();
+  return { ...api, sent: () => bodies(api.calls, "POST /api/chat") };
+}
+
+function bodies(calls: { name: string; body: unknown }[], name: string) {
+  return calls.filter((call) => call.name === name).map(({ body }) => body);
+}
+
+/** What the user said, as it stands in the conversation. */
+const bubble = (page: Page, message: string) =>
+  page.getByText(`You: ${message}`, { exact: true });
+
+async function write(page: Page, message: string) {
+  await page.getByLabel("Message to Genie").fill(message);
+  await page.keyboard.press("Enter");
+}
+
+const withQuantity = (quantity: number): Cart =>
+  quantity === 0
+    ? EMPTY_CART
+    : {
+        ...CART,
+        items: [{ ...LINE, quantity, line_total: quantity * LINE.unit_price }],
+        total: quantity * LINE.unit_price,
+      };
+
+test.describe("ordering", () => {
+  test("from the first message to a placed order, only with buttons", async ({ page }) => {
+    const { sent } = await openHome(page, ["comparison", "preview", "warning", "placed"]);
+    await page.getByRole("button", { name: "Something light under ₹300" }).click();
+    await expect(page.getByRole("region", { name: "Dishes to choose from" })).toBeVisible();
+    await page
+      .getByRole("list", { name: "Suggestions" })
+      .getByRole("button", { name: "Kadai Paneer (Special)" })
+      .click();
+    await page.getByRole("button", { name: "Place order, ₹456" }).click();
+
+    const warning = page.getByRole("region", { name: "Please check once more" });
+    await expect(warning.getByText("exceeds your budget ₹250")).toBeVisible();
+    await expect(warning.getByText("does not track sesame")).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Place order/ })).toHaveCount(0);
+    await warning.getByRole("button", { name: "Order anyway, ₹456" }).click();
+
+    const status = page.getByRole("region", { name: "Order status" });
+    await expect(status.getByRole("heading", { name: "Placed" })).toBeVisible();
+    await expect(page.getByText("Ordered: ₹456")).toBeVisible();
+    const session_id = CHAT_PATH.replace("/api/chat/", "");
+    const confirm = (name: "preview" | "warning") => ({
+      action: "confirm",
+      confirmation_id: previewOf(name).confirmation_id,
+      session_id,
+    });
+    expect(sent()).toEqual([
+      { message: "Something light under ₹300", session_id: null },
+      { message: "Kadai Paneer (Special)", session_id },
+      confirm("preview"),
+      confirm("warning"),
+    ]);
+  });
+
+  test("the focus goes to the new answer when the button is gone", async ({ page }) => {
+    await openChat(page, "preview", { "POST /api/chat": answer("warning") });
+    await page.getByRole("button", { name: /^Place order/ }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: /^Order anyway/ })).toBeVisible();
+    await expect(page.locator("[data-answer]").last()).toBeFocused();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: /^Order anyway/ })).toBeFocused();
+  });
+
+  test("only the newest preview has a button", async ({ page }) => {
+    await openChat(page, "preview", { "POST /api/chat": answer("dishes") });
+    await expect(page.getByRole("button", { name: /^Place order/ })).toBeVisible();
+    await write(page, "any paneer under 100?");
+    await expect(page.getByText("An earlier preview: ₹456")).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Place order/ })).toHaveCount(0);
+  });
+
+  test("a failed answer leaves the preview as it was", async ({ page }) => {
+    const [started] = eventsOf("dishes");
+    const data = { code: "LLM_UNAVAILABLE", message: "Genie is very busy.", retryable: true };
+    await openChat(page, "preview", {
+      "POST /api/chat": {
+        body: sse([started!, { event: "error", data }]),
+        headers: { "Content-Type": "text/event-stream" },
+      },
+    });
+    await write(page, "something else");
+    await expect(page.getByText("Genie is very busy.").first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Place order/ })).toBeEnabled();
+  });
+
+  test("a cart that changed next to the chat needs a new preview", async ({ page }) => {
+    const { sent } = await openChat(page, "preview", {
+      "POST /api/cart/items": { body: withQuantity(3) },
+      "POST /api/chat": answer("preview"),
+    });
+    await expect(page.getByRole("button", { name: /^Place order/ })).toBeVisible();
+    await page.getByRole("button", { name: "One more" }).first().click();
+    await expect(page.getByText("Your cart has changed since this preview.")).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Place order/ })).toHaveCount(0);
+    await page.getByRole("button", { name: "Show my order again" }).click();
+    await expect(bubble(page, "Show my order")).toBeVisible();
+    expect(sent()).toMatchObject([{ action: "preview" }]);
+  });
+
+  test("a preview counts down and expires", async ({ page }) => {
+    await page.clock.install();
+    await openChat(page, "preview");
+    await expect(page.getByText(/Valid for (10:00|9:5\d)/)).toBeVisible();
+    await page.clock.runFor("09:00");
+    await expect(page.getByText(/Valid for (1:00|0:5\d)/)).toBeVisible();
+    await page.clock.runFor("01:05");
+    await expect(page.getByText("This preview has expired")).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Place order/ })).toHaveCount(0);
+  });
+
+  test("the phone's clock may be wrong", async ({ page }) => {
+    // The preview is new, but this phone is an hour ahead.
+    const Date_ = new Date().toUTCString();
+    await page.clock.install({ time: Date.now() + 3_600_000 });
+    await openChat(page, "preview", {
+      [`GET ${CHAT_PATH}`]: { ...savedUntil("preview"), headers: { Date: Date_ } },
+      "GET /api/cart": { body: CART, headers: { Date: Date_ } },
+    });
+    await expect(page.getByRole("button", { name: /^Place order/ })).toBeVisible();
+  });
+
+  test("the order moves on by itself", async ({ page }) => {
+    await page.clock.install();
+    await openChat(page, "placed");
+    const status = page.getByRole("region", { name: "Order status" });
+    await expect(status.getByText("cancel my order")).toBeVisible();
+    // Eight delivery minutes at 6x speed.
+    await page.clock.runFor("01:25");
+    await expect(status.getByRole("heading", { name: "Being prepared" })).toBeVisible();
+    await expect(status.locator("[aria-current=step]")).toHaveText("Being prepared");
+    await expect(status.getByText("cancel my order")).toHaveCount(0);
+    await page.clock.runFor("06:00");
+    await expect(status.getByRole("heading", { name: "Delivered" })).toBeVisible();
+    await expect(status.getByText("min left")).toHaveCount(0);
+  });
+
+  test("an order has one card, and a cancelled one says so", async ({ page }) => {
+    const order = orderOf("tracking");
+    const cancelled = {
+      ...order,
+      status: "CANCELLED" as const,
+      minutes_remaining: null,
+      timeline: [order.timeline[0]!, { status: "CANCELLED" as const, at: order.placed_at }],
+    };
+    const events = eventsOf("tracking").map((event) =>
+      event.event === "order.updated" ? { ...event, data: { order: cancelled } } : event,
+    );
+    await openChat(page, "placed", {
+      "POST /api/chat": {
+        body: sse(events),
+        headers: { "Content-Type": "text/event-stream" },
+      },
+    });
+    await write(page, "cancel my order");
+    const status = page.getByRole("region", { name: "Order status" });
+    await expect(status.getByRole("heading", { name: "Cancelled" })).toBeVisible();
+    await expect(status).toHaveCount(1);
+  });
+});
+
+test.describe("the conversation", () => {
+  test("each step shows while Genie works, and folds away afterwards", async ({ page }) => {
+    const live = await liveStream(page);
+    await openHome(page);
+    const [started, firstTool, firstResult, search, ...others] = eventsOf("comparison");
+    await write(page, "paneer biryani");
+    await expect(page.getByText("Genie is thinking")).toBeVisible();
+    await live.send([started!, firstTool!]);
+    await expect(page.getByText("Look at your cart", { exact: true })).toBeVisible();
+    await expect(page.getByText("Genie is thinking")).toHaveCount(0);
+    await live.send([firstResult!]);
+    await expect(page.getByText("Look at your cart: The cart is empty")).toBeVisible();
+    // The model reads the message now, and nothing else would show that.
+    await expect(page.getByText("Genie is thinking")).toBeVisible();
+    await live.send([search!]);
+    await expect(page.getByText("Search for “paneer biryani”", { exact: true })).toBeVisible();
+
+    const announcement = page.getByRole("status").filter({ hasText: "Genie: There is no paneer" });
+    await live.send(others.slice(0, -1));
+    await expect(page.getByText("There is no paneer biryani")).toBeVisible();
+    await expect(announcement).toHaveCount(0);
+    await live.send(others.slice(-1));
+    await expect(announcement).toHaveCount(1);
+    await expect(page.getByText("Look at your cart: The cart is empty")).toBeHidden();
+    await page.getByText(/^4 steps in/).click();
+    await expect(page.getByText("Look at your cart: The cart is empty")).toBeVisible();
+    await expect(page.getByText("Why: Nothing on the menus matches.")).toBeVisible();
+  });
+
+  test("a lost connection gets the answer later, and sends nothing twice", async ({ page }) => {
+    const live = await liveStream(page);
+    const { handlers, calls } = await openHome(page, [], {
+      [`GET ${CHAT_PATH}`]: problem(502, "NO_ANSWER", ""),
+    });
+    await write(page, "paneer biryani");
+    await live.send(eventsOf("comparison").slice(0, 3));
+    await expect(page.getByText("Look at your cart: The cart is empty")).toBeVisible();
+    await live.breakOff();
+    await expect(page.getByText("Connecting again.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Send" })).toBeDisabled();
+    const saved = savedUntil("comparison") as { body: object };
+    handlers[`GET ${CHAT_PATH}`] = { body: { ...saved.body, messages: [], is_answering: true } };
+    await expect(async () =>
+      expect(calls.filter(({ name }) => name === `GET ${CHAT_PATH}`).length).toBeGreaterThan(1),
+    ).toPass();
+    await expect(bubble(page, "paneer biryani")).toBeVisible();
+    handlers[`GET ${CHAT_PATH}`] = saved;
+    await expect(page.getByRole("region", { name: "Dishes to choose from" })).toBeVisible();
+    await expect(bubble(page, "paneer biryani")).toHaveCount(1);
+    await expect(page.getByText("Connecting again.")).toHaveCount(0);
+  });
+
+  test("a message that was lost on the way can be sent again", async ({ page }) => {
+    const live = await liveStream(page);
+    await openHome(page, [], { [`GET ${CHAT_PATH}`]: savedUntil("comparison") });
+    await write(page, "two dosas");
+    await live.send(eventsOf("comparison").slice(0, 1));
+    await expect(page.getByText("Genie is thinking")).toBeVisible();
+    await live.breakOff();
+    await expect(page.getByText("this message was not answered").first()).toBeVisible();
+    await page.getByRole("button", { name: "Try again" }).click();
+    await live.send(eventsOf("dishes"));
+    await expect(page.getByRole("region", { name: /^Dishes of/ })).toBeVisible();
+    await expect(bubble(page, "two dosas")).toHaveCount(1);
+    await expect(page.getByText("this message was not answered")).toHaveCount(0);
+  });
+
+  test("the first message fails without a connection", async ({ page }) => {
+    const { handlers, sent } = await openHome(page, [], {
+      "POST /api/chat": { status: 502, body: "<h1>Bad gateway</h1>" },
+    });
+    await write(page, "paneer biryani");
+    await expect(page.getByText("Twiggy is not answering right now.").first()).toBeVisible();
+    handlers["POST /api/chat"] = answer("comparison");
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByText("Cheapest, fastest")).toBeVisible();
+    await expect(bubble(page, "paneer biryani")).toHaveCount(1);
+    expect(sent()).toHaveLength(2);
+  });
+
+  test("a reloaded page shows the same chat, and it goes on", async ({ page }) => {
+    const { handlers, sent } = await openHome(page, ["preview", "warning"]);
+    await write(page, "2 Kadai Paneer");
+    await expect(page.getByRole("button", { name: /^Place order/ })).toBeVisible();
+    handlers[`GET ${CHAT_PATH}`] = savedUntil("preview");
+    handlers["GET /api/cart"] = { body: CART };
+    await page.reload();
+    await page.getByRole("button", { name: /^Place order/ }).click();
+    await expect(page.getByRole("button", { name: /^Order anyway/ })).toBeVisible();
+    expect(sent()[1]).toMatchObject({ session_id: CHAT_PATH.replace("/api/chat/", "") });
+  });
+
+  test("a page that opens during an answer waits for it", async ({ page }) => {
+    const saved = savedUntil("comparison") as { body: object };
+    const { handlers } = await openChat(page, "comparison", {
+      [`GET ${CHAT_PATH}`]: { body: { ...saved.body, is_answering: true } },
+    });
+    await expect(page.getByText("Genie is still working")).toBeVisible();
+    await page.getByLabel("Message to Genie").fill("hello");
+    await expect(page.getByRole("button", { name: "Send" })).toBeDisabled();
+    handlers[`GET ${CHAT_PATH}`] = saved;
+    await expect(page.getByRole("button", { name: "Send" })).toBeEnabled();
+    await expect(page.getByText("Genie is still working")).toHaveCount(0);
+  });
+
+  test("the answer also arrives while the user looks at the account", async ({ page }) => {
+    const live = await liveStream(page);
+    await openHome(page);
+    await write(page, "paneer biryani");
+    await page.getByRole("link", { name: "Account" }).click();
+    await expect(page.getByText("12 Lane 4, Kothrud, Pune")).toBeVisible();
+    await live.send(eventsOf("comparison"));
+    await page.getByRole("link", { name: "Home" }).click();
+    await expect(page.getByText("Cheapest, fastest")).toBeVisible();
+  });
+
+  test("a new chat starts empty, also after a reload", async ({ page }) => {
+    const { sent } = await openChat(page, "comparison", {
+      "POST /api/chat": answer("comparison"),
+    });
+    await page.getByRole("button", { name: "New chat" }).click();
+    await expect(page.getByRole("heading", HELLO)).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("heading", HELLO)).toBeVisible();
+    await write(page, "paneer biryani");
+    await expect(page.getByText("Cheapest, fastest")).toBeVisible();
+    expect(sent()).toEqual([{ message: "paneer biryani", session_id: null }]);
+  });
+
+  test("the first message after New chat does not go to the old one", async ({ page }) => {
+    const { sent } = await openChat(page, "comparison", {
+      "POST /api/chat": answer("comparison"),
+    });
+    await page.getByRole("button", { name: "New chat" }).click();
+    await write(page, "paneer biryani");
+    await expect(page.getByText("Cheapest, fastest")).toBeVisible();
+    expect(sent()).toEqual([{ message: "paneer biryani", session_id: null }]);
+  });
+
+  test("a chat that belongs to someone else is forgotten", async ({ page }) => {
+    await returning(page, { withChat: true });
+    await playApi(page, {
+      ...SIGNED_IN,
+      [`GET ${CHAT_PATH}`]: problem(404, "NOT_FOUND", "There is no such conversation."),
+    });
+    await page.goto("/");
+    await expect(page.getByRole("heading", HELLO)).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem("twiggy-chat"))).toBeNull();
+  });
+
+  test("signing out forgets the chat on this device", async ({ page }) => {
+    await openChat(page, "comparison", { "POST /api/auth/logout": { status: 204 } });
+    await page.getByRole("link", { name: "Account" }).click();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL("/");
+    expect(await page.evaluate(() => localStorage.getItem("twiggy-chat"))).toBeNull();
+  });
+
+  test("a session that ends during the chat leads to login and back", async ({ page }) => {
+    const { handlers } = await openChat(page, "comparison", {
+      "POST /api/chat": () => {
+        handlers["GET /api/me"] = SIGNED_OUT;
+        return SIGNED_OUT;
+      },
+      "POST /api/auth/login": () => {
+        handlers["GET /api/me"] = { body: ACCOUNT };
+        return { status: 204 };
+      },
+    });
+    await write(page, "the first one");
+    await expect(page.getByText("Your session has ended.")).toBeVisible();
+    await page.getByLabel("Email").fill("asha@example.com");
+    await page.getByLabel("Password", { exact: true }).fill("a long password");
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Cheapest, fastest")).toBeVisible();
+  });
+
+  test("too many messages count down", async ({ page }) => {
+    const { handlers, sent } = await openHome(page, [], {
+      "POST /api/chat": {
+        ...problem(429, "RATE_LIMITED", "Too many requests."),
+        headers: { "Retry-After": "2" },
+      },
+    });
+    await write(page, "paneer biryani");
+    await expect(page.getByRole("button", { name: /Try again in \d s/ })).toBeDisabled();
+    await write(page, "hello");
+    expect(sent()).toHaveLength(1);
+    handlers["POST /api/chat"] = answer("comparison");
+    await page.getByRole("button", { name: "Try again", exact: true }).click();
+    await expect(page.getByText("Cheapest, fastest")).toBeVisible();
+  });
+});
+
+test.describe("writing", () => {
+  test("a double tap sends one message", async ({ page }) => {
+    const { sent } = await openHome(page, [], {
+      "POST /api/chat": { ...answer("comparison"), delay: 300 },
+    });
+    await page
+      .getByRole("button", { name: "Something light" })
+      .evaluate((button: HTMLButtonElement) => {
+        button.click();
+        button.click();
+      });
+    await expect(page.getByText("Cheapest, fastest")).toBeVisible();
+    expect(sent()).toHaveLength(1);
+  });
+
+  test("Enter sends, Shift+Enter makes a line, and a composed word is not cut", async ({
+    page,
+  }) => {
+    const { sent } = await openHome(page, ["comparison"]);
+    const field = page.getByLabel("Message to Genie");
+    await field.fill("  a dosa");
+    await field.dispatchEvent("keydown", { key: "Enter", isComposing: true });
+    await page.keyboard.press("Shift+Enter");
+    await field.pressSequentially("and चाय ");
+    expect(sent()).toHaveLength(0);
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Cheapest, fastest")).toBeVisible();
+    expect(sent()).toMatchObject([{ message: "a dosa\nand चाय" }]);
+    await expect(field).toHaveValue("");
+  });
+
+  test("a message can be too long, and nothing is cut off silently", async ({ page }) => {
+    const { sent } = await openHome(page, ["comparison"]);
+    await write(page, "x".repeat(1003));
+    await expect(page.getByText("That is 3 characters too long.")).toBeVisible();
+    await expect(page.getByLabel("Message to Genie")).toHaveValue("x".repeat(1003));
+    expect(sent()).toHaveLength(0);
+    await write(page, "   ");
+    expect(sent()).toHaveLength(0);
+    await write(page, "x".repeat(1000));
+    await expect(page.getByText("Cheapest, fastest")).toBeVisible();
+  });
+});
+
+test.describe("the cart", () => {
+  test("quick taps are all counted, and the last number wins", async ({ page }) => {
+    const { calls } = await openHome(page, [], {
+      "GET /api/cart": { body: CART },
+      "POST /api/cart/items": (request) => ({
+        body: withQuantity((request.postDataJSON() as { quantity: number }).quantity),
+        delay: 200,
+      }),
+    });
+    const panel = page.getByRole("complementary", { name: "Your cart" });
+    const more = panel.getByRole("button", { name: "One more" });
+    for (let tap = 0; tap < 3; tap += 1) await more.click();
+    await expect(panel.getByRole("group").getByText("5", { exact: true })).toBeVisible();
+    await expect(panel.getByText("₹1,140")).toBeVisible();
+    const saved = bodies(calls, "POST /api/cart/items");
+    expect(saved.length).toBeLessThan(4);
+    expect(saved.at(-1)).toEqual({ dish_id: LINE.dish_id, quantity: 5, mode: "set" });
+  });
+
+  test("Genie only gets the message once the cart is saved", async ({ page }) => {
+    const { calls } = await openHome(page, ["preview"], {
+      "GET /api/cart": { body: CART },
+      "POST /api/cart/items": { body: withQuantity(3), delay: 400 },
+    });
+    const panel = page.getByRole("complementary", { name: "Your cart" });
+    await panel.getByRole("button", { name: "One more" }).click();
+    await panel.getByRole("button", { name: "Review order" }).click();
+    await expect(bubble(page, "Show my order")).toBeVisible();
+    expect(bodies(calls, "POST /api/chat")).toHaveLength(0);
+    await expect.poll(() => bodies(calls, "POST /api/chat").length).toBe(1);
+  });
+
+  test("a change that is refused is taken back, with the reason", async ({ page }) => {
+    await openHome(page, [], {
+      "GET /api/cart": { body: CART },
+      "POST /api/cart/items": problem(
+        409,
+        "RESTAURANT_CLOSED",
+        "The restaurant is closed.",
+        "Search again.",
+      ),
+    });
+    const panel = page.getByRole("complementary", { name: "Your cart" });
+    await panel.getByRole("button", { name: "One more" }).click();
+    await expect(panel.getByRole("alert")).toHaveText("The restaurant is closed.");
+    await expect(panel.getByRole("group").getByText("2", { exact: true })).toBeVisible();
+  });
+
+  test("a dish that is no longer allowed says why, and can be taken out", async ({ page }) => {
+    const message = "Contains dairy, which the user is allergic to.";
+    const blocked = { ...LINE, quantity: 1, blocked_reasons: [{ code: "ALLERGEN", message }] };
+    const { calls } = await openHome(page, [], {
+      "GET /api/cart": { body: { ...CART, items: [blocked] } },
+      "POST /api/cart/items": { body: EMPTY_CART },
+    });
+    const panel = page.getByRole("complementary", { name: "Your cart" });
+    await expect(panel.getByText("which you are allergic to.")).toBeVisible();
+    await panel.getByRole("button", { name: `Remove ${LINE.name}` }).click();
+    await expect(panel.getByText("Nothing here yet.")).toBeVisible();
+    expect(bodies(calls, "POST /api/cart/items")).toEqual([
+      { dish_id: LINE.dish_id, quantity: 0, mode: "set" },
+    ]);
+    expect(
+      await page.evaluate(() => document.activeElement?.closest("aside") !== null),
+      "the focus stays in the cart",
+    ).toBe(true);
+  });
+
+  test("a dish of another restaurant asks before it empties the cart", async ({ page }) => {
+    const { calls } = await openChat(page, "comparison", {
+      "POST /api/cart/items": (request) =>
+        (request.postDataJSON() as { replace_cart: boolean }).replace_cart
+          ? { body: { ...CART, items: [{ ...LINE, dish_id: "D1462", quantity: 1 }] } }
+          : problem(409, "CART_RESTAURANT_CONFLICT", "The cart has…", "Ask the user whether…"),
+    });
+    const add = page.getByRole("button", { name: "Add Chilli Paneer (Combo)" });
+    await add.click();
+    const question = page.getByRole("alert").filter({ hasText: "Your cart has dishes from" });
+    await expect(question).toContainText("Masala Kitchen 17");
+    await question.getByRole("button", { name: "Keep my cart" }).click();
+    await expect(question).toHaveCount(0);
+    await add.click();
+    await question.getByRole("button", { name: "Start a new cart" }).click();
+    await expect(page.getByRole("group", { name: "How many Chilli Paneer (Combo)" })).toBeVisible();
+    expect(bodies(calls, "POST /api/cart/items")).toMatchObject([
+      { replace_cart: false },
+      { replace_cart: false },
+      { replace_cart: true },
+    ]);
+  });
+
+  test("a change by another assistant shows when the user comes back", async ({ page }) => {
+    const { handlers } = await openHome(page);
+    const panel = page.getByRole("complementary", { name: "Your cart" });
+    await expect(panel.getByText("Nothing here yet.")).toBeVisible();
+    handlers["GET /api/cart"] = { body: CART };
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(panel.getByText("Masala Kitchen 17")).toBeVisible();
+  });
+
+  test("the cart loads again when the connection is back", async ({ page, context }) => {
+    await openHome(page, [], { "GET /api/cart": { body: CART } });
+    const panel = page.getByRole("complementary", { name: "Your cart" });
+    await expect(panel.getByText("Masala Kitchen 17")).toBeVisible();
+    await page.route("**/api/cart", (route) => route.abort());
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(panel.getByText("We can't reach Twiggy.")).toBeVisible();
+    // What was there is still there.
+    await expect(panel.getByText("Masala Kitchen 17")).toBeVisible();
+    await page.unroute("**/api/cart");
+    await playApi(page, { "GET /api/cart": { body: CART } });
+    await context.setOffline(true);
+    await context.setOffline(false);
+    await expect(panel.getByText("We can't reach Twiggy.")).toHaveCount(0);
+  });
+
+  test("an older answer never replaces a newer one", async ({ page }) => {
+    const { handlers } = await openHome(page, [], {
+      "GET /api/cart": { body: CART },
+      "POST /api/cart/items": { body: withQuantity(3) },
+    });
+    const panel = page.getByRole("complementary", { name: "Your cart" });
+    await expect(panel.getByText("₹456", { exact: true })).toBeVisible();
+    handlers["GET /api/cart"] = { body: CART, delay: 600 };
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await panel.getByRole("button", { name: "One more" }).click();
+    await expect(panel.getByText("₹684")).toBeVisible();
+    await page.waitForTimeout(900);
+    await expect(panel.getByText("₹684")).toBeVisible();
+  });
+
+  test.describe("on a phone", () => {
+    test.use({ viewport: { width: 375, height: 700 }, hasTouch: true });
+
+    test("the sheet keeps the focus and gives it back", async ({ page }) => {
+      await openHome(page, [], { "GET /api/cart": { body: CART } });
+      const bar = page.getByRole("button", { name: "2 items, ₹456 View cart" });
+      await bar.focus();
+      await page.keyboard.press("Enter");
+      const sheet = page.getByRole("dialog", { name: "Your cart" });
+      await expect(sheet.getByRole("button", { name: "Review order" })).toBeVisible();
+      for (let press = 0; press < 8; press += 1) {
+        await page.keyboard.press("Tab");
+        expect(
+          await page.evaluate(() => document.activeElement?.closest("[role=dialog]") !== null),
+        ).toBe(true);
+      }
+      await page.keyboard.press("Escape");
+      await expect(sheet).toHaveCount(0);
+      await expect(bar).toBeFocused();
+    });
+
+    test("Review order closes the sheet and shows the order", async ({ page }) => {
+      await openHome(page, ["preview"], { "GET /api/cart": { body: CART } });
+      await page.getByRole("button", { name: "View cart" }).tap();
+      await page.getByRole("button", { name: "Review order" }).tap();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      const order = page.getByRole("button", { name: /^Place order/ });
+      await expect(order).toBeInViewport({ ratio: 1 });
+    });
+
+    test("a long answer shows from its start, and an order to its button", async ({ page }) => {
+      await openHome(page, ["comparison", "dishes", "preview"]);
+      await write(page, "paneer biryani");
+      await expect(page.getByText("Cheapest, fastest")).toBeAttached();
+      await write(page, "any paneer under 100?");
+      await expect(page.getByRole("region", { name: /^Dishes of/ })).toBeAttached();
+      await expect(bubble(page, "any paneer under 100?")).toBeInViewport({ ratio: 1 });
+      await write(page, "the first one");
+      await expect(page.getByRole("button", { name: /^Place order/ })).toBeInViewport({ ratio: 1 });
+    });
+
+    test("nobody who has scrolled up is pulled down again", async ({ page }) => {
+      const live = await liveStream(page);
+      await openChat(page, "dishes");
+      await write(page, "paneer biryani");
+      const [started, ...others] = eventsOf("comparison");
+      await live.send([started!]);
+      await expect(page.getByText("Genie is thinking")).toBeInViewport();
+      await page.evaluate(() => window.scrollTo({ top: 0 }));
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+      await live.send(others);
+      await expect(page.getByText("Cheapest, fastest")).toHaveCount(2);
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    });
+
+    test("without dishes there is no bar", async ({ page }) => {
+      await openHome(page);
+      await expect(page.getByRole("button", { name: "View cart" })).toHaveCount(0);
+    });
+  });
+});

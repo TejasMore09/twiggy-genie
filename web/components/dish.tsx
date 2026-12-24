@@ -1,0 +1,129 @@
+"use client";
+
+import { Minus, Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
+
+import { useCart } from "@/components/cart-state";
+import { ErrorText } from "@/components/form";
+import { Button } from "@/components/ui/button";
+import type { ApiError, VegType } from "@/lib/api";
+import { SPICE, toYou, VEG_TYPES } from "@/lib/words";
+
+const SHAPES: Record<VegType, { colour: string; shape: React.ReactNode }> = {
+  veg: { colour: "text-veg", shape: <circle cx="8" cy="8" r="3.5" /> },
+  egg: { colour: "text-muted-foreground", shape: <ellipse cx="8" cy="8" rx="2.6" ry="4" /> },
+  nonveg: { colour: "text-nonveg", shape: <path d="M8 4l4.2 7.5H3.8z" /> },
+};
+
+/** Three shapes and a word, so nobody has to tell the colours apart. */
+export function VegMark({ type }: { type: VegType }) {
+  const { colour, shape } = SHAPES[type];
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <svg viewBox="0 0 16 16" aria-hidden className={`size-4 shrink-0 fill-current ${colour}`}>
+        <rect x="1" y="1" width="14" height="14" rx="2" fill="none" stroke="currentColor" />
+        {shape}
+      </svg>
+      {VEG_TYPES[type]}
+    </span>
+  );
+}
+
+/** Short facts in one line, such as "Veg · Medium · 4.6 stars". */
+export function Facts({ children }: { children: React.ReactNode[] }) {
+  return (
+    <ul className="flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
+      {children.filter(Boolean).map((fact, index) => (
+        <li key={index}>{fact}</li>
+      ))}
+    </ul>
+  );
+}
+
+export function spice(level: number): string {
+  return SPICE[level] ?? `Spice level ${level}`;
+}
+
+/** Changes how many of a dish are in the cart. Below 1 the dish is gone. */
+export function Quantity({
+  dishId,
+  name,
+  onRemoved,
+}: {
+  dishId: string;
+  name: string;
+  onRemoved?: () => void;
+}) {
+  const { quantityOf, setQuantity } = useCart();
+  const quantity = quantityOf(dishId);
+  const isLast = quantity <= 1;
+  return (
+    <div
+      role="group"
+      aria-label={`How many ${name}`}
+      className="flex shrink-0 items-center rounded-lg border border-input bg-card"
+    >
+      <button
+        type="button"
+        aria-label={isLast ? `Remove ${name}` : "One less"}
+        onClick={() => {
+          setQuantity(dishId, quantity - 1);
+          if (isLast) onRemoved?.();
+        }}
+        className="grid size-11 place-items-center rounded-lg -outline-offset-2 hover:bg-muted"
+      >
+        {isLast ? <Trash2 aria-hidden className="size-4" /> : <Minus aria-hidden className="size-4" />}
+      </button>
+      <span aria-live="polite" className="min-w-6 text-center font-medium tabular-nums">
+        {quantity}
+      </span>
+      <button
+        type="button"
+        aria-label="One more"
+        disabled={quantity >= 50}
+        onClick={() => setQuantity(dishId, quantity + 1)}
+        className="grid size-11 place-items-center rounded-lg -outline-offset-2 hover:bg-muted disabled:opacity-60"
+      >
+        <Plus aria-hidden className="size-4" />
+      </button>
+    </div>
+  );
+}
+
+/** Puts a dish into the cart. A cart holds dishes of one restaurant, so it may ask first. */
+export function useAdd(dishId: string, onAdded: () => void) {
+  const { add } = useCart();
+  const [isAdding, setIsAdding] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const tryAdd = async (replaceCart = false) => {
+    setIsAdding(true);
+    const problem = await add(dishId, replaceCart);
+    setError(problem);
+    setIsAdding(false);
+    if (!problem) onAdded();
+  };
+  return { tryAdd, isAdding, error, dismiss: () => setError(null) };
+}
+
+export function AddProblem({ tryAdd, isAdding, error, dismiss }: ReturnType<typeof useAdd>) {
+  const { cart } = useCart();
+  if (error?.code !== "CART_RESTAURANT_CONFLICT") {
+    return <div role="alert">{error && <ErrorText>{toYou(error.reason)}</ErrorText>}</div>;
+  }
+  return (
+    <div role="alert" className="flex flex-col gap-3 rounded-lg bg-muted p-3">
+      <p>
+        Your cart has dishes from {cart?.restaurant?.name ?? "another restaurant"}, and an order can
+        only be from one.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={isAdding} onClick={() => tryAdd(true)}>
+          Start a new cart
+        </Button>
+        <Button variant="outline" onClick={dismiss}>
+          Keep my cart
+        </Button>
+      </div>
+    </div>
+  );
+}

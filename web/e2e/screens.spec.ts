@@ -2,11 +2,49 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-import { ACCOUNT, playApi, returning } from "./api.ts";
+import {
+  ACCOUNT,
+  CART,
+  CHAT_PATH,
+  eventsOf,
+  liveStream,
+  playApi,
+  problem,
+  returning,
+  savedUntil,
+  type TurnName,
+} from "./api.ts";
 
 const SIGNED_IN = { "GET /api/me": { body: ACCOUNT } };
 
-type Screen = { name: string; path: string; signedIn?: true; open?: (page: Page) => Promise<void> };
+type Screen = {
+  name: string;
+  path: string;
+  signedIn?: true;
+  /** An earlier chat is open. */
+  withChat?: true;
+  /** What the API answers, besides who is signed in. */
+  api?: Parameters<typeof playApi>[1];
+  before?: (page: Page) => Promise<unknown>;
+  open?: (page: Page) => Promise<void>;
+};
+
+/** The chat on the home page, opened again after this turn. */
+function chatAfter(turn: TurnName, sees: string, more: Partial<Screen> = {}): Screen {
+  return {
+    name: `chat, ${turn}`,
+    path: "/",
+    signedIn: true,
+    api: {
+      [`GET ${CHAT_PATH}`]: savedUntil(turn),
+      ...(["preview", "warning"].includes(turn) && { "GET /api/cart": { body: CART } }),
+    },
+    withChat: true,
+    open: (page) => expect(page.getByText(sees).last()).toBeVisible(),
+    ...more,
+  };
+}
+
 const SCREENS: Screen[] = [
   { name: "landing", path: "/" },
   { name: "login", path: "/login" },
@@ -40,6 +78,64 @@ const SCREENS: Screen[] = [
     signedIn: true,
     open: (page) => expect(page.getByRole("heading", { name: "Hello, Asha" })).toBeVisible(),
   },
+  chatAfter("comparison", "Cheapest"),
+  chatAfter("dishes", "Top rated", {
+    open: (page) =>
+      expect(page.getByRole("region", { name: /^Dishes of/ })).toBeVisible(),
+  }),
+  chatAfter("preview", "Valid for"),
+  chatAfter("warning", "Please check once more"),
+  chatAfter("placed", "min left"),
+  chatAfter("comparison", "", {
+    name: "chat, steps opened",
+    open: async (page) => {
+      await page.getByText("4 steps in").click();
+      await page.getByText("Search for “paneer biryani”").first().click();
+      await expect(page.getByText("search_restaurants").first()).toBeVisible();
+    },
+  }),
+  {
+    name: "chat, Genie works",
+    path: "/",
+    signedIn: true,
+    open: async (page) => {
+      const live = await streams.get(page)!;
+      await page.getByRole("button", { name: "Something light" }).click();
+      await live.send(eventsOf("comparison").slice(0, 4));
+      await expect(page.getByText("Look at your cart: The cart is empty")).toBeVisible();
+    },
+    before: async (page) => {
+      streams.set(page, liveStream(page));
+      await streams.get(page);
+    },
+  },
+  {
+    name: "chat, failed",
+    path: "/",
+    signedIn: true,
+    api: {
+      "POST /api/chat": {
+        ...problem(429, "RATE_LIMITED", "Too many requests.", "Try again in 42 seconds."),
+        headers: { "Retry-After": "42" },
+      },
+    },
+    open: async (page) => {
+      await page.getByRole("button", { name: "Something light" }).click();
+      await expect(page.getByRole("button", { name: /Try again in/ })).toBeVisible();
+    },
+  },
+  {
+    name: "cart",
+    path: "/",
+    signedIn: true,
+    api: { "GET /api/cart": { body: CART } },
+    open: async (page) => {
+      const bar = page.getByRole("button", { name: "View cart" });
+      await expect(page.getByText("Review order").or(bar).first()).toBeVisible();
+      if (await bar.isVisible()) await bar.click();
+      await expect(page.getByRole("button", { name: "Review order" })).toBeVisible();
+    },
+  },
   {
     name: "account",
     path: "/account",
@@ -48,6 +144,8 @@ const SCREENS: Screen[] = [
   },
   { name: "not found", path: "/pizza" },
 ];
+
+const streams = new WeakMap<Page, ReturnType<typeof liveStream>>();
 
 for (const { size, viewport } of [
   { size: "phone", viewport: { width: 375, height: 812 } },
@@ -58,15 +156,26 @@ for (const { size, viewport } of [
     test.describe(`${size}, ${colorScheme}`, () => {
       test.use({ viewport, colorScheme });
 
-      for (const { name, path, signedIn, open } of SCREENS) {
+      for (const { name, path, signedIn, withChat, api, before, open } of SCREENS) {
         test(name, async ({ page }) => {
           const errors: string[] = [];
           page.on("pageerror", (error) => errors.push(error.message));
-          if (signedIn) await returning(page);
-          await playApi(page, signedIn ? SIGNED_IN : {});
+          if (signedIn) await returning(page, { withChat });
+          await before?.(page);
+          await playApi(page, { ...(signedIn && SIGNED_IN), ...api });
           await page.goto(path);
           await open?.(page);
-          await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+          // Not by role, because an open sheet hides the page behind it from screen readers.
+          await expect(page.locator("h1")).toHaveCount(1);
+          // Something that is still fading in has too little contrast.
+          await page.evaluate(() =>
+            Promise.all(
+              document
+                .getAnimations()
+                .filter(({ effect }) => effect?.getComputedTiming().iterations !== Infinity)
+                .map(({ finished }) => finished),
+            ),
+          );
           if (process.env.SCREENSHOTS) {
             const file = `${process.env.SCREENSHOTS}/${name}-${size}-${colorScheme}.png`;
             await page.screenshot({ path: file, fullPage: true });
@@ -90,7 +199,7 @@ for (const { size, viewport } of [
 
 /** Everything that can be tapped and is lower than 44 px. The tile around a radio button counts. */
 async function tooSmall(page: Page): Promise<string[]> {
-  return page.locator("a, button, input, select").evaluateAll((elements) =>
+  return page.locator("a, button, input, select, textarea, summary").evaluateAll((elements) =>
     elements
       .map((element) => element.closest("label") ?? element)
       .filter((element) => {

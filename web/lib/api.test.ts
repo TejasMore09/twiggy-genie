@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 
-import { ApiError, request } from "./api.ts";
+import { ApiError, openStream, request } from "./api.ts";
+import { serverNow } from "./clock.ts";
 
 function answer(body: string | null, init?: ResponseInit) {
   return mock.method(globalThis, "fetch", async () => new Response(body, init));
@@ -39,6 +40,7 @@ test("our own errors keep their code, text and waiting time", async () => {
   const error = await failure();
   assert.equal(error.code, "RATE_LIMITED");
   assert.equal(error.message, "Too many requests. Try again later.");
+  assert.equal(error.reason, "Too many requests.");
   assert.equal(error.retryAfterSeconds, 42);
 });
 
@@ -58,4 +60,29 @@ test("no connection", async () => {
     throw new TypeError("Failed to fetch");
   });
   assert.equal((await failure()).code, "OFFLINE");
+});
+
+test("a stream is only a stream if the server says so", async () => {
+  const type = { "Content-Type": "text/event-stream; charset=utf-8" };
+  answer("data: 1\n\n", { headers: type });
+  const text = await new Response(await openStream("/api/chat", {})).text();
+  assert.equal(text, "data: 1\n\n");
+  answer("<h1>Starting</h1>");
+  await assert.rejects(openStream("/api/chat", {}), { code: "NO_ANSWER" });
+  answer('{"code":"GENIE_BUSY","message":"Wait.","hint":""}', { status: 409, headers: type });
+  await assert.rejects(openStream("/api/chat", {}), { code: "GENIE_BUSY" });
+});
+
+test("the clock follows the server, not the phone", async () => {
+  const hour = 3_600_000;
+  answer("{}", { headers: { Date: new Date(Date.now() + hour).toUTCString() } });
+  await request("GET", "/api/x");
+  // The header has whole seconds.
+  assert.ok(Math.abs(serverNow() - Date.now() - hour) <= 1000);
+  answer("{}");
+  await request("GET", "/api/x");
+  assert.ok(Math.abs(serverNow() - Date.now() - hour) <= 1000, "an answer without a date");
+  answer("{}", { headers: { Date: new Date(Date.now() - 2000).toUTCString() } });
+  await request("GET", "/api/x");
+  assert.ok(Math.abs(serverNow() - Date.now()) <= 5, "a header that is only a moment old");
 });

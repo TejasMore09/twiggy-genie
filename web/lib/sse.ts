@@ -6,14 +6,20 @@ export type SseEvent = { event: string; data: string };
  * The browser's own EventSource only supports GET without a body, and chat needs POST.
  * Network chunks can split anywhere, even inside a line, so text is held back until a
  * blank line completes an event.
+ *
+ * The server sends a comment every 15 seconds. If nothing at all arrives for `maxSilenceMs`, the
+ * connection is dead, even if the browser has not noticed, and this throws.
  */
-export async function* readSse(body: ReadableStream<Uint8Array>): AsyncGenerator<SseEvent> {
+export async function* readSse(
+  body: ReadableStream<Uint8Array>,
+  maxSilenceMs = 40_000,
+): AsyncGenerator<SseEvent> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
   try {
     while (true) {
-      const { done, value } = await reader.read();
+      const { done, value } = await withTimeout(reader.read(), maxSilenceMs);
       if (done) return;
       buffer += decoder.decode(value, { stream: true });
       // Hold back a trailing \r: its \n may be at the start of the next chunk.
@@ -46,4 +52,12 @@ function parseBlock(block: string): SseEvent | null {
     if (field === "data") data.push(value);
   }
   return data.length > 0 ? { event, data: data.join("\n") } : null;
+}
+
+async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const tooLate = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("The connection went silent")), ms);
+  });
+  return Promise.race([work, tooLate]).finally(() => clearTimeout(timer));
 }

@@ -29,7 +29,14 @@ const PAIRS: [string, string, number][] = [
     SURFACES.map((surface): [string, string, number] => [text, surface, 4.5]),
   ),
   ["primary-foreground", "primary", 4.5],
-  ...SURFACES.map((surface): [string, string, number] => ["input", surface, 3]),
+  ["foreground", "warning-soft", 4.5],
+  ["warning", "warning-soft", 4.5],
+  ["warning", "background", 3],
+  // The filled button on the amber card.
+  ["primary", "warning-soft", 3],
+  ...["input", "veg", "nonveg"].flatMap((mark) =>
+    SURFACES.map((surface): [string, string, number] => [mark, surface, 3]),
+  ),
 ];
 
 for (const [front, back, least] of PAIRS) {

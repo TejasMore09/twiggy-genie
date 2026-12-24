@@ -1,12 +1,13 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, use, useCallback, useEffect, useMemo, useState } from "react";
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Problem, Waiting } from "@/components/states";
 import { ApiError, request, type Account } from "@/lib/api";
 import { rememberSignedIn, RETURNING_KEY } from "@/lib/first-paint";
 import { withNext } from "@/lib/paths";
+import { rememberChat } from "@/lib/remembered-chat";
 
 type Session =
   | { status: "loading" }
@@ -18,6 +19,8 @@ type SessionValue = {
   session: Session;
   /** Ask the server again who is signed in. Used after login, and to retry. */
   refresh: () => Promise<void>;
+  /** For an answer that says the session is over: log in, and come back to this page. */
+  logInAgain: () => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -54,11 +57,23 @@ function wasSignedIn(): boolean {
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session>({ status: "loading" });
+  const router = useRouter();
 
   const refresh = useCallback(async () => setSession(await askWhoIsSignedIn()), []);
+  // The cart and the chat may both find out at the same moment.
+  const leaving = useRef<Promise<void> | null>(null);
+  const logInAgain = useCallback(async () => {
+    if (!leaving.current) {
+      // Read here and not with a hook, so that this function stays the same on every page.
+      router.push(withNext("/login", window.location.pathname));
+      leaving.current = refresh().finally(() => (leaving.current = null));
+    }
+    await leaving.current;
+  }, [router, refresh]);
   const signOut = useCallback(async () => {
     await request("POST", "/api/auth/logout");
     rememberSignedIn(false);
+    rememberChat(null);
     // A full page load, so that nothing about this user stays in memory.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign("/");
@@ -68,7 +83,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     askWhoIsSignedIn().then(setSession);
   }, []);
 
-  const value = useMemo(() => ({ session, refresh, signOut }), [session, refresh, signOut]);
+  const value = useMemo(
+    () => ({ session, refresh, logInAgain, signOut }),
+    [session, refresh, logInAgain, signOut],
+  );
   return <SessionContext value={value}>{children}</SessionContext>;
 }
 
@@ -95,7 +113,14 @@ export function BySession({
 }
 
 /** For pages that need an account. Everyone else goes to the login page and comes back. */
-export function SignedInOnly({ children }: { children: (account: Account) => React.ReactNode }) {
+export function SignedInOnly({
+  className,
+  children,
+}: {
+  /** For what is shown until the account is known. */
+  className?: string;
+  children: (account: Account) => React.ReactNode;
+}) {
   const { session, refresh } = useSession();
   const router = useRouter();
   const pathname = usePathname();
@@ -107,8 +132,13 @@ export function SignedInOnly({ children }: { children: (account: Account) => Rea
   }, [signedOut, pathname, router]);
 
   if (session.status === "signed-in") return children(session.account);
-  if (session.status === "failed") {
-    return <Problem message={session.message} onRetry={refresh} />;
-  }
-  return <Waiting />;
+  return (
+    <div className={className}>
+      {session.status === "failed" ? (
+        <Problem message={session.message} onRetry={refresh} />
+      ) : (
+        <Waiting />
+      )}
+    </div>
+  );
 }

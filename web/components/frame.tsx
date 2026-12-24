@@ -48,7 +48,7 @@ function Sections() {
   return (
     <nav
       aria-label="Main"
-      className="sticky bottom-0 z-10 order-last border-t bg-card pb-[env(safe-area-inset-bottom)] lg:top-0 lg:order-none lg:h-dvh lg:w-56 lg:border-t-0 lg:border-r lg:p-4"
+      className="sticky bottom-0 z-10 order-last border-t bg-card pb-[env(safe-area-inset-bottom)] short:static lg:top-0 lg:order-none lg:h-dvh lg:w-56 lg:border-t-0 lg:border-r lg:p-4"
     >
       <div className="hidden pb-6 lg:block">
         <Logo />

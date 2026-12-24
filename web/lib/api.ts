@@ -1,23 +1,35 @@
 import type { components } from "./api-types.ts";
+import { noteServerTime } from "./clock.ts";
 
 type Schemas = components["schemas"];
 export type Account = Schemas["Account"];
 export type Allergen = Schemas["Allergen"];
+export type Cart = Schemas["CartView"];
+export type CartChange = Schemas["CartChange"];
+export type CartLine = Schemas["CartLine"];
 export type City = Schemas["City"];
+export type Conversation = Schemas["Conversation"];
 export type Diet = Schemas["Diet"];
 export type LoginInput = Schemas["LoginInput"];
+export type Notice = Schemas["Notice"];
+export type Order = Schemas["OrderView"];
+export type OrderStatus = Schemas["OrderStatus"];
 export type ProfileOptions = Schemas["ProfileOptions"];
 export type SignUpInput = Schemas["SignUpInput"];
+export type VegType = Schemas["VegType"];
 
 /** Every failed request ends up here, with a message that can be shown as it is. */
 export class ApiError extends Error {
   readonly code: string;
+  /** Only what went wrong. The hints of the cart are written for assistants, not for people. */
+  readonly reason: string;
   /** For RATE_LIMITED: how long to wait. Otherwise 0. */
   readonly retryAfterSeconds: number;
 
-  constructor(code: string, message: string, retryAfterSeconds = 0) {
-    super(message);
+  constructor(code: string, reason: string, hint = "", retryAfterSeconds = 0) {
+    super([reason, hint].filter(Boolean).join(" "));
     this.code = code;
+    this.reason = reason;
     this.retryAfterSeconds = retryAfterSeconds;
   }
 }
@@ -26,6 +38,22 @@ type Method = "GET" | "POST" | "PUT" | "DELETE";
 
 /** Calls our API. next.config.ts passes /api on to the backend, so the cookie is first-party. */
 export async function request<T = void>(method: Method, path: string, body?: unknown): Promise<T> {
+  const response = await send(method, path, body);
+  if (response.status === 204) return undefined as T;
+  const reply = await response.json().catch(() => null);
+  if (reply === null) throw noAnswer();
+  return reply as T;
+}
+
+/** For the chat: the answer arrives piece by piece. See lib/sse.ts. */
+export async function openStream(path: string, body: unknown): Promise<ReadableStream<Uint8Array>> {
+  const response = await send("POST", path, body);
+  const isStream = response.headers.get("Content-Type")?.startsWith("text/event-stream");
+  if (!isStream || !response.body) throw noAnswer();
+  return response.body;
+}
+
+async function send(method: Method, path: string, body?: unknown): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(path, {
@@ -37,21 +65,17 @@ export async function request<T = void>(method: Method, path: string, body?: unk
       }),
     });
   } catch {
-    throw new ApiError(
-      "OFFLINE",
-      "We can't reach Twiggy. Check your connection and try again.",
-    );
+    throw new ApiError("OFFLINE", "We can't reach Twiggy. Check your connection and try again.");
   }
-  if (response.status === 204) return undefined as T;
+  noteServerTime(response.headers.get("Date"));
+  if (response.ok) return response;
   // A proxy in between can answer with a web page, for example while the server starts.
   const reply = await response.json().catch(() => null);
-  if (response.ok && reply !== null) return reply as T;
-  if (typeof reply?.code !== "string" || typeof reply.message !== "string") {
-    throw new ApiError("NO_ANSWER", "Twiggy is not answering right now. Try again in a moment.");
-  }
-  throw new ApiError(
-    reply.code,
-    [reply.message, reply.hint].filter(Boolean).join(" "),
-    Number(response.headers.get("Retry-After")) || 0,
-  );
+  if (typeof reply?.code !== "string" || typeof reply.message !== "string") throw noAnswer();
+  const wait = Number(response.headers.get("Retry-After")) || 0;
+  throw new ApiError(reply.code, reply.message, reply.hint, wait);
+}
+
+function noAnswer(): ApiError {
+  return new ApiError("NO_ANSWER", "Twiggy is not answering right now. Try again in a moment.");
 }

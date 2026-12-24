@@ -1,0 +1,2204 @@
+{
+ "turns": [
+  {
+   "name": "comparison",
+   "said": "paneer biryani",
+   "events": [
+    {
+     "event": "turn.started",
+     "data": {
+      "turn_id": "cb2a791f-2b6b-49dc-8bb8-80e219f5142b",
+      "seq": 1,
+      "session_id": "6e24eaed-56fc-4c11-8852-7367bce8ac83"
+     }
+    },
+    {
+     "event": "tool.started",
+     "data": {
+      "turn_id": "cb2a791f-2b6b-49dc-8bb8-80e219f5142b",
+      "seq": 2,
+      "call_id": "86a741b10567",
+      "name": "view_cart",
+      "args": {}
+     }
+    },
+    {
+     "event": "tool.finished",
+     "data": {
+      "turn_id": "cb2a791f-2b6b-49dc-8bb8-80e219f5142b",
+      "seq": 3,
+      "call_id": "86a741b10567",
+      "ok": true,
+      "summary": "The cart is empty",
+      "latency_ms": 49
+     }
+    },
+    {
+     "event": "tool.started",
+     "data": {
+      "turn_id": "cb2a791f-2b6b-49dc-8bb8-80e219f5142b",
+      "seq": 4,
+      "call_id": "f2b64f9f4d18",
+      "name": "search_restaurants",
+      "args": {
+       "query": "paneer biryani",
+       "limit": 10
+      }
+     }
+    },
+    {
+     "event": "tool.finished",
+     "data": {
+      "turn_id": "cb2a791f-2b6b-49dc-8bb8-80e219f5142b",
+      "seq": 5,
+      "call_id": "f2b64f9f4d18",
+      "ok": true,
+      "summary": "0 of 0 matching restaurants",
+      "latency_ms": 24
+     }
+    },
+    {
+     "event": "tool.started",
+     "data": {
+      "turn_id": "cb2a791f-2b6b-49dc-8bb8-80e219f5142b",
+      "seq": 6,
+      "call_id": "704cd038f1f0",
+      "name": "search_restaurants",
+      "args": {
+       "query": "biryani",
+       "limit": 10
+      }
+     }
+    },
+    {
+     "event": "tool.finished",
+     "data": {
+      "turn_id": "cb2a791f-2b6b-49dc-8bb8-80e219f5142b",
+      "seq": 7,
+      "call_id": "704cd038f1f0",
+      "ok": true,
+      "summary": "0 of 0 matching restaurants",
+      "latency_ms": 9
+     }
+    },
+    {
+     "event": "tool.started",
+     "data": {
+      "turn_id": "cb2a791f-2b6b-49dc-8bb8-80e219f5142b",
+      "seq": 8,
+      "call_id": "6da8e86efeec",
+      "name": "search_restaurants",
+      "args": {
+       "query": "paneer",
+       "limit": 10
+      }
+     }
+    },
+    {
+     "event": "tool.finished",
+     "data": {
+      "turn_id": "cb2a791f-2b6b-49dc-8bb8-80e219f5142b",
+      "seq": 9,
+      "call_id": "6da8e86efeec",
+      "ok": true,
+      "summary": "9 of 9 matching restaurants",
+      "latency_ms": 11
+     }
+    },
+    {
+     "event": "decision",
+     "data": {
+      "turn_id": "cb2a791f-2b6b-49dc-8bb8-80e219f5142b",
+      "seq": 10,
+      "kind": "offer",
+      "rule": "P7",
+      "reason": "Nothing on the menus matches."
+     }
+    },
+    {
+     "event": "comparison",
+     "data": {
+      "turn_id": "cb2a791f-2b6b-49dc-8bb8-80e219f5142b",
+      "seq": 11,
+      "rows": [
+       {
+        "restaurant": {
+         "id": "R017",
+         "name": "Masala Kitchen 17",
+         "cuisine": "North Indian"
+        },
+        "dish": {
+         "id": "D0412",
+         "name": "Kadai Paneer (Special)",
+         "veg_type": "veg",
+         "spice_level": 3,
+         "price": 228,
+         "rating": 4.6
+        },
+        "eta_minutes": 33
+       },
+       {
+        "restaurant": {
+         "id": "R017",
+         "name": "Masala Kitchen 17",
+         "cuisine": "North Indian"
+        },
+        "dish": {
+         "id": "D0417",
+         "name": "Paneer Butter Masala (Combo)",
+         "veg_type": "veg",
+         "spice_level": 2,
+         "price": 286,
+         "rating": 4.1
+        },
+        "eta_minutes": 41
+       },
+       {
+        "restaurant": {
+         "id": "R059",
+         "name": "Grill Cafe 59",
+         "cuisine": "Chinese"
+        },
+        "dish": {
+         "id": "D1462",
+         "name": "Chilli Paneer (Combo)",
+         "veg_type": "veg",
+         "spice_level": 4,
+         "price": 184,
+         "rating": 4.5
+        },
+        "eta_minutes": 28
+       }
+      ]
+     }
+    },
+    {
+     "event": "text.delta",
+     "data": {
+      "turn_id": "cb2a791f-2b6b-49dc-8bb8-80e219f5142b",
+      "seq": 12,
+      "text": "There is no paneer biryani available in Pune right now. How about Kadai Paneer (Special) from Masala Kitchen 17 (₹228), Paneer Butter Masala (Combo) from Masala Kitchen 17 (₹286) or Chilli Paneer (Combo) from Grill Cafe 59 (₹184)?"
+     }
+    },
+    {
+     "event": "suggestions",
+     "data": {
+      "turn_id": "cb2a791f-2b6b-49dc-8bb8-80e219f5142b",
+      "seq": 13,
+      "chips": [
+       {
+        "label": "Kadai Paneer (Special)",
+        "message": "Kadai Paneer (Special)"
+       },
+       {
+        "label": "Paneer Butter Masala (Combo)",
+        "message": "Paneer Butter Masala (Combo)"
+       },
+       {
+        "label": "Chilli Paneer (Combo)",
+        "message": "Chilli Paneer (Combo)"
+       }
+      ]
+     }
+    },
+    {
+     "event": "turn.finished",
+     "data": {
+      "turn_id": "cb2a791f-2b6b-49dc-8bb8-80e219f5142b",
+      "seq": 14,
+      "tool_calls": 4,
+      "llm_calls": 1,
+      "input_tokens": 100,
+      "output_tokens": 20,
+      "cost_usd": 8e-05,
+      "latency_ms": 138,
+      "model": "gemini-3.5-flash-lite"
+     }
+    }
+   ]
+  },
+  {
+   "name": "preview",
+   "said": "2 Kadai Paneer (Special)",
+   "events": [
+    {
+     "event": "turn.started",
+     "data": {
+      "turn_id": "41270719-bce8-47b3-b344-e0e45eba34ff",
+      "seq": 1,
+      "session_id": "6e24eaed-56fc-4c11-8852-7367bce8ac83"
+     }
+    },
+    {
+     "event": "tool.started",
+     "data": {
+      "turn_id": "41270719-bce8-47b3-b344-e0e45eba34ff",
+      "seq": 2,
+      "call_id": "4bca3e4fc6c1",
+      "name": "view_cart",
+      "args": {}
+     }
+    },
+    {
+     "event": "tool.finished",
+     "data": {
+      "turn_id": "41270719-bce8-47b3-b344-e0e45eba34ff",
+      "seq": 3,
+      "call_id": "4bca3e4fc6c1",
+      "ok": true,
+      "summary": "The cart is empty",
+      "latency_ms": 12
+     }
+    },
+    {
+     "event": "tool.started",
+     "data": {
+      "turn_id": "41270719-bce8-47b3-b344-e0e45eba34ff",
+      "seq": 4,
+      "call_id": "d44b05fab6b4",
+      "name": "add_to_cart",
+      "args": {
+       "dish_id": "D0412",
+       "quantity": 2,
+       "mode": "set",
+       "exclude_allergens": []
+      }
+     }
+    },
+    {
+     "event": "tool.finished",
+     "data": {
+      "turn_id": "41270719-bce8-47b3-b344-e0e45eba34ff",
+      "seq": 5,
+      "call_id": "d44b05fab6b4",
+      "ok": true,
+      "summary": "2 in the cart, ₹456",
+      "latency_ms": 20
+     }
+    },
+    {
+     "event": "cart.updated",
+     "data": {
+      "turn_id": "41270719-bce8-47b3-b344-e0e45eba34ff",
+      "seq": 6,
+      "cart": {
+       "cart_id": "9c83dfe3-e94a-47a1-a1dc-ee23b117a36e",
+       "restaurant": {
+        "id": "R017",
+        "name": "Masala Kitchen 17",
+        "city": "Pune",
+        "cuisine": "North Indian",
+        "summary": "North Indian restaurant in Pune",
+        "rating": 4.7,
+        "is_open": true,
+        "open_hours": "10:00-23:00",
+        "travel_minutes": 23
+       },
+       "items": [
+        {
+         "dish_id": "D0412",
+         "name": "Kadai Paneer (Special)",
+         "quantity": 2,
+         "unit_price": 228,
+         "line_total": 456,
+         "veg_type": "veg",
+         "jain_friendly": false,
+         "spice_level": 3,
+         "allergens": [
+          "dairy"
+         ],
+         "prep_minutes": 10,
+         "blocked_reasons": []
+        }
+       ],
+       "subtotal": 456,
+       "discount": 0,
+       "total": 456,
+       "currency": "INR",
+       "budget": 250,
+       "eta_minutes": 33,
+       "delivery_address": {
+        "address_line": "12, 100 Feet Road",
+        "locality": "Kothrud",
+        "city": "Pune"
+       },
+       "warnings": [
+        {
+         "code": "OVER_BUDGET",
+         "message": "Total ₹456 exceeds the user's budget ₹250."
+        },
+        {
+         "code": "UNVERIFIED_ALLERGEN",
+         "message": "The menu data does not track sesame, so no dish can be confirmed free of it."
+        }
+       ]
+      }
+     }
+    },
+    {
+     "event": "decision",
+     "data": {
+      "turn_id": "41270719-bce8-47b3-b344-e0e45eba34ff",
+      "seq": 7,
+      "kind": "act",
+      "rule": "P8",
+      "reason": "The user chose an offered dish."
+     }
+    },
+    {
+     "event": "tool.started",
+     "data": {
+      "turn_id": "41270719-bce8-47b3-b344-e0e45eba34ff",
+      "seq": 8,
+      "call_id": "d874728ffd87",
+      "name": "preview_order",
+      "args": {}
+     }
+    },
+    {
+     "event": "tool.finished",
+     "data": {
+      "turn_id": "41270719-bce8-47b3-b344-e0e45eba34ff",
+      "seq": 9,
+      "call_id": "d874728ffd87",
+      "ok": true,
+      "summary": "₹456, 33 minutes",
+      "latency_ms": 16
+     }
+    },
+    {
+     "event": "preview",
+     "data": {
+      "turn_id": "41270719-bce8-47b3-b344-e0e45eba34ff",
+      "seq": 10,
+      "preview": {
+       "confirmation_id": "conf_ef350d1b2cba5fcd1d480d85",
+       "expires_at": "2026-12-24T06:30:45.291476Z",
+       "cart": {
+        "cart_id": "9c83dfe3-e94a-47a1-a1dc-ee23b117a36e",
+        "restaurant": {
+         "id": "R017",
+         "name": "Masala Kitchen 17",
+         "city": "Pune",
+         "cuisine": "North Indian",
+         "summary": "North Indian restaurant in Pune",
+         "rating": 4.7,
+         "is_open": true,
+         "open_hours": "10:00-23:00",
+         "travel_minutes": 23
+        },
+        "items": [
+         {
+          "dish_id": "D0412",
+          "name": "Kadai Paneer (Special)",
+          "quantity": 2,
+          "unit_price": 228,
+          "line_total": 456,
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 3,
+          "allergens": [
+           "dairy"
+          ],
+          "prep_minutes": 10,
+          "blocked_reasons": []
+         }
+        ],
+        "subtotal": 456,
+        "discount": 0,
+        "total": 456,
+        "currency": "INR",
+        "budget": 250,
+        "eta_minutes": 33,
+        "delivery_address": {
+         "address_line": "12, 100 Feet Road",
+         "locality": "Kothrud",
+         "city": "Pune"
+        },
+        "warnings": [
+         {
+          "code": "OVER_BUDGET",
+          "message": "Total ₹456 exceeds the user's budget ₹250."
+         },
+         {
+          "code": "UNVERIFIED_ALLERGEN",
+          "message": "The menu data does not track sesame, so no dish can be confirmed free of it."
+         }
+        ]
+       },
+       "total": 456,
+       "eta_minutes": 33,
+       "delivery_address": {
+        "address_line": "12, 100 Feet Road",
+        "locality": "Kothrud",
+        "city": "Pune"
+       },
+       "payment_method": "pay_on_delivery",
+       "payment_note": "Demo: no real payment is taken.",
+       "needs_second_confirmation": true,
+       "reasons": [
+        {
+         "code": "OVER_BUDGET",
+         "message": "Total ₹456 exceeds the user's budget ₹250."
+        },
+        {
+         "code": "UNVERIFIED_ALLERGEN",
+         "message": "The menu data does not track sesame, so no dish can be confirmed free of it."
+        }
+       ],
+       "message": "Nothing is ordered yet. Show the user this preview. Only if they say yes, call place_order with confirmation_id conf_ef350d1b2cba5fcd1d480d85.",
+       "stage": 1
+      }
+     }
+    },
+    {
+     "event": "text.delta",
+     "data": {
+      "turn_id": "41270719-bce8-47b3-b344-e0e45eba34ff",
+      "seq": 11,
+      "text": "Here is your order from Masala Kitchen 17: 2 x Kadai Paneer (Special). Total ₹456, about 33 minutes, to your saved address. Total ₹456 exceeds your budget ₹250. The menu data does not track sesame, so no dish can be confirmed free of it. So I will ask once more before I order. Shall I place it?"
+     }
+    },
+    {
+     "event": "suggestions",
+     "data": {
+      "turn_id": "41270719-bce8-47b3-b344-e0e45eba34ff",
+      "seq": 12,
+      "chips": [
+       {
+        "label": "Something cheaper",
+        "message": "Swap it for something cheaper"
+       },
+       {
+        "label": "Less spicy",
+        "message": "Swap it for something less spicy"
+       }
+      ]
+     }
+    },
+    {
+     "event": "turn.finished",
+     "data": {
+      "turn_id": "41270719-bce8-47b3-b344-e0e45eba34ff",
+      "seq": 13,
+      "tool_calls": 3,
+      "llm_calls": 1,
+      "input_tokens": 100,
+      "output_tokens": 20,
+      "cost_usd": 8e-05,
+      "latency_ms": 58,
+      "model": "gemini-3.5-flash-lite"
+     }
+    }
+   ]
+  },
+  {
+   "name": "warning",
+   "said": "yes",
+   "events": [
+    {
+     "event": "turn.started",
+     "data": {
+      "turn_id": "5a7fccac-904a-4b74-b75f-5c3a286d8da3",
+      "seq": 1,
+      "session_id": "6e24eaed-56fc-4c11-8852-7367bce8ac83"
+     }
+    },
+    {
+     "event": "tool.started",
+     "data": {
+      "turn_id": "5a7fccac-904a-4b74-b75f-5c3a286d8da3",
+      "seq": 2,
+      "call_id": "62d337854497",
+      "name": "view_cart",
+      "args": {}
+     }
+    },
+    {
+     "event": "tool.finished",
+     "data": {
+      "turn_id": "5a7fccac-904a-4b74-b75f-5c3a286d8da3",
+      "seq": 3,
+      "call_id": "62d337854497",
+      "ok": true,
+      "summary": "2 in the cart, ₹456",
+      "latency_ms": 13
+     }
+    },
+    {
+     "event": "decision",
+     "data": {
+      "turn_id": "5a7fccac-904a-4b74-b75f-5c3a286d8da3",
+      "seq": 4,
+      "kind": "confirm",
+      "rule": "CONFIRM",
+      "reason": "The user approved this preview."
+     }
+    },
+    {
+     "event": "tool.started",
+     "data": {
+      "turn_id": "5a7fccac-904a-4b74-b75f-5c3a286d8da3",
+      "seq": 5,
+      "call_id": "cb94fbc21b7c",
+      "name": "place_order",
+      "args": {
+       "confirmation_id": "conf_ef350d1b2cba5fcd1d480d85"
+      }
+     }
+    },
+    {
+     "event": "tool.finished",
+     "data": {
+      "turn_id": "5a7fccac-904a-4b74-b75f-5c3a286d8da3",
+      "seq": 6,
+      "call_id": "cb94fbc21b7c",
+      "ok": true,
+      "summary": "Not placed: ask once more",
+      "latency_ms": 14
+     }
+    },
+    {
+     "event": "preview",
+     "data": {
+      "turn_id": "5a7fccac-904a-4b74-b75f-5c3a286d8da3",
+      "seq": 7,
+      "preview": {
+       "cart": {
+        "cart_id": "9c83dfe3-e94a-47a1-a1dc-ee23b117a36e",
+        "restaurant": {
+         "id": "R017",
+         "name": "Masala Kitchen 17",
+         "city": "Pune",
+         "cuisine": "North Indian",
+         "summary": "North Indian restaurant in Pune",
+         "rating": 4.7,
+         "is_open": true,
+         "open_hours": "10:00-23:00",
+         "travel_minutes": 23
+        },
+        "items": [
+         {
+          "dish_id": "D0412",
+          "name": "Kadai Paneer (Special)",
+          "quantity": 2,
+          "unit_price": 228,
+          "line_total": 456,
+          "veg_type": "veg",
+          "jain_friendly": false,
+          "spice_level": 3,
+          "allergens": [
+           "dairy"
+          ],
+          "prep_minutes": 10,
+          "blocked_reasons": []
+         }
+        ],
+        "subtotal": 456,
+        "discount": 0,
+        "total": 456,
+        "currency": "INR",
+        "budget": 250,
+        "eta_minutes": 33,
+        "delivery_address": {
+         "address_line": "12, 100 Feet Road",
+         "locality": "Kothrud",
+         "city": "Pune"
+        },
+        "warnings": [
+         {
+          "code": "OVER_BUDGET",
+          "message": "Total ₹456 exceeds the user's budget ₹250."
+         },
+         {
+          "code": "UNVERIFIED_ALLERGEN",
+          "message": "The menu data does not track sesame, so no dish can be confirmed free of it."
+         }
+        ]
+       },
+       "confirmation_id": "conf_0f55f5ca7b1070cd78f7197d",
+       "expires_at": "2026-12-24T06:30:45.340932Z",
+       "total": 456,
+       "reasons": [
+        {
+         "code": "OVER_BUDGET",
+         "message": "Total ₹456 exceeds the user's budget ₹250."
+        },
+        {
+         "code": "UNVERIFIED_ALLERGEN",
+         "message": "The menu data does not track sesame, so no dish can be confirmed free of it."
+        }
+       ],
+       "eta_minutes": 33,
+       "delivery_address": {
+        "address_line": "12, 100 Feet Road",
+        "locality": "Kothrud",
+        "city": "Pune"
+       },
+       "stage": 2,
+       "needs_second_confirmation": false,
+       "message": "Nothing is ordered yet. Total ₹456 exceeds your budget ₹250. The menu data does not track sesame, so no dish can be confirmed free of it. Do you still want to order?"
+      }
+     }
+    },
+    {
+     "event": "text.delta",
+     "data": {
+      "turn_id": "5a7fccac-904a-4b74-b75f-5c3a286d8da3",
+      "seq": 8,
+      "text": "Nothing is ordered yet. Total ₹456 exceeds your budget ₹250. The menu data does not track sesame, so no dish can be confirmed free of it. Do you still want to order?"
+     }
+    },
+    {
+     "event": "suggestions",
+     "data": {
+      "turn_id": "5a7fccac-904a-4b74-b75f-5c3a286d8da3",
+      "seq": 9,
+      "chips": [
+       {
+        "label": "No, don't order",
+        "message": "no"
+       }
+      ]
+     }
+    },
+    {
+     "event": "turn.finished",
+     "data": {
+      "turn_id": "5a7fccac-904a-4b74-b75f-5c3a286d8da3",
+      "seq": 10,
+      "tool_calls": 2,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0.0,
+      "latency_ms": 33,
+      "model": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "placed",
+   "said": "yes",
+   "events": [
+    {
+     "event": "turn.started",
+     "data": {
+      "turn_id": "6a7fe13c-a613-4bd7-9d5c-36f4651d541c",
+      "seq": 1,
+      "session_id": "6e24eaed-56fc-4c11-8852-7367bce8ac83"
+     }
+    },
+    {
+     "event": "tool.started",
+     "data": {
+      "turn_id": "6a7fe13c-a613-4bd7-9d5c-36f4651d541c",
+      "seq": 2,
+      "call_id": "46927770a1a0",
+      "name": "view_cart",
+      "args": {}
+     }
+    },
+    {
+     "event": "tool.finished",
+     "data": {
+      "turn_id": "6a7fe13c-a613-4bd7-9d5c-36f4651d541c",
+      "seq": 3,
+      "call_id": "46927770a1a0",
+      "ok": true,
+      "summary": "2 in the cart, ₹456",
+      "latency_ms": 13
+     }
+    },
+    {
+     "event": "decision",
+     "data": {
+      "turn_id": "6a7fe13c-a613-4bd7-9d5c-36f4651d541c",
+      "seq": 4,
+      "kind": "confirm",
+      "rule": "CONFIRM",
+      "reason": "The user approved this preview."
+     }
+    },
+    {
+     "event": "tool.started",
+     "data": {
+      "turn_id": "6a7fe13c-a613-4bd7-9d5c-36f4651d541c",
+      "seq": 5,
+      "call_id": "8e16d32676ca",
+      "name": "place_order",
+      "args": {
+       "confirmation_id": "conf_0f55f5ca7b1070cd78f7197d"
+      }
+     }
+    },
+    {
+     "event": "tool.finished",
+     "data": {
+      "turn_id": "6a7fe13c-a613-4bd7-9d5c-36f4651d541c",
+      "seq": 6,
+      "call_id": "8e16d32676ca",
+      "ok": true,
+      "summary": "Placed",
+      "latency_ms": 20
+     }
+    },
+    {
+     "event": "order.updated",
+     "data": {
+      "turn_id": "6a7fe13c-a613-4bd7-9d5c-36f4651d541c",
+      "seq": 7,
+      "order": {
+       "id": "ord_1bd1729c0e3b4fb5",
+       "status": "PLACED",
+       "restaurant": {
+        "id": "R017",
+        "name": "Masala Kitchen 17",
+        "cuisine": "North Indian"
+       },
+       "items": [
+        {
+         "dish_id": "D0412",
+         "name": "Kadai Paneer (Special)",
+         "quantity": 2,
+         "unit_price": 228,
+         "line_total": 456
+        }
+       ],
+       "subtotal": 456,
+       "discount": 0,
+       "total": 456,
+       "currency": "INR",
+       "payment_method": "pay_on_delivery",
+       "payment_note": "Demo: no real payment is taken.",
+       "delivery_address": {
+        "address_line": "12, 100 Feet Road",
+        "locality": "Kothrud",
+        "city": "Pune"
+       },
+       "placed_at": "2026-12-24T06:20:45.379202Z",
+       "eta_minutes": 33,
+       "minutes_remaining": 33,
+       "timeline": [
+        {
+         "status": "PLACED",
+         "at": "2026-12-24T06:20:45.379202Z"
+        },
+        {
+         "status": "ACCEPTED",
+         "at": "2026-12-24T06:21:05.379202Z"
+        },
+        {
+         "status": "PREPARING",
+         "at": "2026-12-24T06:22:05.379202Z"
+        },
+        {
+         "status": "OUT_FOR_DELIVERY",
+         "at": "2026-12-24T06:22:25.379202Z"
+        },
+        {
+         "status": "DELIVERED",
+         "at": "2026-12-24T06:26:15.379202Z"
+        }
+       ],
+       "can_cancel": true,
+       "cancel_before": "2026-12-24T06:22:05.379202Z",
+       "simulation_speed": 6,
+       "simulation_note": "Simulated delivery running at 6x speed: 1 real minute = 6 delivery minutes."
+      }
+     }
+    },
+    {
+     "event": "tool.started",
+     "data": {
+      "turn_id": "6a7fe13c-a613-4bd7-9d5c-36f4651d541c",
+      "seq": 8,
+      "call_id": "f839d0862fd3",
+      "name": "view_cart",
+      "args": {}
+     }
+    },
+    {
+     "event": "tool.finished",
+     "data": {
+      "turn_id": "6a7fe13c-a613-4bd7-9d5c-36f4651d541c",
+      "seq": 9,
+      "call_id": "f839d0862fd3",
+      "ok": true,
+      "summary": "The cart is empty",
+      "latency_ms": 2
+     }
+    },
+    {
+     "event": "cart.updated",
+     "data": {
+      "turn_id": "6a7fe13c-a613-4bd7-9d5c-36f4651d541c",
+      "seq": 10,
+      "cart": {
+       "cart_id": null,
+       "restaurant": null,
+       "items": [],
+       "subtotal": 0,
+       "discount": 0,
+       "total": 0,
+       "currency": "INR",
+       "budget": 250,
+       "eta_minutes": null,
+       "delivery_address": {
+        "address_line": "12, 100 Feet Road",
+        "locality": "Kothrud",
+        "city": "Pune"
+       },
+       "warnings": []
+      }
+     }
+    },
+    {
+     "event": "text.delta",
+     "data": {
+      "turn_id": "6a7fe13c-a613-4bd7-9d5c-36f4651d541c",
+      "seq": 11,
+      "text": "Your order from Masala Kitchen 17 is placed: 2 x Kadai Paneer (Special) for ₹456. It should take about 33 minutes, and you can cancel until the kitchen starts."
+     }
+    },
+    {
+     "event": "suggestions",
+     "data": {
+      "turn_id": "6a7fe13c-a613-4bd7-9d5c-36f4651d541c",
+      "seq": 12,
+      "chips": [
+       {
+        "label": "Where is my order?",
+        "message": "Where is my order?"
+       }
+      ]
+     }
+    },
+    {
+     "event": "turn.finished",
+     "data": {
+      "turn_id": "6a7fe13c-a613-4bd7-9d5c-36f4651d541c",
+      "seq": 13,
+      "tool_calls": 3,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0.0,
+      "latency_ms": 41,
+      "model": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "tracking",
+   "said": "Where is my order?",
+   "events": [
+    {
+     "event": "turn.started",
+     "data": {
+      "turn_id": "c63e1ce2-a451-4164-b061-e853a885143d",
+      "seq": 1,
+      "session_id": "6e24eaed-56fc-4c11-8852-7367bce8ac83"
+     }
+    },
+    {
+     "event": "tool.started",
+     "data": {
+      "turn_id": "c63e1ce2-a451-4164-b061-e853a885143d",
+      "seq": 2,
+      "call_id": "9dff956a51d1",
+      "name": "view_cart",
+      "args": {}
+     }
+    },
+    {
+     "event": "tool.finished",
+     "data": {
+      "turn_id": "c63e1ce2-a451-4164-b061-e853a885143d",
+      "seq": 3,
+      "call_id": "9dff956a51d1",
+      "ok": true,
+      "summary": "The cart is empty",
+      "latency_ms": 12
+     }
+    },
+    {
+     "event": "tool.started",
+     "data": {
+      "turn_id": "c63e1ce2-a451-4164-b061-e853a885143d",
+      "seq": 4,
+      "call_id": "d5c00e969dc4",
+      "name": "track_order",
+      "args": {}
+     }
+    },
+    {
+     "event": "tool.finished",
+     "data": {
+      "turn_id": "c63e1ce2-a451-4164-b061-e853a885143d",
+      "seq": 5,
+      "call_id": "d5c00e969dc4",
+      "ok": true,
+      "summary": "PLACED",
+      "latency_ms": 9
+     }
+    },
+    {
+     "event": "order.updated",
+     "data": {
+      "turn_id": "c63e1ce2-a451-4164-b061-e853a885143d",
+      "seq": 6,
+      "order": {
+       "id": "ord_1bd1729c0e3b4fb5",
+       "status": "PLACED",
+       "restaurant": {
+        "id": "R017",
+        "name": "Masala Kitchen 17",
+        "cuisine": "North Indian"
+       },
+       "items": [
+        {
+         "dish_id": "D0412",
+         "name": "Kadai Paneer (Special)",
+         "quantity": 2,
+         "unit_price": 228,
+         "line_total": 456
+        }
+       ],
+       "subtotal": 456,
+       "discount": 0,
+       "total": 456,
+       "currency": "INR",
+       "payment_method": "pay_on_delivery",
+       "payment_note": "Demo: no real payment is taken.",
+       "delivery_address": {
+        "address_line": "12, 100 Feet Road",
+        "locality": "Kothrud",
+        "city": "Pune"
+       },
+       "placed_at": "2026-12-24T06:20:45.379202Z",
+       "eta_minutes": 33,
+       "minutes_remaining": 33,
+       "timeline": [
+        {
+         "status": "PLACED",
+         "at": "2026-12-24T06:20:45.379202Z"
+        },
+        {
+         "status": "ACCEPTED",
+         "at": "2026-12-24T06:21:05.379202Z"
+        },
+        {
+         "status": "PREPARING",
+         "at": "2026-12-24T06:22:05.379202Z"
+        },
+        {
+         "status": "OUT_FOR_DELIVERY",
+         "at": "2026-12-24T06:22:25.379202Z"
+        },
+        {
+         "status": "DELIVERED",
+         "at": "2026-12-24T06:26:15.379202Z"
+        }
+       ],
+       "can_cancel": true,
+       "cancel_before": "2026-12-24T06:22:05.379202Z",
+       "simulation_speed": 6,
+       "simulation_note": "Simulated delivery running at 6x speed: 1 real minute = 6 delivery minutes."
+      }
+     }
+    },
+    {
+     "event": "text.delta",
+     "data": {
+      "turn_id": "c63e1ce2-a451-4164-b061-e853a885143d",
+      "seq": 7,
+      "text": "Your order from Masala Kitchen 17 is placed, and the restaurant will accept it soon. About 33 minutes left."
+     }
+    },
+    {
+     "event": "turn.finished",
+     "data": {
+      "turn_id": "c63e1ce2-a451-4164-b061-e853a885143d",
+      "seq": 8,
+      "tool_calls": 2,
+      "llm_calls": 1,
+      "input_tokens": 100,
+      "output_tokens": 20,
+      "cost_usd": 8e-05,
+      "latency_ms": 29,
+      "model": "gemini-3.5-flash-lite"
+     }
+    }
+   ]
+  },
+  {
+   "name": "dishes",
+   "said": "any paneer from there under 100?",
+   "events": [
+    {
+     "event": "turn.started",
+     "data": {
+      "turn_id": "2f142ae2-fce4-4b14-ab5a-20440d2eee58",
+      "seq": 1,
+      "session_id": "6e24eaed-56fc-4c11-8852-7367bce8ac83"
+     }
+    },
+    {
+     "event": "tool.started",
+     "data": {
+      "turn_id": "2f142ae2-fce4-4b14-ab5a-20440d2eee58",
+      "seq": 2,
+      "call_id": "15c79a1701c5",
+      "name": "view_cart",
+      "args": {}
+     }
+    },
+    {
+     "event": "tool.finished",
+     "data": {
+      "turn_id": "2f142ae2-fce4-4b14-ab5a-20440d2eee58",
+      "seq": 3,
+      "call_id": "15c79a1701c5",
+      "ok": true,
+      "summary": "The cart is empty",
+      "latency_ms": 11
+     }
+    },
+    {
+     "event": "tool.started",
+     "data": {
+      "turn_id": "2f142ae2-fce4-4b14-ab5a-20440d2eee58",
+      "seq": 4,
+      "call_id": "44758c407b39",
+      "name": "get_menu",
+      "args": {
+       "restaurant_id": "R017",
+       "query": "paneer"
+      }
+     }
+    },
+    {
+     "event": "tool.finished",
+     "data": {
+      "turn_id": "2f142ae2-fce4-4b14-ab5a-20440d2eee58",
+      "seq": 5,
+      "call_id": "44758c407b39",
+      "ok": true,
+      "summary": "5 of 5 dishes can be ordered",
+      "latency_ms": 10
+     }
+    },
+    {
+     "event": "tool.started",
+     "data": {
+      "turn_id": "2f142ae2-fce4-4b14-ab5a-20440d2eee58",
+      "seq": 6,
+      "call_id": "558115f9bd87",
+      "name": "get_menu",
+      "args": {
+       "restaurant_id": "R017",
+       "query": "paneer"
+      }
+     }
+    },
+    {
+     "event": "tool.finished",
+     "data": {
+      "turn_id": "2f142ae2-fce4-4b14-ab5a-20440d2eee58",
+      "seq": 7,
+      "call_id": "558115f9bd87",
+      "ok": true,
+      "summary": "5 of 5 dishes can be ordered",
+      "latency_ms": 3
+     }
+    },
+    {
+     "event": "decision",
+     "data": {
+      "turn_id": "2f142ae2-fce4-4b14-ab5a-20440d2eee58",
+      "seq": 8,
+      "kind": "offer",
+      "rule": "P7",
+      "reason": "Dishes exist, but not within the limits."
+     }
+    },
+    {
+     "event": "dishes",
+     "data": {
+      "turn_id": "2f142ae2-fce4-4b14-ab5a-20440d2eee58",
+      "seq": 9,
+      "restaurant": {
+       "id": "R017",
+       "name": "Masala Kitchen 17",
+       "cuisine": "North Indian"
+      },
+      "dishes": [
+       {
+        "id": "D0412",
+        "name": "Kadai Paneer (Special)",
+        "veg_type": "veg",
+        "spice_level": 3,
+        "price": 228,
+        "rating": 4.6,
+        "eta_minutes": 33
+       },
+       {
+        "id": "D0417",
+        "name": "Paneer Butter Masala (Combo)",
+        "veg_type": "veg",
+        "spice_level": 2,
+        "price": 286,
+        "rating": 4.1,
+        "eta_minutes": 41
+       }
+      ]
+     }
+    },
+    {
+     "event": "text.delta",
+     "data": {
+      "turn_id": "2f142ae2-fce4-4b14-ab5a-20440d2eee58",
+      "seq": 10,
+      "text": "There is paneer in Pune, but not within your limits. How about Kadai Paneer (Special) from Masala Kitchen 17 (₹228) or Paneer Butter Masala (Combo) from Masala Kitchen 17 (₹286)?"
+     }
+    },
+    {
+     "event": "suggestions",
+     "data": {
+      "turn_id": "2f142ae2-fce4-4b14-ab5a-20440d2eee58",
+      "seq": 11,
+      "chips": [
+       {
+        "label": "Kadai Paneer (Special)",
+        "message": "Kadai Paneer (Special)"
+       },
+       {
+        "label": "Paneer Butter Masala (Combo)",
+        "message": "Paneer Butter Masala (Combo)"
+       }
+      ]
+     }
+    },
+    {
+     "event": "turn.finished",
+     "data": {
+      "turn_id": "2f142ae2-fce4-4b14-ab5a-20440d2eee58",
+      "seq": 12,
+      "tool_calls": 3,
+      "llm_calls": 1,
+      "input_tokens": 100,
+      "output_tokens": 20,
+      "cost_usd": 8e-05,
+      "latency_ms": 35,
+      "model": "gemini-3.5-flash-lite"
+     }
+    }
+   ]
+  }
+ ],
+ "cart": {
+  "cart_id": "9c83dfe3-e94a-47a1-a1dc-ee23b117a36e",
+  "restaurant": {
+   "id": "R017",
+   "name": "Masala Kitchen 17",
+   "city": "Pune",
+   "cuisine": "North Indian",
+   "summary": "North Indian restaurant in Pune",
+   "rating": 4.7,
+   "is_open": true,
+   "open_hours": "10:00-23:00",
+   "travel_minutes": 23
+  },
+  "items": [
+   {
+    "dish_id": "D0412",
+    "name": "Kadai Paneer (Special)",
+    "quantity": 2,
+    "unit_price": 228,
+    "line_total": 456,
+    "veg_type": "veg",
+    "jain_friendly": false,
+    "spice_level": 3,
+    "allergens": [
+     "dairy"
+    ],
+    "prep_minutes": 10,
+    "blocked_reasons": []
+   }
+  ],
+  "subtotal": 456,
+  "discount": 0,
+  "total": 456,
+  "currency": "INR",
+  "budget": 250,
+  "eta_minutes": 33,
+  "delivery_address": {
+   "address_line": "12, 100 Feet Road",
+   "locality": "Kothrud",
+   "city": "Pune"
+  },
+  "warnings": [
+   {
+    "code": "OVER_BUDGET",
+    "message": "Total ₹456 exceeds the user's budget ₹250."
+   },
+   {
+    "code": "UNVERIFIED_ALLERGEN",
+    "message": "The menu data does not track sesame, so no dish can be confirmed free of it."
+   }
+  ]
+ },
+ "saved": {
+  "session_id": "6e24eaed-56fc-4c11-8852-7367bce8ac83",
+  "messages": [
+   {
+    "role": "user",
+    "content": "paneer biryani",
+    "created_at": "2026-12-24T06:20:45.238725Z",
+    "trace": null
+   },
+   {
+    "role": "assistant",
+    "content": "There is no paneer biryani available in Pune right now. How about Kadai Paneer (Special) from Masala Kitchen 17 (₹228), Paneer Butter Masala (Combo) from Masala Kitchen 17 (₹286) or Chilli Paneer (Combo) from Grill Cafe 59 (₹184)?",
+    "created_at": "2026-12-24T06:20:45.238725Z",
+    "trace": {
+     "usage": {
+      "model": "gemini-3.5-flash-lite",
+      "cost_usd": 8e-05,
+      "llm_calls": 1,
+      "latency_ms": 138,
+      "tool_calls": 4,
+      "input_tokens": 100,
+      "output_tokens": 20
+     },
+     "events": [
+      {
+       "data": {
+        "args": {},
+        "name": "view_cart",
+        "call_id": "86a741b10567"
+       },
+       "event": "tool.started"
+      },
+      {
+       "data": {
+        "ok": true,
+        "call_id": "86a741b10567",
+        "summary": "The cart is empty",
+        "latency_ms": 49
+       },
+       "event": "tool.finished"
+      },
+      {
+       "data": {
+        "args": {
+         "limit": 10,
+         "query": "paneer biryani"
+        },
+        "name": "search_restaurants",
+        "call_id": "f2b64f9f4d18"
+       },
+       "event": "tool.started"
+      },
+      {
+       "data": {
+        "ok": true,
+        "call_id": "f2b64f9f4d18",
+        "summary": "0 of 0 matching restaurants",
+        "latency_ms": 24
+       },
+       "event": "tool.finished"
+      },
+      {
+       "data": {
+        "args": {
+         "limit": 10,
+         "query": "biryani"
+        },
+        "name": "search_restaurants",
+        "call_id": "704cd038f1f0"
+       },
+       "event": "tool.started"
+      },
+      {
+       "data": {
+        "ok": true,
+        "call_id": "704cd038f1f0",
+        "summary": "0 of 0 matching restaurants",
+        "latency_ms": 9
+       },
+       "event": "tool.finished"
+      },
+      {
+       "data": {
+        "args": {
+         "limit": 10,
+         "query": "paneer"
+        },
+        "name": "search_restaurants",
+        "call_id": "6da8e86efeec"
+       },
+       "event": "tool.started"
+      },
+      {
+       "data": {
+        "ok": true,
+        "call_id": "6da8e86efeec",
+        "summary": "9 of 9 matching restaurants",
+        "latency_ms": 11
+       },
+       "event": "tool.finished"
+      },
+      {
+       "data": {
+        "kind": "offer",
+        "rule": "P7",
+        "reason": "Nothing on the menus matches."
+       },
+       "event": "decision"
+      },
+      {
+       "data": {
+        "rows": [
+         {
+          "dish": {
+           "id": "D0412",
+           "name": "Kadai Paneer (Special)",
+           "price": 228,
+           "rating": 4.6,
+           "veg_type": "veg",
+           "spice_level": 3
+          },
+          "restaurant": {
+           "id": "R017",
+           "name": "Masala Kitchen 17",
+           "cuisine": "North Indian"
+          },
+          "eta_minutes": 33
+         },
+         {
+          "dish": {
+           "id": "D0417",
+           "name": "Paneer Butter Masala (Combo)",
+           "price": 286,
+           "rating": 4.1,
+           "veg_type": "veg",
+           "spice_level": 2
+          },
+          "restaurant": {
+           "id": "R017",
+           "name": "Masala Kitchen 17",
+           "cuisine": "North Indian"
+          },
+          "eta_minutes": 41
+         },
+         {
+          "dish": {
+           "id": "D1462",
+           "name": "Chilli Paneer (Combo)",
+           "price": 184,
+           "rating": 4.5,
+           "veg_type": "veg",
+           "spice_level": 4
+          },
+          "restaurant": {
+           "id": "R059",
+           "name": "Grill Cafe 59",
+           "cuisine": "Chinese"
+          },
+          "eta_minutes": 28
+         }
+        ]
+       },
+       "event": "comparison"
+      },
+      {
+       "data": {
+        "chips": [
+         {
+          "label": "Kadai Paneer (Special)",
+          "message": "Kadai Paneer (Special)"
+         },
+         {
+          "label": "Paneer Butter Masala (Combo)",
+          "message": "Paneer Butter Masala (Combo)"
+         },
+         {
+          "label": "Chilli Paneer (Combo)",
+          "message": "Chilli Paneer (Combo)"
+         }
+        ]
+       },
+       "event": "suggestions"
+      }
+     ]
+    }
+   },
+   {
+    "role": "user",
+    "content": "2 Kadai Paneer (Special)",
+    "created_at": "2026-12-24T06:20:45.305783Z",
+    "trace": null
+   },
+   {
+    "role": "assistant",
+    "content": "Here is your order from Masala Kitchen 17: 2 x Kadai Paneer (Special). Total ₹456, about 33 minutes, to your saved address. Total ₹456 exceeds your budget ₹250. The menu data does not track sesame, so no dish can be confirmed free of it. So I will ask once more before I order. Shall I place it?",
+    "created_at": "2026-12-24T06:20:45.305783Z",
+    "trace": {
+     "usage": {
+      "model": "gemini-3.5-flash-lite",
+      "cost_usd": 8e-05,
+      "llm_calls": 1,
+      "latency_ms": 58,
+      "tool_calls": 3,
+      "input_tokens": 100,
+      "output_tokens": 20
+     },
+     "events": [
+      {
+       "data": {
+        "args": {},
+        "name": "view_cart",
+        "call_id": "4bca3e4fc6c1"
+       },
+       "event": "tool.started"
+      },
+      {
+       "data": {
+        "ok": true,
+        "call_id": "4bca3e4fc6c1",
+        "summary": "The cart is empty",
+        "latency_ms": 12
+       },
+       "event": "tool.finished"
+      },
+      {
+       "data": {
+        "args": {
+         "mode": "set",
+         "dish_id": "D0412",
+         "quantity": 2,
+         "exclude_allergens": []
+        },
+        "name": "add_to_cart",
+        "call_id": "d44b05fab6b4"
+       },
+       "event": "tool.started"
+      },
+      {
+       "data": {
+        "ok": true,
+        "call_id": "d44b05fab6b4",
+        "summary": "2 in the cart, ₹456",
+        "latency_ms": 20
+       },
+       "event": "tool.finished"
+      },
+      {
+       "data": {
+        "kind": "act",
+        "rule": "P8",
+        "reason": "The user chose an offered dish."
+       },
+       "event": "decision"
+      },
+      {
+       "data": {
+        "args": {},
+        "name": "preview_order",
+        "call_id": "d874728ffd87"
+       },
+       "event": "tool.started"
+      },
+      {
+       "data": {
+        "ok": true,
+        "call_id": "d874728ffd87",
+        "summary": "₹456, 33 minutes",
+        "latency_ms": 16
+       },
+       "event": "tool.finished"
+      },
+      {
+       "data": {
+        "preview": {
+         "cart": {
+          "items": [
+           {
+            "name": "Kadai Paneer (Special)",
+            "dish_id": "D0412",
+            "quantity": 2,
+            "veg_type": "veg",
+            "allergens": [
+             "dairy"
+            ],
+            "line_total": 456,
+            "unit_price": 228,
+            "spice_level": 3,
+            "prep_minutes": 10,
+            "jain_friendly": false,
+            "blocked_reasons": []
+           }
+          ],
+          "total": 456,
+          "budget": 250,
+          "cart_id": "9c83dfe3-e94a-47a1-a1dc-ee23b117a36e",
+          "currency": "INR",
+          "discount": 0,
+          "subtotal": 456,
+          "warnings": [
+           {
+            "code": "OVER_BUDGET",
+            "message": "Total ₹456 exceeds the user's budget ₹250."
+           },
+           {
+            "code": "UNVERIFIED_ALLERGEN",
+            "message": "The menu data does not track sesame, so no dish can be confirmed free of it."
+           }
+          ],
+          "restaurant": {
+           "id": "R017",
+           "city": "Pune",
+           "name": "Masala Kitchen 17",
+           "rating": 4.7,
+           "cuisine": "North Indian",
+           "is_open": true,
+           "summary": "North Indian restaurant in Pune",
+           "open_hours": "10:00-23:00",
+           "travel_minutes": 23
+          },
+          "eta_minutes": 33,
+          "delivery_address": {
+           "city": "Pune",
+           "locality": "Kothrud",
+           "address_line": "12, 100 Feet Road"
+          }
+         },
+         "stage": 1,
+         "total": 456,
+         "message": "Nothing is ordered yet. Show the user this preview. Only if they say yes, call place_order with confirmation_id conf_ef350d1b2cba5fcd1d480d85.",
+         "reasons": [
+          {
+           "code": "OVER_BUDGET",
+           "message": "Total ₹456 exceeds the user's budget ₹250."
+          },
+          {
+           "code": "UNVERIFIED_ALLERGEN",
+           "message": "The menu data does not track sesame, so no dish can be confirmed free of it."
+          }
+         ],
+         "expires_at": "2026-12-24T06:30:45.291476Z",
+         "eta_minutes": 33,
+         "payment_note": "Demo: no real payment is taken.",
+         "payment_method": "pay_on_delivery",
+         "confirmation_id": "conf_ef350d1b2cba5fcd1d480d85",
+         "delivery_address": {
+          "city": "Pune",
+          "locality": "Kothrud",
+          "address_line": "12, 100 Feet Road"
+         },
+         "needs_second_confirmation": true
+        }
+       },
+       "event": "preview"
+      },
+      {
+       "data": {
+        "chips": [
+         {
+          "label": "Something cheaper",
+          "message": "Swap it for something cheaper"
+         },
+         {
+          "label": "Less spicy",
+          "message": "Swap it for something less spicy"
+         }
+        ]
+       },
+       "event": "suggestions"
+      }
+     ]
+    }
+   },
+   {
+    "role": "user",
+    "content": "yes",
+    "created_at": "2026-12-24T06:20:45.354273Z",
+    "trace": null
+   },
+   {
+    "role": "assistant",
+    "content": "Nothing is ordered yet. Total ₹456 exceeds your budget ₹250. The menu data does not track sesame, so no dish can be confirmed free of it. Do you still want to order?",
+    "created_at": "2026-12-24T06:20:45.354273Z",
+    "trace": {
+     "usage": {
+      "model": null,
+      "cost_usd": 0.0,
+      "llm_calls": 0,
+      "latency_ms": 33,
+      "tool_calls": 2,
+      "input_tokens": 0,
+      "output_tokens": 0
+     },
+     "events": [
+      {
+       "data": {
+        "args": {},
+        "name": "view_cart",
+        "call_id": "62d337854497"
+       },
+       "event": "tool.started"
+      },
+      {
+       "data": {
+        "ok": true,
+        "call_id": "62d337854497",
+        "summary": "2 in the cart, ₹456",
+        "latency_ms": 13
+       },
+       "event": "tool.finished"
+      },
+      {
+       "data": {
+        "kind": "confirm",
+        "rule": "CONFIRM",
+        "reason": "The user approved this preview."
+       },
+       "event": "decision"
+      },
+      {
+       "data": {
+        "args": {
+         "confirmation_id": "conf_ef350d1b2cba5fcd1d480d85"
+        },
+        "name": "place_order",
+        "call_id": "cb94fbc21b7c"
+       },
+       "event": "tool.started"
+      },
+      {
+       "data": {
+        "ok": true,
+        "call_id": "cb94fbc21b7c",
+        "summary": "Not placed: ask once more",
+        "latency_ms": 14
+       },
+       "event": "tool.finished"
+      },
+      {
+       "data": {
+        "preview": {
+         "cart": {
+          "items": [
+           {
+            "name": "Kadai Paneer (Special)",
+            "dish_id": "D0412",
+            "quantity": 2,
+            "veg_type": "veg",
+            "allergens": [
+             "dairy"
+            ],
+            "line_total": 456,
+            "unit_price": 228,
+            "spice_level": 3,
+            "prep_minutes": 10,
+            "jain_friendly": false,
+            "blocked_reasons": []
+           }
+          ],
+          "total": 456,
+          "budget": 250,
+          "cart_id": "9c83dfe3-e94a-47a1-a1dc-ee23b117a36e",
+          "currency": "INR",
+          "discount": 0,
+          "subtotal": 456,
+          "warnings": [
+           {
+            "code": "OVER_BUDGET",
+            "message": "Total ₹456 exceeds the user's budget ₹250."
+           },
+           {
+            "code": "UNVERIFIED_ALLERGEN",
+            "message": "The menu data does not track sesame, so no dish can be confirmed free of it."
+           }
+          ],
+          "restaurant": {
+           "id": "R017",
+           "city": "Pune",
+           "name": "Masala Kitchen 17",
+           "rating": 4.7,
+           "cuisine": "North Indian",
+           "is_open": true,
+           "summary": "North Indian restaurant in Pune",
+           "open_hours": "10:00-23:00",
+           "travel_minutes": 23
+          },
+          "eta_minutes": 33,
+          "delivery_address": {
+           "city": "Pune",
+           "locality": "Kothrud",
+           "address_line": "12, 100 Feet Road"
+          }
+         },
+         "stage": 2,
+         "total": 456,
+         "message": "Nothing is ordered yet. Total ₹456 exceeds your budget ₹250. The menu data does not track sesame, so no dish can be confirmed free of it. Do you still want to order?",
+         "reasons": [
+          {
+           "code": "OVER_BUDGET",
+           "message": "Total ₹456 exceeds the user's budget ₹250."
+          },
+          {
+           "code": "UNVERIFIED_ALLERGEN",
+           "message": "The menu data does not track sesame, so no dish can be confirmed free of it."
+          }
+         ],
+         "expires_at": "2026-12-24T06:30:45.340932Z",
+         "eta_minutes": 33,
+         "confirmation_id": "conf_0f55f5ca7b1070cd78f7197d",
+         "delivery_address": {
+          "city": "Pune",
+          "locality": "Kothrud",
+          "address_line": "12, 100 Feet Road"
+         },
+         "needs_second_confirmation": false
+        }
+       },
+       "event": "preview"
+      },
+      {
+       "data": {
+        "chips": [
+         {
+          "label": "No, don't order",
+          "message": "no"
+         }
+        ]
+       },
+       "event": "suggestions"
+      }
+     ]
+    }
+   },
+   {
+    "role": "user",
+    "content": "yes",
+    "created_at": "2026-12-24T06:20:45.401776Z",
+    "trace": null
+   },
+   {
+    "role": "assistant",
+    "content": "Your order from Masala Kitchen 17 is placed: 2 x Kadai Paneer (Special) for ₹456. It should take about 33 minutes, and you can cancel until the kitchen starts.",
+    "created_at": "2026-12-24T06:20:45.401776Z",
+    "trace": {
+     "usage": {
+      "model": null,
+      "cost_usd": 0.0,
+      "llm_calls": 0,
+      "latency_ms": 41,
+      "tool_calls": 3,
+      "input_tokens": 0,
+      "output_tokens": 0
+     },
+     "events": [
+      {
+       "data": {
+        "args": {},
+        "name": "view_cart",
+        "call_id": "46927770a1a0"
+       },
+       "event": "tool.started"
+      },
+      {
+       "data": {
+        "ok": true,
+        "call_id": "46927770a1a0",
+        "summary": "2 in the cart, ₹456",
+        "latency_ms": 13
+       },
+       "event": "tool.finished"
+      },
+      {
+       "data": {
+        "kind": "confirm",
+        "rule": "CONFIRM",
+        "reason": "The user approved this preview."
+       },
+       "event": "decision"
+      },
+      {
+       "data": {
+        "args": {
+         "confirmation_id": "conf_0f55f5ca7b1070cd78f7197d"
+        },
+        "name": "place_order",
+        "call_id": "8e16d32676ca"
+       },
+       "event": "tool.started"
+      },
+      {
+       "data": {
+        "ok": true,
+        "call_id": "8e16d32676ca",
+        "summary": "Placed",
+        "latency_ms": 20
+       },
+       "event": "tool.finished"
+      },
+      {
+       "data": {
+        "order": {
+         "id": "ord_1bd1729c0e3b4fb5",
+         "items": [
+          {
+           "name": "Kadai Paneer (Special)",
+           "dish_id": "D0412",
+           "quantity": 2,
+           "line_total": 456,
+           "unit_price": 228
+          }
+         ],
+         "total": 456,
+         "status": "PLACED",
+         "currency": "INR",
+         "discount": 0,
+         "subtotal": 456,
+         "timeline": [
+          {
+           "at": "2026-12-24T06:20:45.379202Z",
+           "status": "PLACED"
+          },
+          {
+           "at": "2026-12-24T06:21:05.379202Z",
+           "status": "ACCEPTED"
+          },
+          {
+           "at": "2026-12-24T06:22:05.379202Z",
+           "status": "PREPARING"
+          },
+          {
+           "at": "2026-12-24T06:22:25.379202Z",
+           "status": "OUT_FOR_DELIVERY"
+          },
+          {
+           "at": "2026-12-24T06:26:15.379202Z",
+           "status": "DELIVERED"
+          }
+         ],
+         "placed_at": "2026-12-24T06:20:45.379202Z",
+         "can_cancel": true,
+         "restaurant": {
+          "id": "R017",
+          "name": "Masala Kitchen 17",
+          "cuisine": "North Indian"
+         },
+         "eta_minutes": 33,
+         "payment_note": "Demo: no real payment is taken.",
+         "cancel_before": "2026-12-24T06:22:05.379202Z",
+         "payment_method": "pay_on_delivery",
+         "simulation_note": "Simulated delivery running at 6x speed: 1 real minute = 6 delivery minutes.",
+         "delivery_address": {
+          "city": "Pune",
+          "locality": "Kothrud",
+          "address_line": "12, 100 Feet Road"
+         },
+         "simulation_speed": 6,
+         "minutes_remaining": 33
+        }
+       },
+       "event": "order.updated"
+      },
+      {
+       "data": {
+        "args": {},
+        "name": "view_cart",
+        "call_id": "f839d0862fd3"
+       },
+       "event": "tool.started"
+      },
+      {
+       "data": {
+        "ok": true,
+        "call_id": "f839d0862fd3",
+        "summary": "The cart is empty",
+        "latency_ms": 2
+       },
+       "event": "tool.finished"
+      },
+      {
+       "data": {
+        "chips": [
+         {
+          "label": "Where is my order?",
+          "message": "Where is my order?"
+         }
+        ]
+       },
+       "event": "suggestions"
+      }
+     ]
+    }
+   },
+   {
+    "role": "user",
+    "content": "Where is my order?",
+    "created_at": "2026-12-24T06:20:45.436080Z",
+    "trace": null
+   },
+   {
+    "role": "assistant",
+    "content": "Your order from Masala Kitchen 17 is placed, and the restaurant will accept it soon. About 33 minutes left.",
+    "created_at": "2026-12-24T06:20:45.436080Z",
+    "trace": {
+     "usage": {
+      "model": "gemini-3.5-flash-lite",
+      "cost_usd": 8e-05,
+      "llm_calls": 1,
+      "latency_ms": 29,
+      "tool_calls": 2,
+      "input_tokens": 100,
+      "output_tokens": 20
+     },
+     "events": [
+      {
+       "data": {
+        "args": {},
+        "name": "view_cart",
+        "call_id": "9dff956a51d1"
+       },
+       "event": "tool.started"
+      },
+      {
+       "data": {
+        "ok": true,
+        "call_id": "9dff956a51d1",
+        "summary": "The cart is empty",
+        "latency_ms": 12
+       },
+       "event": "tool.finished"
+      },
+      {
+       "data": {
+        "args": {},
+        "name": "track_order",
+        "call_id": "d5c00e969dc4"
+       },
+       "event": "tool.started"
+      },
+      {
+       "data": {
+        "ok": true,
+        "call_id": "d5c00e969dc4",
+        "summary": "PLACED",
+        "latency_ms": 9
+       },
+       "event": "tool.finished"
+      },
+      {
+       "data": {
+        "order": {
+         "id": "ord_1bd1729c0e3b4fb5",
+         "items": [
+          {
+           "name": "Kadai Paneer (Special)",
+           "dish_id": "D0412",
+           "quantity": 2,
+           "line_total": 456,
+           "unit_price": 228
+          }
+         ],
+         "total": 456,
+         "status": "PLACED",
+         "currency": "INR",
+         "discount": 0,
+         "subtotal": 456,
+         "timeline": [
+          {
+           "at": "2026-12-24T06:20:45.379202Z",
+           "status": "PLACED"
+          },
+          {
+           "at": "2026-12-24T06:21:05.379202Z",
+           "status": "ACCEPTED"
+          },
+          {
+           "at": "2026-12-24T06:22:05.379202Z",
+           "status": "PREPARING"
+          },
+          {
+           "at": "2026-12-24T06:22:25.379202Z",
+           "status": "OUT_FOR_DELIVERY"
+          },
+          {
+           "at": "2026-12-24T06:26:15.379202Z",
+           "status": "DELIVERED"
+          }
+         ],
+         "placed_at": "2026-12-24T06:20:45.379202Z",
+         "can_cancel": true,
+         "restaurant": {
+          "id": "R017",
+          "name": "Masala Kitchen 17",
+          "cuisine": "North Indian"
+         },
+         "eta_minutes": 33,
+         "payment_note": "Demo: no real payment is taken.",
+         "cancel_before": "2026-12-24T06:22:05.379202Z",
+         "payment_method": "pay_on_delivery",
+         "simulation_note": "Simulated delivery running at 6x speed: 1 real minute = 6 delivery minutes.",
+         "delivery_address": {
+          "city": "Pune",
+          "locality": "Kothrud",
+          "address_line": "12, 100 Feet Road"
+         },
+         "simulation_speed": 6,
+         "minutes_remaining": 33
+        }
+       },
+       "event": "order.updated"
+      }
+     ]
+    }
+   },
+   {
+    "role": "user",
+    "content": "any paneer from there under 100?",
+    "created_at": "2026-12-24T06:20:45.477485Z",
+    "trace": null
+   },
+   {
+    "role": "assistant",
+    "content": "There is paneer in Pune, but not within your limits. How about Kadai Paneer (Special) from Masala Kitchen 17 (₹228) or Paneer Butter Masala (Combo) from Masala Kitchen 17 (₹286)?",
+    "created_at": "2026-12-24T06:20:45.477485Z",
+    "trace": {
+     "usage": {
+      "model": "gemini-3.5-flash-lite",
+      "cost_usd": 8e-05,
+      "llm_calls": 1,
+      "latency_ms": 35,
+      "tool_calls": 3,
+      "input_tokens": 100,
+      "output_tokens": 20
+     },
+     "events": [
+      {
+       "data": {
+        "args": {},
+        "name": "view_cart",
+        "call_id": "15c79a1701c5"
+       },
+       "event": "tool.started"
+      },
+      {
+       "data": {
+        "ok": true,
+        "call_id": "15c79a1701c5",
+        "summary": "The cart is empty",
+        "latency_ms": 11
+       },
+       "event": "tool.finished"
+      },
+      {
+       "data": {
+        "args": {
+         "query": "paneer",
+         "restaurant_id": "R017"
+        },
+        "name": "get_menu",
+        "call_id": "44758c407b39"
+       },
+       "event": "tool.started"
+      },
+      {
+       "data": {
+        "ok": true,
+        "call_id": "44758c407b39",
+        "summary": "5 of 5 dishes can be ordered",
+        "latency_ms": 10
+       },
+       "event": "tool.finished"
+      },
+      {
+       "data": {
+        "args": {
+         "query": "paneer",
+         "restaurant_id": "R017"
+        },
+        "name": "get_menu",
+        "call_id": "558115f9bd87"
+       },
+       "event": "tool.started"
+      },
+      {
+       "data": {
+        "ok": true,
+        "call_id": "558115f9bd87",
+        "summary": "5 of 5 dishes can be ordered",
+        "latency_ms": 3
+       },
+       "event": "tool.finished"
+      },
+      {
+       "data": {
+        "kind": "offer",
+        "rule": "P7",
+        "reason": "Dishes exist, but not within the limits."
+       },
+       "event": "decision"
+      },
+      {
+       "data": {
+        "dishes": [
+         {
+          "id": "D0412",
+          "name": "Kadai Paneer (Special)",
+          "price": 228,
+          "rating": 4.6,
+          "veg_type": "veg",
+          "eta_minutes": 33,
+          "spice_level": 3
+         },
+         {
+          "id": "D0417",
+          "name": "Paneer Butter Masala (Combo)",
+          "price": 286,
+          "rating": 4.1,
+          "veg_type": "veg",
+          "eta_minutes": 41,
+          "spice_level": 2
+         }
+        ],
+        "restaurant": {
+         "id": "R017",
+         "name": "Masala Kitchen 17",
+         "cuisine": "North Indian"
+        }
+       },
+       "event": "dishes"
+      },
+      {
+       "data": {
+        "chips": [
+         {
+          "label": "Kadai Paneer (Special)",
+          "message": "Kadai Paneer (Special)"
+         },
+         {
+          "label": "Paneer Butter Masala (Combo)",
+          "message": "Paneer Butter Masala (Combo)"
+         }
+        ]
+       },
+       "event": "suggestions"
+      }
+     ]
+    }
+   }
+  ],
+  "confirmation_id": null,
+  "is_answering": false
+ }
+}

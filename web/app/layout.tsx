@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Geist } from "next/font/google";
 
 import { Frame } from "@/components/frame";
+import { PerUser } from "@/components/per-user";
 import { SessionProvider } from "@/components/session";
 import { firstPaintScript } from "@/lib/first-paint";
 import "./globals.css";
@@ -26,6 +27,8 @@ export const viewport: Viewport = {
   ],
   // Lets the bottom bar keep clear of the line at the bottom of an iPhone.
   viewportFit: "cover",
+  // On Android the page gets shorter when the keyboard opens, so the message stays visible.
+  interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -41,7 +44,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body>
         <SessionProvider>
-          <Frame>{children}</Frame>
+          <PerUser>
+            <Frame>{children}</Frame>
+          </PerUser>
         </SessionProvider>
       </body>
     </html>
