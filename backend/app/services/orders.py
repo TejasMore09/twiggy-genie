@@ -60,6 +60,8 @@ class OrderView(BaseModel):
     subtotal: int
     discount: int
     total: int
+    # The offer that gave the discount.
+    offer_code: str | None
     currency: str = "INR"
     payment_method: PaymentMethod
     payment_note: str = PAYMENT_NOTE
@@ -122,6 +124,7 @@ def _to_view(
         subtotal=order.subtotal_paise // 100,
         discount=order.discount_paise // 100,
         total=order.total_paise // 100,
+        offer_code=order.offer_code,
         payment_method=PaymentMethod(order.payment_method),
         delivery_address=address,
         placed_at=order.placed_at,

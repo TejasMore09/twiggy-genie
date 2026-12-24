@@ -57,16 +57,26 @@ async def preview(state: Turn, runtime: Run) -> Turn:
         text = texts.not_for_you([(name, reason) for _, name, reason in unsafe])
         memory = remember(state, pending=waiting)
         return {"text": texts.sentences(note, text), "memory": memory}
-    limit = {"max_total": state["limit"]} if state["limit"] else {}
+    wanted: dict[str, Any] = {
+        "max_total": state["limit"],
+        "offer_code": state.get("offer_code"),
+        "payment_method": state["memory"].payment_method,
+    }
+    given = {name: value for name, value in wanted.items() if value is not None}
     try:
-        view = await runtime.context.shop.call("preview_order", **limit)
+        view = await runtime.context.shop.call("preview_order", **given)
     except ServiceError as error:
         return {"text": texts.sentences(note, texts.problem(error))}
+    if "offer_code" in given:
+        note = texts.sentences(note, texts.offer_changed(view["cart"]))
+        await runtime.context.emit("cart.updated", {"cart": view["cart"]})
     await runtime.context.emit("preview", {"preview": view | {"stage": 1}})
     unknown = texts.cannot_track_what(parse_allergens(avoid)[1])
     waiting = Pending(waiting=Waiting.ORDER, confirmation_id=view["confirmation_id"])
     return {
         "text": texts.sentences(note, unknown, "" if note == texts.SAY_YES else texts.SHALL_I),
+        # With the offer that was just used, so that it is not suggested again.
+        "cart": view["cart"],
         "memory": remember(state, pending=waiting),
     }
 
@@ -92,12 +102,18 @@ async def confirm(state: Turn, runtime: Run) -> Turn:
             "next": "respond",
             "text": texts.placed(result),
             "memory": remember(
-                state, placed=confirmation_id, about_order=True, diet=None, max_total=None
+                state,
+                placed=confirmation_id,
+                about_order=True,
+                diet=None,
+                max_total=None,
+                payment_method=None,
             ),
         }
     # Approved, but this order needs a second yes. The same card is shown with the new id.
     cart = state["cart"]
-    again = {name: result[name] for name in ("confirmation_id", "expires_at", "total", "reasons")}
+    fields = ("confirmation_id", "expires_at", "total", "reasons", "payment_method")
+    again = {name: result[name] for name in fields}
     kept = {name: cart[name] for name in ("eta_minutes", "delivery_address")}
     second = {"stage": 2, "needs_second_confirmation": False, "message": texts.ASK_AGAIN}
     await emit("preview", {"preview": {"cart": cart} | again | kept | second})

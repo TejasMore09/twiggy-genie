@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, create_model
 
 from app.config import Settings
 from app.db.engine import Database
+from app.domain.vocabulary import PaymentMethod
 from app.identity import require_user_id
 from app.services import cart, catalog, checkout, orders
 from app.services.cart import CartChange, CartView
@@ -84,8 +85,23 @@ def create_tools(database: Database, settings: Settings) -> list[Tool]:
             Rupees | None,
             Field(description="The most the user said they want to pay for the whole order."),
         ] = None,
+        offer_code: Annotated[
+            str | None,
+            Field(
+                max_length=40,
+                description="From available_offers in the cart. Only if the user wants the "
+                "offer. 'none' takes an offer off again.",
+            ),
+        ] = None,
+        payment_method: Annotated[
+            PaymentMethod | None,
+            Field(description="Only a label. Leave out for the way the user prefers."),
+        ] = None,
     ) -> PreviewView:
-        return await checkout.preview_order(database, require_user_id(), max_total)
+        user_id = require_user_id()
+        return await checkout.preview_order(
+            database, user_id, max_total, payment_method, offer_code
+        )
 
     async def place_order(
         confirmation_id: Annotated[
@@ -137,7 +153,8 @@ def create_tools(database: Database, settings: Settings) -> list[Tool]:
             WRITE,
             "Check the cart and get a confirmation id for place_order. This does not order "
             "anything. Show the user the dishes, the total, the delivery time and the address, "
-            "and wait for their yes.",
+            "and wait for their yes. If the cart lists available_offers, tell the user about them: "
+            "an offer is only used if the user chooses it.",
         ),
         make_tool(
             place_order,

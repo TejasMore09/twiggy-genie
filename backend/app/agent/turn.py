@@ -13,6 +13,7 @@ from app.agent.llm.client import LlmTurn
 from app.agent.lookup import Option
 from app.agent.policy import Decision
 from app.agent.state import ChatState
+from app.domain.vocabulary import PaymentMethod
 
 # In `shop` and in `chat`.
 MAX_MODEL_CALLS = 3
@@ -22,6 +23,8 @@ class Button(BaseModel):
     """Pressed instead of typing. Without an id it only asks for the preview."""
 
     confirmation_id: str | None = None
+    # Chosen on the checkout page.
+    payment_method: PaymentMethod | None = None
 
 
 @dataclass(frozen=True)
@@ -49,6 +52,8 @@ class Turn(TypedDict, total=False):
     decision: Decision
     choice: Option
     replace_cart: bool
+    # The offer to use in the preview, or "none" to take it off.
+    offer_code: str
     # A "yes" that comes after the order was placed.
     is_late_yes: bool
     # Said before the main text, such as what Genie assumed.

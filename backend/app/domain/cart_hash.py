@@ -17,6 +17,8 @@ class CartSnapshot:
     restaurant_id: str
     # Dish id, quantity and the price of one in paise.
     lines: list[tuple[str, int, int]]
+    # The offer the user chose, and what it gives.
+    offer_code: str | None
     discount_paise: int
     address_line: str
     locality: str

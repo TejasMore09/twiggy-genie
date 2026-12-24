@@ -147,8 +147,8 @@ class Visitor:
             self._stage.models.meanings[message] = meaning
         return await self._send(message, message)
 
-    async def press(self, confirmation_id: str | None) -> Turn:
-        return await self._send("", Button(confirmation_id=confirmation_id))
+    async def press(self, confirmation_id: str | None, **more: Any) -> Turn:
+        return await self._send("", Button(confirmation_id=confirmation_id, **more))
 
     async def _send(self, sent: str, message: str | Button) -> Turn:
         self.events = []

@@ -16,10 +16,11 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 
 from app.db.engine import Database
-from app.db.models import Dish, Profile, Restaurant
+from app.db.models import Dish, Offer, Profile, Restaurant
 from app.domain.eta import distance_km, eta_minutes, travel_minutes
 from app.domain.guardrails import EatingRules, blocks, main_reasons, unverified_message
 from app.domain.menu_search import base_name, correct_spelling, same_name, words
+from app.domain.offers import title
 from app.domain.places import Place
 from app.domain.vocabulary import City, Diet, VegType
 from app.services.errors import RestaurantNotFoundError
@@ -75,6 +76,7 @@ class Filters(BaseModel):
             description="Avoided in addition to the allergens in the user's profile.",
         ),
     ] = []
+    has_offer: Annotated[bool, Field(description="Only restaurants with an offer.")] = False
     include_closed: bool = False
 
     @model_validator(mode="after")
@@ -124,6 +126,15 @@ class DishView(BaseModel):
     blocked_reasons: list[Notice]
 
 
+class OfferView(BaseModel):
+    """A discount that a restaurant has. It applies only if the user chooses it."""
+
+    code: str
+    title: str
+    # The dishes together have to cost at least this much.
+    min_total: int
+
+
 class RestaurantView(BaseModel):
     id: str
     name: str
@@ -136,6 +147,7 @@ class RestaurantView(BaseModel):
     # Both are None if the restaurant is in another city.
     distance_km: float | None
     travel_minutes: int | None
+    offer: OfferView | None
 
 
 class FoundRestaurant(RestaurantView):
@@ -190,7 +202,7 @@ class MenuResult(BaseModel):
 
 
 @dataclass(frozen=True)
-class Offer:
+class Listing:
     """One dish at one restaurant, as this user sees it."""
 
     restaurant: Restaurant
@@ -262,14 +274,14 @@ def food_problems(dish: Dish, rules: EatingRules) -> list[Notice]:
     return [Notice(code=block.code, message=block.message) for block in blocks(dish, rules)]
 
 
-def _offers(
+def _listings(
     restaurant: Restaurant, dishes: Iterable[Dish], profile: Profile, rules: EatingRules
-) -> list[Offer]:
+) -> list[Listing]:
     travel = travel_to(restaurant, profile)
     distance = _distance(restaurant, profile)
     not_available = restaurant_problems(restaurant, profile)
     return [
-        Offer(
+        Listing(
             restaurant,
             dish,
             None if travel is None else eta_minutes([dish.prep_minutes], travel),
@@ -279,6 +291,14 @@ def _offers(
         )
         for dish in dishes
     ]
+
+
+def offer_fields(offer: Offer) -> dict[str, Any]:
+    return {
+        "code": offer.code,
+        "title": title(offer),
+        "min_total": offer.min_total_paise // 100,
+    }
 
 
 def restaurant_fields(restaurant: Restaurant, profile: Profile) -> dict[str, Any]:
@@ -294,6 +314,7 @@ def restaurant_fields(restaurant: Restaurant, profile: Profile) -> dict[str, Any
         "open_hours": restaurant.open_hours,
         "distance_km": _distance(restaurant, profile),
         "travel_minutes": travel_to(restaurant, profile),
+        "offer": offer_fields(restaurant.offer) if restaurant.offer else None,
     }
 
 
@@ -307,48 +328,50 @@ def _constraints(profile: Profile, rules: EatingRules, city: City) -> Constraint
     )
 
 
-def _find_words(offers: list[Offer], query: str) -> tuple[list[Offer], frozenset[str]]:
-    """The offers that contain every word, and the words after spelling correction."""
-    if named := [offer for offer in offers if same_name(query, offer.restaurant.name)]:
+def _find_words(listings: list[Listing], query: str) -> tuple[list[Listing], frozenset[str]]:
+    """The listings that contain every word, and the words after spelling correction."""
+    if named := [listing for listing in listings if same_name(query, listing.restaurant.name)]:
         return named, frozenset()
     menu_words = {
-        offer.dish.id: words(offer.dish.name) | words(offer.restaurant.cuisine) for offer in offers
+        listing.dish.id: words(listing.dish.name) | words(listing.restaurant.cuisine)
+        for listing in listings
     }
     wanted = correct_spelling(words(query), frozenset().union(*menu_words.values()))
-    return [offer for offer in offers if wanted <= menu_words[offer.dish.id]], wanted
+    return [listing for listing in listings if wanted <= menu_words[listing.dish.id]], wanted
 
 
-def within_limits(offer: Offer, data: Filters) -> bool:
-    dish = offer.dish
+def within_limits(listing: Listing, data: Filters) -> bool:
+    dish = listing.dish
     return (
         (not data.veg_only or dish.veg_type == VegType.VEG)
-        and (data.max_price is None or offer.price <= data.max_price)
-        and (data.min_rating is None or float(offer.restaurant.rating) >= data.min_rating)
+        and (not data.has_offer or listing.restaurant.offer is not None)
+        and (data.max_price is None or listing.price <= data.max_price)
+        and (data.min_rating is None or float(listing.restaurant.rating) >= data.min_rating)
         and (
             data.max_eta_minutes is None
-            or (offer.eta is not None and offer.eta <= data.max_eta_minutes)
+            or (listing.eta is not None and listing.eta <= data.max_eta_minutes)
         )
         and (data.min_spice is None or dish.spice_level >= data.min_spice)
         and (data.max_spice is None or dish.spice_level <= data.max_spice)
-        and (not isinstance(data, BrowseInput) or _within_browse_limits(offer, data))
+        and (not isinstance(data, BrowseInput) or _within_browse_limits(listing, data))
     )
 
 
-def _within_browse_limits(offer: Offer, data: BrowseInput) -> bool:
-    return (not data.jain_only or offer.dish.jain_friendly) and (
+def _within_browse_limits(listing: Listing, data: BrowseInput) -> bool:
+    return (not data.jain_only or listing.dish.jain_friendly) and (
         data.max_distance_km is None
-        or (offer.distance_km is not None and offer.distance_km <= data.max_distance_km)
+        or (listing.distance_km is not None and listing.distance_km <= data.max_distance_km)
     )
 
 
-def _blocked_matches(blocked: list[Offer]) -> BlockedMatches | None:
+def _blocked_matches(blocked: list[Listing]) -> BlockedMatches | None:
     if not blocked:
         return None
-    names = Counter(base_name(offer.dish.name) for offer in blocked)
+    names = Counter(base_name(listing.dish.name) for listing in blocked)
     return BlockedMatches(
         count=len(blocked),
         examples=[name for name, _ in names.most_common(3)],
-        reasons=main_reasons([n.message for n in offer.not_allowed] for offer in blocked)[:3],
+        reasons=main_reasons([n.message for n in listing.not_allowed] for listing in blocked)[:3],
     )
 
 
@@ -363,57 +386,57 @@ class _Ranking:
         self.wanted = wanted
         self.budget_paise = budget_paise
 
-    def _fit(self, offer: Offer) -> SortKey:
+    def _fit(self, listing: Listing) -> SortKey:
         """Lower is better: within the usual budget, then the closest name."""
-        over = self.budget_paise is not None and offer.dish.price_paise > self.budget_paise
+        over = self.budget_paise is not None and listing.dish.price_paise > self.budget_paise
         # "masala dosa" should find Masala Dosa before Mysore Masala Dosa.
-        extra = len(words(base_name(offer.dish.name)) - self.wanted) if self.wanted else 0
+        extra = len(words(base_name(listing.dish.name)) - self.wanted) if self.wanted else 0
         return over, extra
 
-    def dish(self, offer: Offer) -> SortKey:
-        rating, price, eta = -offer.dish.rating, offer.price, offer.eta or 0
+    def dish(self, listing: Listing) -> SortKey:
+        rating, price, eta = -listing.dish.rating, listing.price, listing.eta or 0
         first: dict[str, SortKey] = {
-            "relevance": self._fit(offer),
+            "relevance": self._fit(listing),
             "rating": (),
             "price": (price,),
             "eta": (eta,),
-            "distance": self._fit(offer),
+            "distance": self._fit(listing),
         }
         # The id comes last, so equal dishes are always in the same order.
-        return (*first[self.sort], rating, price, offer.dish.id)
+        return (*first[self.sort], rating, price, listing.dish.id)
 
-    def restaurant(self, offers: list[Offer]) -> SortKey:
-        """`offers` are one restaurant's matches, best first."""
-        restaurant = offers[0].restaurant
+    def restaurant(self, listings: list[Listing]) -> SortKey:
+        """`listings` are one restaurant's matches, best first."""
+        restaurant = listings[0].restaurant
         first: dict[str, SortKey] = {
-            "relevance": self._fit(offers[0]),
+            "relevance": self._fit(listings[0]),
             "rating": (),
-            "price": (offers[0].price,),
-            "eta": (offers[0].eta or 0,),
-            "distance": (offers[0].distance_km or 0,),
+            "price": (listings[0].price,),
+            "eta": (listings[0].eta or 0,),
+            "distance": (listings[0].distance_km or 0,),
         }
-        eta = min(offer.eta or 0 for offer in offers)
+        eta = min(listing.eta or 0 for listing in listings)
         closed = not restaurant.is_open
         return (closed, *first[self.sort], -restaurant.rating, eta, restaurant.id)
 
 
-def _varied(offers: list[Offer]) -> list[Offer]:
+def _varied(listings: list[Listing]) -> list[Listing]:
     """The best few, showing different dishes before other sizes of the same dish."""
     seen: set[str] = set()
-    different: list[Offer] = []
-    repeated: list[Offer] = []
-    for offer in offers:
-        name = base_name(offer.dish.name)
-        (repeated if name in seen else different).append(offer)
+    different: list[Listing] = []
+    repeated: list[Listing] = []
+    for listing in listings:
+        name = base_name(listing.dish.name)
+        (repeated if name in seen else different).append(listing)
         seen.add(name)
     return (different + repeated)[:MAX_DISHES_PER_RESTAURANT]
 
 
 def _why_nothing(
     city: City,
-    named: list[Offer],
-    open_now: list[Offer],
-    allowed: list[Offer],
+    named: list[Listing],
+    open_now: list[Listing],
+    allowed: list[Listing],
 ) -> str:
     """The first step that left nothing. Without a reason, assistants invent one."""
     if not named:
@@ -425,8 +448,8 @@ def _why_nothing(
             f"{len(open_now)} dishes in {city} match, but the user's diet or allergens rule out "
             "all of them. See blocked_matches."
         )
-    cheapest = min(offer.price for offer in allowed)
-    etas = [offer.eta for offer in allowed if offer.eta is not None]
+    cheapest = min(listing.price for listing in allowed)
+    etas = [listing.eta for listing in allowed if listing.eta is not None]
     soonest = f" and the soonest takes {min(etas)} minutes" if etas else ""
     return (
         f"{len(allowed)} dishes in {city} are safe for the user, but none fits all the limits. "
@@ -443,14 +466,14 @@ class CityMenu:
     restaurants: dict[str, Restaurant]
     dishes: list[Dish]
 
-    def offers(self, rules: EatingRules) -> list[Offer]:
+    def listings(self, rules: EatingRules) -> list[Listing]:
         menus: dict[str, list[Dish]] = {restaurant_id: [] for restaurant_id in self.restaurants}
         for dish in self.dishes:
             menus[dish.restaurant_id].append(dish)
         return [
-            offer
+            listing
             for restaurant_id, menu in menus.items()
-            for offer in _offers(self.restaurants[restaurant_id], menu, self.profile, rules)
+            for listing in _listings(self.restaurants[restaurant_id], menu, self.profile, rules)
         ]
 
 
@@ -465,15 +488,15 @@ async def load_city(database: Database, user_id: UUID, city: City | None = None)
         return CityMenu(profile, city, restaurants, list(dishes))
 
 
-def find_named(offers: list[Offer], data: Filters) -> tuple[list[Offer], frozenset[str]]:
-    """The offers with this cuisine and these words, and the words after spelling correction."""
+def find_named(listings: list[Listing], data: Filters) -> tuple[list[Listing], frozenset[str]]:
+    """The listings with this cuisine and these words, and the words after spelling correction."""
     if data.cuisine:
-        served = {offer.restaurant.id: words(offer.restaurant.cuisine) for offer in offers}
+        served = {listing.restaurant.id: words(listing.restaurant.cuisine) for listing in listings}
         cuisine = correct_spelling(words(data.cuisine), frozenset().union(*served.values()))
-        offers = [offer for offer in offers if cuisine <= served[offer.restaurant.id]]
+        listings = [listing for listing in listings if cuisine <= served[listing.restaurant.id]]
     if data.query and data.query.strip():
-        return _find_words(offers, data.query)
-    return offers, frozenset()
+        return _find_words(listings, data.query)
+    return listings, frozenset()
 
 
 async def search_restaurants(
@@ -483,15 +506,15 @@ async def search_restaurants(
     menu = await load_city(database, user_id, data.city)
     profile, city, restaurants = menu.profile, menu.city, menu.restaurants
     rules = eating_rules(profile).also_avoiding(data.exclude_allergens)
-    named, wanted = find_named(menu.offers(rules), data)
-    open_now = [offer for offer in named if data.include_closed or offer.restaurant.is_open]
-    allowed = [offer for offer in open_now if not offer.not_allowed]
-    matches = [offer for offer in allowed if within_limits(offer, data)]
+    named, wanted = find_named(menu.listings(rules), data)
+    open_now = [listing for listing in named if data.include_closed or listing.restaurant.is_open]
+    allowed = [listing for listing in open_now if not listing.not_allowed]
+    matches = [listing for listing in allowed if within_limits(listing, data)]
 
     ranking = _Ranking(data.sort, wanted, profile.budget_paise)
-    by_restaurant: dict[str, list[Offer]] = {}
-    for offer in sorted(matches, key=ranking.dish):
-        by_restaurant.setdefault(offer.restaurant.id, []).append(offer)
+    by_restaurant: dict[str, list[Listing]] = {}
+    for listing in sorted(matches, key=ranking.dish):
+        by_restaurant.setdefault(listing.restaurant.id, []).append(listing)
     ranked = sorted(by_restaurant.values(), key=ranking.restaurant)
 
     warnings = unverified_warnings(rules)
@@ -499,16 +522,18 @@ async def search_restaurants(
         message = f"The user's address is in {profile.city}. Nothing from {city} can be ordered."
         warnings.append(Notice(code="OUT_OF_DELIVERY_AREA", message=message))
     nothing, cut_off = not matches, len(ranked) > data.limit
-    still_there = [offers[0].restaurant for offers in ranked] if cut_off else restaurants.values()
+    still_there = (
+        [listings[0].restaurant for listings in ranked] if cut_off else restaurants.values()
+    )
     return SearchResult(
         restaurants=[
             FoundRestaurant(
-                **restaurant_fields(offers[0].restaurant, profile),
-                eta_minutes=min((o.eta for o in offers if o.eta is not None), default=None),
-                matching_dish_count=len(offers),
-                matching_dishes=[offer.view() for offer in _varied(offers)],
+                **restaurant_fields(listings[0].restaurant, profile),
+                eta_minutes=min((o.eta for o in listings if o.eta is not None), default=None),
+                matching_dish_count=len(listings),
+                matching_dishes=[listing.view() for listing in _varied(listings)],
             )
-            for offers in ranked[: data.limit]
+            for listings in ranked[: data.limit]
         ],
         total_restaurants=len(ranked),
         constraints_applied=_constraints(profile, rules, city),
@@ -517,7 +542,7 @@ async def search_restaurants(
         available_cuisines=sorted({row.cuisine for row in still_there if row.is_open})
         if nothing or cut_off
         else None,
-        blocked_matches=_blocked_matches([offer for offer in open_now if offer.not_allowed]),
+        blocked_matches=_blocked_matches([listing for listing in open_now if listing.not_allowed]),
     )
 
 
@@ -539,11 +564,11 @@ async def get_menu(
         dishes = await session.scalars(
             select(Dish).where(Dish.restaurant_id == restaurant_id).order_by(Dish.id)
         )
-        offers = _offers(restaurant, dishes, profile, rules := eating_rules(profile))
+        listings = _listings(restaurant, dishes, profile, rules := eating_rules(profile))
 
     if query and query.strip():
-        offers, _ = _find_words(offers, query)
-    views = [offer.view() for offer in offers]
+        listings, _ = _find_words(listings, query)
+    views = [listing.view() for listing in listings]
     return MenuResult(
         restaurant=RestaurantView(**restaurant_fields(restaurant, profile)),
         dishes=[view for view in views if view.orderable or not orderable_only],

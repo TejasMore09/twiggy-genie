@@ -14,6 +14,7 @@ SNAPSHOT = CartSnapshot(
     cart_id="cart",
     restaurant_id="R001",
     lines=[("D0001", 2, 34300), ("D0002", 1, 20000)],
+    offer_code=None,
     discount_paise=0,
     address_line="12 MG Road",
     locality="Indiranagar",
@@ -32,6 +33,7 @@ CHANGES: list[dict[str, Any]] = [
     # The same dishes and numbers, but the quantities are the other way round.
     {"lines": [("D0001", 1, 34300), ("D0002", 2, 20000)]},
     {"discount_paise": 100},
+    {"offer_code": "TWIGGY001"},
     {"address_line": "13 MG Road"},
     {"locality": "Koramangala"},
     {"city": "Pune"},

@@ -354,8 +354,53 @@
         "title": "CartLine",
         "type": "object"
       },
+      "CartOffer": {
+        "properties": {
+          "applies": {
+            "title": "Applies",
+            "type": "boolean"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "discount": {
+            "title": "Discount",
+            "type": "integer"
+          },
+          "min_total": {
+            "title": "Min Total",
+            "type": "integer"
+          },
+          "missing_amount": {
+            "title": "Missing Amount",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "title",
+          "min_total",
+          "applies",
+          "missing_amount",
+          "discount"
+        ],
+        "title": "CartOffer",
+        "type": "object"
+      },
       "CartView": {
         "properties": {
+          "available_offers": {
+            "items": {
+              "$ref": "#/components/schemas/CartOffer"
+            },
+            "title": "Available Offers",
+            "type": "array"
+          },
           "budget": {
             "anyOf": [
               {
@@ -409,6 +454,16 @@
             "title": "Items",
             "type": "array"
           },
+          "offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CartOffer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "restaurant": {
             "anyOf": [
               {
@@ -442,6 +497,8 @@
           "subtotal",
           "discount",
           "total",
+          "offer",
+          "available_offers",
           "budget",
           "eta_minutes",
           "delivery_address",
@@ -499,6 +556,16 @@
               }
             ],
             "title": "Message"
+          },
+          "payment_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethod"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "session_id": {
             "anyOf": [
@@ -921,6 +988,16 @@
             "title": "Name",
             "type": "string"
           },
+          "offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OfferView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "open_hours": {
             "title": "Open Hours",
             "type": "string"
@@ -956,6 +1033,7 @@
           "open_hours",
           "distance_km",
           "travel_minutes",
+          "offer",
           "eta_minutes",
           "matching_dish_count",
           "matching_dishes"
@@ -999,6 +1077,13 @@
             "title": "Greeting",
             "type": "string"
           },
+          "offers": {
+            "items": {
+              "$ref": "#/components/schemas/RestaurantView"
+            },
+            "title": "Offers",
+            "type": "array"
+          },
           "suggestion": {
             "anyOf": [
               {
@@ -1015,7 +1100,8 @@
           "greeting",
           "suggestion",
           "chips",
-          "cuisines"
+          "cuisines",
+          "offers"
         ],
         "title": "HomeView",
         "type": "object"
@@ -1154,6 +1240,52 @@
           "message"
         ],
         "title": "Notice",
+        "type": "object"
+      },
+      "OfferChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "OfferChoice",
+        "type": "object"
+      },
+      "OfferView": {
+        "description": "A discount that a restaurant has. It applies only if the user chooses it.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "min_total": {
+            "title": "Min Total",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "title",
+          "min_total"
+        ],
+        "title": "OfferView",
         "type": "object"
       },
       "OrderLine": {
@@ -1319,6 +1451,17 @@
             ],
             "title": "Minutes Remaining"
           },
+          "offer_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Code"
+          },
           "payment_method": {
             "$ref": "#/components/schemas/PaymentMethod"
           },
@@ -1370,6 +1513,7 @@
           "subtotal",
           "discount",
           "total",
+          "offer_code",
           "payment_method",
           "delivery_address",
           "placed_at",
@@ -1581,6 +1725,16 @@
             "title": "Name",
             "type": "string"
           },
+          "offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OfferView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "open_hours": {
             "title": "Open Hours",
             "type": "string"
@@ -1615,7 +1769,8 @@
           "is_open",
           "open_hours",
           "distance_km",
-          "travel_minutes"
+          "travel_minutes",
+          "offer"
         ],
         "title": "RestaurantView",
         "type": "object"
@@ -2297,6 +2452,48 @@
         ]
       }
     },
+    "/api/cart/offer": {
+      "put": {
+        "description": "Use one of the offers that the cart lists, or none.",
+        "operationId": "set_offer_api_cart_offer_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CartView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Offer",
+        "tags": [
+          "cart"
+        ]
+      }
+    },
     "/api/chat": {
       "post": {
         "operationId": "chat_api_chat_post",
@@ -2926,6 +3123,18 @@
               "maxItems": 20,
               "title": "Exclude Allergens",
               "type": "array"
+            }
+          },
+          {
+            "description": "Only restaurants with an offer.",
+            "in": "query",
+            "name": "has_offer",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only restaurants with an offer.",
+              "title": "Has Offer",
+              "type": "boolean"
             }
           },
           {

@@ -250,6 +250,32 @@ async def test_a_stated_limit_is_a_hard_limit(shop: Shop) -> None:
 # --- Where and when -----------------------------------------------------------------------
 
 
+async def test_an_offer_is_used_only_when_asked_for(shop: Shop) -> None:
+    async with shop() as shopper:
+        found = await shopper.call("search_restaurants", has_offer=True, limit=10)
+        place = found["restaurants"][0]
+        offer, dish = place["offer"], place["matching_dishes"][0]
+        quantity = -(-offer["min_total"] // dish["price"])
+        await shopper.call("add_to_cart", dish_id=dish["id"], quantity=quantity)
+
+        without = await shopper.call("preview_order")
+        assert without["total"] == quantity * dish["price"]
+        assert [row["code"] for row in without["cart"]["available_offers"]] == [offer["code"]]
+        used = await shopper.call("preview_order", offer_code=offer["code"])
+        discount = used["cart"]["discount"]
+        assert 0 < discount <= without["total"] // 2
+        assert used["total"] == without["total"] - discount
+        # The first preview showed another price, so its id orders nothing any more.
+        assert await shopper.refused("place_order", confirmation_id=without["confirmation_id"]) == (
+            "CART_CHANGED"
+        )
+        placed = await shopper.order(used["confirmation_id"])
+        if placed["status"] == "reconfirmation_required":
+            placed = await shopper.order(placed["confirmation_id"])
+    assert (placed["order"]["total"], placed["order"]["discount"]) == (used["total"], discount)
+    assert placed["order"]["offer_code"] == offer["code"]
+
+
 async def test_closed_restaurant(shop: Shop) -> None:
     dish = find("Bengaluru", lambda _: True, is_open=False)
     async with shop() as shopper:

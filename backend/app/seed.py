@@ -1,4 +1,4 @@
-"""Load the restaurants and dishes from data/ into the database.
+"""Load the restaurants and dishes from data/, and our own offers, into the database.
 
     uv run python -m app.seed
 
@@ -7,6 +7,8 @@ if any row is invalid nothing is written.
 """
 
 import asyncio
+from collections.abc import Iterable
+from dataclasses import asdict
 from decimal import Decimal
 from pathlib import Path
 from typing import Annotated, Any
@@ -18,9 +20,10 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.config import REPO_ROOT, MigrationSettings
 from app.db.engine import create_engine
-from app.db.models import Dish, Restaurant
+from app.db.models import Dish, Offer, Restaurant
 from app.domain.lifecycle import PREPARING_AFTER_MINUTES
 from app.domain.menu_data import complete_allergens, has_unexpected_text
+from app.domain.offers import code_of, offer_of
 from app.domain.vocabulary import Allergen, City, VegType
 
 DATA_DIR = REPO_ROOT / "data"
@@ -84,14 +87,26 @@ def load_rows(data_dir: Path = DATA_DIR) -> tuple[list[dict[str, Any]], list[dic
     return [r.to_row() for r in restaurants], [d.to_row() for d in dishes]
 
 
+def offer_rows(restaurant_ids: Iterable[str]) -> list[dict[str, Any]]:
+    """These are ours. The provided files have none."""
+    return [
+        {"code": code_of(restaurant_id), "restaurant_id": restaurant_id} | asdict(offer)
+        for restaurant_id in restaurant_ids
+        if (offer := offer_of(restaurant_id))
+    ]
+
+
 async def upsert(
-    connection: AsyncConnection, model: type[Restaurant | Dish], rows: list[dict[str, Any]]
+    connection: AsyncConnection,
+    model: type[Restaurant | Dish | Offer],
+    rows: list[dict[str, Any]],
+    key: str = "id",
 ) -> None:
     statement = insert(model)
-    new = {name: statement.excluded[name] for name in rows[0] if name != "id"}
+    new = {name: statement.excluded[name] for name in rows[0] if name != key}
     changed = or_(*(getattr(model, name).is_distinct_from(value) for name, value in new.items()))
     await connection.execute(
-        statement.on_conflict_do_update(index_elements=["id"], set_=new, where=changed), rows
+        statement.on_conflict_do_update(index_elements=[key], set_=new, where=changed), rows
     )
 
 
@@ -99,7 +114,9 @@ async def seed(connection: AsyncConnection) -> None:
     restaurants, dishes = load_rows()
     await upsert(connection, Restaurant, restaurants)
     await upsert(connection, Dish, dishes)
-    print(f"Seeded {len(restaurants)} restaurants and {len(dishes)} dishes")
+    offers = offer_rows(restaurant["id"] for restaurant in restaurants)
+    await upsert(connection, Offer, offers, key="code")
+    print(f"Seeded {len(restaurants)} restaurants, {len(dishes)} dishes and {len(offers)} offers")
 
 
 async def main() -> None:

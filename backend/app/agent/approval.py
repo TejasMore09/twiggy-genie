@@ -55,7 +55,8 @@ CANCEL = re.compile(r"\bcancel(led|ling)?\b|\bradd\b")
 NOT = frozenset("not dont nahi nahin mat never without नहीं मत".split())
 
 
-def _plain(message: str) -> str:
+def plain(message: str) -> str:
+    """Lower case, without punctuation. Only the question mark and the thumbs stay."""
     text = unicodedata.normalize("NFKC", message).casefold()
     # "don't" is one word, and a skin tone does not change what a thumb says.
     text = re.sub(r"['\u2019\U0001f3fb-\U0001f3ff\ufe0f]", "", text)
@@ -77,33 +78,33 @@ def _only(text: str, clear: frozenset[str], phrases: tuple[str, ...], rest: froz
 
 
 def is_yes(message: str) -> bool:
-    return _only(_plain(message), YES, YES_PHRASES, POLITE)
+    return _only(plain(message), YES, YES_PHRASES, POLITE)
 
 
 def is_no(message: str) -> bool:
     """Less strict than a yes, because after a no nothing happens."""
-    text = _plain(message)
+    text = plain(message)
     return text == "👎" or (not is_yes(message) and _only(text, NO, NO_PHRASES, WITH_NO))
 
 
 def is_thanks(message: str) -> bool:
     """Only thanks. "Thanks, where is my order?" is a question."""
-    return _only(_plain(message), THANKS, (), WITH_THANKS)
+    return _only(plain(message), THANKS, (), WITH_THANKS)
 
 
 def begins_with_yes(message: str) -> bool:
     """For "yes, and make it three". Enough to change a cart, never enough to order."""
-    first, *_ = [*_plain(message).split(), ""]
+    first, *_ = [*plain(message).split(), ""]
     return first in YES
 
 
 def wants_checkout(message: str) -> bool:
     """With no preview open, this shows one. It never orders."""
     phrases = (*YES_PHRASES, "check out")
-    return _only(_plain(message), frozenset({"checkout"}), phrases, POLITE)
+    return _only(plain(message), frozenset({"checkout"}), phrases, POLITE)
 
 
 def asks_to_cancel(message: str) -> bool:
     """The user's own word, so that no order is cancelled because a model misread a message."""
-    text = _plain(message)
+    text = plain(message)
     return bool(CANCEL.search(text)) and "?" not in text and not NOT & set(text.split())

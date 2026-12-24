@@ -3,7 +3,7 @@
     uv run python -m scripts.check_live --api https://API_HOST --web https://WEB_HOST
 
 It needs no secrets. The tokens come from the public test token endpoint, so every run creates
-four test users, and one account with a made-up email, which it deletes again. The conversation
+five test users, and one account with a made-up email, which it deletes again. The conversation
 with Genie uses about six calls of the free models.
 """
 
@@ -160,6 +160,36 @@ async def say(
     return events, arrivals[-1] - arrivals[0] if arrivals else 0.0
 
 
+async def check_checkout(http: httpx2.AsyncClient, web: str, api: str) -> bool:
+    """What the checkout page does: choose an offer and a way to pay, look, and confirm. No model
+    takes part."""
+    profile = {"diet": "veg", "allergens": [], "city": "Bengaluru"}
+    token = (await http.post(f"{api}/api/eval/token", json=profile)).json().get("token", "")
+    http.headers["Authorization"] = f"Bearer {token}"
+    try:
+        # The same two dosas for 544 rupees as above.
+        dosas = {"dish_id": "D2114", "quantity": 2}
+        cart = (await http.post(f"{web}/api/cart/items", json=dosas)).json()
+        [offer] = cart["available_offers"]
+        await http.put(f"{web}/api/cart/offer", json={"code": offer["code"]})
+        look = {"action": "preview", "payment_method": "upi_demo"}
+        shown, _ = await say(http, web, look)
+        confirm = {
+            "action": "confirm",
+            "confirmation_id": shown["preview"]["preview"]["confirmation_id"],
+            "session_id": shown["turn.started"]["session_id"],
+        }
+        done, _ = await say(http, web, confirm)
+    except (KeyError, ValueError) as error:
+        return report("Checkout with an offer", False, repr(error))
+    finally:
+        del http.headers["Authorization"]
+    order = done.get("order.updated", {}).get("order", {})
+    paid = [order.get(name) for name in ("subtotal", "discount", "total", "payment_method")]
+    passed = cart["total"] == 544 and paid == [544, 75, 469, "upi_demo"]
+    return report("Checkout with an offer", passed, f"{offer['title']}: {paid}")
+
+
 async def check_genie(http: httpx2.AsyncClient, web: str, api: str) -> bool:
     """A conversation through the web app: order, edit, swap, confirm. It uses real models."""
     profile = {"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 2000}
@@ -287,6 +317,7 @@ async def main(api: str, web: str) -> bool:
             await check_status(http, "Web app reaches the API", "GET", f"{web}/healthz", 200),
             await check_account(web, api),
             await check_home(http, web, api),
+            await check_checkout(http, web, api),
             await check_genie(http, web, api),
         ]
     return all(results)

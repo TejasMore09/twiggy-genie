@@ -87,6 +87,16 @@ class CartChangedError(ServiceError):
     code = "CART_CHANGED"
 
 
+class OfferNotFoundError(ServiceError):
+    code = "OFFER_NOT_FOUND"
+
+
+class OfferNotApplicableError(ServiceError):
+    """The offer exists, but the cart is too small for it."""
+
+    code = "OFFER_NOT_APPLICABLE"
+
+
 class MaxTotalExceededError(ServiceError):
     code = "MAX_TOTAL_EXCEEDED"
 

@@ -168,6 +168,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cart/offer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Offer
+         * @description Use one of the offers that the cart lists, or none.
+         */
+        put: operations["set_offer_api_cart_offer_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chat": {
         parameters: {
             query?: never;
@@ -625,8 +645,25 @@ export interface components {
             unit_price: number;
             veg_type: components["schemas"]["VegType"];
         };
+        /** CartOffer */
+        CartOffer: {
+            /** Applies */
+            applies: boolean;
+            /** Code */
+            code: string;
+            /** Discount */
+            discount: number;
+            /** Min Total */
+            min_total: number;
+            /** Missing Amount */
+            missing_amount: number;
+            /** Title */
+            title: string;
+        };
         /** CartView */
         CartView: {
+            /** Available Offers */
+            available_offers: components["schemas"]["CartOffer"][];
             /** Budget */
             budget: number | null;
             /** Cart Id */
@@ -643,6 +680,7 @@ export interface components {
             eta_minutes: number | null;
             /** Items */
             items: components["schemas"]["CartLine"][];
+            offer: components["schemas"]["CartOffer"] | null;
             restaurant: components["schemas"]["RestaurantView"] | null;
             /** Subtotal */
             subtotal: number;
@@ -667,6 +705,7 @@ export interface components {
             gemini_only: boolean;
             /** Message */
             message?: string | null;
+            payment_method?: components["schemas"]["PaymentMethod"] | null;
             /** Session Id */
             session_id?: string | null;
         };
@@ -819,6 +858,7 @@ export interface components {
             matching_dishes: components["schemas"]["DishView"][];
             /** Name */
             name: string;
+            offer: components["schemas"]["OfferView"] | null;
             /** Open Hours */
             open_hours: string;
             /** Rating */
@@ -842,6 +882,8 @@ export interface components {
             day_part: components["schemas"]["DayPart"];
             /** Greeting */
             greeting: string;
+            /** Offers */
+            offers: components["schemas"]["RestaurantView"][];
             suggestion: components["schemas"]["Suggestion"] | null;
         };
         /** LoginInput */
@@ -903,6 +945,23 @@ export interface components {
             code: string;
             /** Message */
             message: string;
+        };
+        /** OfferChoice */
+        OfferChoice: {
+            /** Code */
+            code: string | null;
+        };
+        /**
+         * OfferView
+         * @description A discount that a restaurant has. It applies only if the user chooses it.
+         */
+        OfferView: {
+            /** Code */
+            code: string;
+            /** Min Total */
+            min_total: number;
+            /** Title */
+            title: string;
         };
         /** OrderLine */
         OrderLine: {
@@ -970,6 +1029,8 @@ export interface components {
             items: components["schemas"]["OrderLine"][];
             /** Minutes Remaining */
             minutes_remaining: number | null;
+            /** Offer Code */
+            offer_code: string | null;
             payment_method: components["schemas"]["PaymentMethod"];
             /**
              * Payment Note
@@ -1068,6 +1129,7 @@ export interface components {
             is_open: boolean;
             /** Name */
             name: string;
+            offer: components["schemas"]["OfferView"] | null;
             /** Open Hours */
             open_hours: string;
             /** Rating */
@@ -1512,6 +1574,39 @@ export interface operations {
             };
         };
     };
+    set_offer_api_cart_offer_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfferChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CartView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     chat_api_chat_post: {
         parameters: {
             query?: never;
@@ -1845,6 +1940,8 @@ export interface operations {
                 max_spice?: number | null;
                 /** @description Avoided in addition to the allergens in the user's profile. */
                 exclude_allergens?: string[];
+                /** @description Only restaurants with an offer. */
+                has_offer?: boolean;
                 include_closed?: boolean;
                 jain_only?: boolean;
                 max_distance_km?: number | null;

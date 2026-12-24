@@ -54,6 +54,7 @@ FOUND = SearchResult(
             open_hours="08:00-23:00",
             distance_km=2.1,
             travel_minutes=15,
+            offer=None,
             eta_minutes=30,
             matching_dish_count=1,
             matching_dishes=[

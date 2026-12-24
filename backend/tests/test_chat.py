@@ -286,9 +286,12 @@ async def test_dishes_of_one_restaurant_are_a_list() -> None:
 def test_chips_for_a_preview_offer_only_what_can_change() -> None:
     now = ChatState(pending=Pending(waiting=Waiting.ORDER))
 
+    offers: list[dict[str, Any]] = []
+
     def labels(*lines: tuple[int, int]) -> list[str]:
         items = [{"quantity": quantity, "spice_level": spice} for quantity, spice in lines]
-        return [chip.label for chip in chips(now, {"items": items}, swaps)]
+        cart = {"items": items, "available_offers": offers}
+        return [chip.label for chip in chips(now, cart, swaps)]
 
     swaps = set(Swap)
     assert labels((1, 3)) == ["Make it two", "Something cheaper", "Less spicy"]
@@ -298,6 +301,11 @@ def test_chips_for_a_preview_offer_only_what_can_change() -> None:
     assert labels((1, 3)) == ["Make it two", "Less spicy"]
     swaps = set()
     assert labels((2, 3)) == []
+    offers = [{"title": "₹40 off", "applies": False}]
+    assert labels((2, 3)) == []
+    offers, swaps = [{"title": "₹40 off", "applies": True}], set(Swap)
+    assert labels((1, 3)) == ["Use ₹40 off", "Make it two", "Something cheaper"]
+    assert labels((1, 3), (1, 3)) == ["Use ₹40 off"]
 
 
 async def test_chips_belong_to_what_was_asked(site: Site) -> None:
@@ -309,7 +317,7 @@ async def test_chips_belong_to_what_was_asked(site: Site) -> None:
     first = labels(await person.say("a masala dosa", **DOSA))
     assert first == ["Make it two", "Something cheaper", "Less spicy"]
     more = await person.say("make it two", action="edit", edit="quantity", quantity=2)
-    assert labels(more) == ["Something cheaper", "Less spicy"]
+    assert labels(more) == ["Use 25% off up to ₹120", "Something cheaper", "Less spicy"]
     dessert = await person.say("a dessert", action="order", cuisine="dessert")
     assert labels(dessert) == ["Start a new cart", "Keep my cart"]
     assert not {"dishes", "comparison"} & set(names(dessert))
@@ -489,6 +497,9 @@ async def test_a_shutdown_lets_running_turns_end_but_not_for_ever(
         {"message": "yes", "confirmation_id": "conf_1"},
         {"action": "confirm"},
         {"action": "preview", "confirmation_id": "conf_1"},
+        {"action": "preview", "payment_method": "card"},
+        {"action": "confirm", "confirmation_id": "conf_1", "payment_method": "upi_demo"},
+        {"message": "hi", "payment_method": "upi_demo"},
         {"action": "order"},
         {"action": "confirm", "confirmation_id": "x" * 101},
         {"message": "hi", "session_id": "1"},

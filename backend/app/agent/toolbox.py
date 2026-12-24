@@ -193,7 +193,10 @@ def describe_options(options: Iterable[Option]) -> str:
 
 
 def _place(restaurant: Mapping[str, Any]) -> dict[str, Any]:
-    return {name: restaurant[name] for name in ("id", "name", "cuisine", "rating")}
+    place = {name: restaurant[name] for name in ("id", "name", "cuisine", "rating")}
+    if offer := restaurant["offer"]:
+        place["offer"] = f"{offer['title']} from ₹{offer['min_total']}"
+    return place
 
 
 def _dish(dish: Mapping[str, Any]) -> dict[str, Any]:

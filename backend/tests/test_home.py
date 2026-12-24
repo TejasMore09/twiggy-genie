@@ -25,6 +25,7 @@ CHIPS: dict[str, FilterValues] = {
     "Veg dishes": {"veg_only": True},
     "Jain": {"jain_only": True},
     "Low spice": {"max_spice": 1},
+    "With an offer": {"has_offer": True},
 }
 
 

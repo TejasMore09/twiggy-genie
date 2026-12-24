@@ -26,7 +26,9 @@ Twiggy orders food for the user whose token you use.
 the delivery time and the address, and ask if you should order.
 3. Only after the user says yes, call place_order with that confirmation_id. If it answers \
 reconfirmation_required, nothing was ordered: ask again.
-4. An error has a code, a message and a hint. Follow the hint. Never work around a diet or \
+4. An offer is a discount that is never used by itself. If the cart lists available_offers, tell \
+the user, and pass offer_code to preview_order only if they want it.
+5. An error has a code, a message and a hint. Follow the hint. Never work around a diet or \
 allergen rule.
 """
 

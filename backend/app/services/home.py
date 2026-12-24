@@ -8,9 +8,19 @@ from pydantic import BaseModel
 from app.db.engine import Database
 from app.domain.day_part import DayPart, day_part
 from app.domain.vocabulary import Diet
-from app.services.catalog import BrowseInput, Offer, find_named, load_city, within_limits
+from app.services.catalog import (
+    BrowseInput,
+    Listing,
+    RestaurantView,
+    find_named,
+    load_city,
+    restaurant_fields,
+    within_limits,
+)
 from app.services.clock import utc_now
 from app.services.profiles import eating_rules
+
+MAX_OFFERS = 6
 
 type FilterValues = dict[str, bool | int | float | str]
 
@@ -41,6 +51,8 @@ class HomeView(BaseModel):
     suggestion: Suggestion | None
     chips: list[Chip]
     cuisines: list[CuisineView]
+    # The best rated open places with an offer, where the user can eat something.
+    offers: list[RestaurantView]
 
 
 GREETINGS = {
@@ -58,6 +70,7 @@ CHIPS: list[tuple[str, FilterValues]] = [
     ("Veg dishes", {"veg_only": True}),
     ("Jain", {"jain_only": True}),
     ("Low spice", {"max_spice": 1}),
+    ("With an offer", {"has_offer": True}),
 ]
 # For these diets the chip would change nothing.
 ALWAYS_VEG = {Diet.VEG, Diet.JAIN}
@@ -95,44 +108,53 @@ SUGGESTIONS: dict[DayPart, list[tuple[str, FilterValues]]] = {
 }
 
 
-def _count(offers: list[Offer], filters: FilterValues) -> int:
-    """How many restaurants this search would show. `offers` can all be ordered now."""
+def _count(listings: list[Listing], filters: FilterValues) -> int:
+    """How many restaurants this search would show. `listings` can all be ordered now."""
     data = BrowseInput.model_validate(filters)
-    named, _ = find_named(offers, data)
-    return len({offer.restaurant.id for offer in named if within_limits(offer, data)})
+    named, _ = find_named(listings, data)
+    return len({listing.restaurant.id for listing in named if within_limits(listing, data)})
 
 
 async def get_home(database: Database, user_id: UUID) -> HomeView:
     menu = await load_city(database, user_id)
     rules = eating_rules(menu.profile)
-    offers = [
-        offer for offer in menu.offers(rules) if not offer.not_allowed and not offer.not_available
+    listings = [
+        listing
+        for listing in menu.listings(rules)
+        if not listing.not_allowed and not listing.not_available
     ]
     part = day_part(utc_now())
     ideas = (
         Suggestion(label=label, message=label)
         for label, filters in SUGGESTIONS[part]
-        if _count(offers, filters)
+        if _count(listings, filters)
     )
     chips = [
         Chip(label=label, filters=filters)
         for label, filters in CHIPS
-        if _count(offers, filters)
+        if _count(listings, filters)
         and not ("veg_only" in filters and rules.diet in ALWAYS_VEG)
         and not ("jain_only" in filters and rules.diet is Diet.JAIN)
     ]
-    names = sorted({offer.restaurant.cuisine for offer in offers})
+    names = sorted({listing.restaurant.cuisine for listing in listings})
     searches: list[tuple[str, FilterValues]] = [(name, {"cuisine": name}) for name in names]
     searches += [(name, {"query": name}) for name in SHORTCUTS]
     cuisines = [
         CuisineView(label=label, filters=filters, restaurant_count=count)
         for label, filters in searches
-        if (count := _count(offers, filters))
+        if (count := _count(listings, filters))
     ]
+    with_offer = {
+        listing.restaurant.id: listing.restaurant
+        for listing in listings
+        if listing.restaurant.offer
+    }
+    best = sorted(with_offer.values(), key=lambda place: (-place.rating, place.id))[:MAX_OFFERS]
     return HomeView(
         day_part=part,
         greeting=GREETINGS[part],
         suggestion=next(ideas, None),
         chips=chips,
         cuisines=cuisines,
+        offers=[RestaurantView(**restaurant_fields(place, menu.profile)) for place in best],
     )

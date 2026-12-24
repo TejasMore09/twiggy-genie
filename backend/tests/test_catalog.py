@@ -12,6 +12,7 @@ import pytest
 
 from app.db.engine import Database
 from app.db.models import User
+from app.domain.offers import offer_of
 from app.domain.places import LOCALITIES
 from app.seed import DATA_DIR
 from app.services.catalog import (
@@ -92,6 +93,7 @@ PASSES: dict[str, Callable[[dict[str, Any], Any], bool]] = {
     "max_spice": lambda dish, limit: dish["spice_level"] <= limit,
     "exclude_allergens": lambda dish, names: not allergens(dish) & set(names),
     "jain_only": lambda dish, _: dish["jain_friendly"],
+    "has_offer": lambda dish, _: offer_of(dish["restaurant_id"]) is not None,
     "max_distance_km": lambda dish, limit: distance(BY_ID[dish["restaurant_id"]]) <= limit,
 }
 
@@ -128,6 +130,7 @@ async def test_random_searches_agree_with_the_provided_files(
         "min_spice": [1, 3, 4],
         "max_spice": [4, 5],
         "exclude_allergens": [["dairy"], ["soy", "gluten"]],
+        "has_offer": [True],
     }
     if is_web:
         # Between two tenths, because the app compares the distance that it shows.

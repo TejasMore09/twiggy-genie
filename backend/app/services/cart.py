@@ -12,27 +12,32 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.engine import Database
-from app.db.models import Cart, CartItem, Dish, Profile, Restaurant
-from app.domain.checkout import Reason, second_confirmation_reasons
+from app.db.models import Cart, CartItem, Dish, Offer, Profile, Restaurant
+from app.domain.checkout import Reason, rupees, second_confirmation_reasons
 from app.domain.eta import eta_minutes
 from app.domain.guardrails import EatingRules
-from app.domain.pricing import Bill, bill
+from app.domain.pricing import Bill, bill, discount_paise, missing_paise
 from app.domain.vocabulary import VegType
 from app.services.catalog import (
     Notice,
+    OfferView,
     RestaurantView,
     food_problems,
+    offer_fields,
     restaurant_fields,
     restaurant_problems,
     travel_to,
 )
 from app.services.errors import (
+    CartEmptyError,
     CartRestaurantConflictError,
     DishNotAllowedError,
     DishNotFoundError,
     DishNotInCartError,
     InvalidArgumentError,
     InvalidQuantityError,
+    OfferNotApplicableError,
+    OfferNotFoundError,
     RestaurantClosedError,
 )
 from app.services.profiles import AllergenWord, eating_rules, load_profile
@@ -101,6 +106,14 @@ class DeliveryAddress(BaseModel):
     city: str
 
 
+class CartOffer(OfferView):
+    # False if the cart is too small. The offer then gives nothing.
+    applies: bool
+    missing_amount: int
+    # What it takes off this cart, or would take off.
+    discount: int
+
+
 class CartView(BaseModel):
     # None until the first dish is added.
     cart_id: UUID | None
@@ -110,6 +123,9 @@ class CartView(BaseModel):
     discount: int
     # What the user pays.
     total: int
+    # The offer the user chose, and the ones they could choose.
+    offer: CartOffer | None
+    available_offers: list[CartOffer]
     currency: str = "INR"
     budget: int | None
     # None for an empty cart, or if the restaurant is in another city.
@@ -200,8 +216,27 @@ class CartContents:
     rules: EatingRules
 
     @property
+    def offer(self) -> Offer | None:
+        """The one the user chose. The database lets a cart point only at its restaurant's."""
+        is_chosen = self.cart is not None and self.cart.offer_code is not None
+        return self.restaurant.offer if self.restaurant and is_chosen else None
+
+    @property
     def bill(self) -> Bill:
-        return bill((item.quantity, dish.price_paise) for item, dish in self.lines)
+        return bill(((item.quantity, dish.price_paise) for item, dish in self.lines), self.offer)
+
+    def _view_offer(self, offer: Offer) -> CartOffer:
+        subtotal, missing = self.bill.subtotal_paise, self.missing_for(offer)
+        return CartOffer(
+            **offer_fields(offer),
+            applies=missing == 0,
+            missing_amount=missing // 100,
+            discount=discount_paise(subtotal, offer) // 100,
+        )
+
+    def missing_for(self, offer: Offer) -> int:
+        """In paise."""
+        return missing_paise(self.bill.subtotal_paise, offer)
 
     @property
     def prep_minutes(self) -> list[int]:
@@ -221,6 +256,7 @@ class CartContents:
     def view(self) -> CartView:
         profile, restaurant = self.profile, self.restaurant
         travel = self.travel
+        there = restaurant.offer if restaurant else None
         warnings: list[Notice] = []
         if restaurant is not None:
             warnings = restaurant_problems(restaurant, profile) + [
@@ -251,6 +287,8 @@ class CartContents:
             subtotal=self.bill.subtotal_paise // 100,
             discount=self.bill.discount_paise // 100,
             total=self.bill.total_paise // 100,
+            offer=self._view_offer(self.offer) if self.offer else None,
+            available_offers=[self._view_offer(there)] if there and not self.offer else [],
             budget=profile.budget_paise // 100 if profile.budget_paise else None,
             eta_minutes=None if travel is None else eta_minutes(self.prep_minutes, travel),
             delivery_address=DeliveryAddress(
@@ -282,6 +320,46 @@ async def view_cart(database: Database, user_id: UUID) -> CartView:
         return (await load_contents(session, profile, eating_rules(profile), cart)).view()
 
 
+def _move_to(cart: Cart, restaurant_id: str | None) -> None:
+    if cart.restaurant_id != restaurant_id:
+        # An offer goes with the cart it was chosen for.
+        cart.offer_code = None
+        cart.restaurant_id = restaurant_id
+
+
+def choose_offer(contents: CartContents, code: str | None) -> None:
+    """The only place where a cart gets an offer, and it takes a user's choice (D7)."""
+    cart, restaurant = contents.cart, contents.restaurant
+    if code is None:
+        if cart is not None:
+            cart.offer_code = None
+        return
+    if cart is None or restaurant is None or not contents.lines:
+        raise CartEmptyError("The cart is empty.", "Add a dish with add_to_cart first.")
+    offer = restaurant.offer
+    if offer is None or offer.code != code.strip().upper():
+        raise OfferNotFoundError(
+            "The restaurant in the cart has no offer with this code.",
+            "Use a code from offer or available_offers in the cart.",
+        )
+    if missing := contents.missing_for(offer):
+        raise OfferNotApplicableError(
+            f"This offer needs {rupees(missing)} more in the cart.",
+            "Add a dish with add_to_cart, or go on without the offer.",
+        )
+    cart.offer_code = offer.code
+
+
+async def set_offer(database: Database, user_id: UUID, code: str | None) -> CartView:
+    """Use an offer, or none."""
+    async with database.for_user(user_id) as session:
+        profile = await load_profile(session, user_id)
+        cart = await active_cart(session, user_id, lock=True)
+        contents = await load_contents(session, profile, eating_rules(profile), cart)
+        choose_offer(contents, code)
+        return contents.view()
+
+
 async def change_cart(database: Database, user_id: UUID, change: CartChange) -> CartView:
     """Add, set, remove or swap one dish. If anything is wrong, the cart stays as it was."""
     async with database.for_user(user_id) as session:
@@ -310,9 +388,9 @@ async def change_cart(database: Database, user_id: UUID, change: CartChange) -> 
                     "Ask the user whether to empty the cart. If they agree, call add_to_cart "
                     "again with replace_cart=true.",
                 )
-            cart.restaurant_id = dish.restaurant_id
+            _move_to(cart, dish.restaurant_id)
         elif not after:
-            cart.restaurant_id = None
+            _move_to(cart, None)
 
         for dish_id, item in items.items():
             if dish_id not in after:

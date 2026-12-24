@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from app.agent.intent import DietName
 from app.agent.lookup import Option
 from app.domain.profile_words import parse_allergens
+from app.domain.vocabulary import PaymentMethod
 
 MAX_UNKNOWN_ALLERGENS = 10
 
@@ -50,6 +51,8 @@ class ChatState(BaseModel):
     # Limits of the request that filled the cart. A swap has to keep them.
     diet: DietName | None = None
     max_total: int | None = None
+    # Chosen for this order. Without it, the one from the profile is used.
+    payment_method: PaymentMethod | None = None
     # The confirmation of the last order, so that a second press of the button is understood.
     placed: str | None = None
     # Genie's last message was about an order that is already placed. A "yes" or an "okay" to

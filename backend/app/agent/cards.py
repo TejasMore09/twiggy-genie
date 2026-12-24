@@ -24,6 +24,8 @@ class Swap(StrEnum):
 
 
 YES, NO = "yes", "no"
+USE_OFFER = "Use the offer"
+MAX_CHIPS = 3
 
 
 async def show_options(emit: Emit, options: Sequence[Option], has_pick: bool = False) -> None:
@@ -87,13 +89,20 @@ def _yes_or_no(yes: str, no: str) -> list[Chip]:
 
 
 def _changes(cart: Mapping[str, Any], swaps: Collection[Swap]) -> list[Chip]:
-    """Only for a single dish. With several, Genie would have to ask which one is meant."""
+    """An offer that would work now, and changes to a single dish. With several dishes, Genie would
+    have to ask which one is meant."""
+    found = [
+        Chip(label=f"Use {offer['title']}", message=USE_OFFER)
+        for offer in cart["available_offers"]
+        if offer["applies"]
+    ]
     if len(cart["items"]) != 1:
-        return []
+        return found
     [line] = cart["items"]
-    found = [Chip(label="Make it two", message="Make it two")] if line["quantity"] == 1 else []
+    if line["quantity"] == 1:
+        found.append(Chip(label="Make it two", message="Make it two"))
     if Swap.CHEAPER in swaps:
         found.append(Chip(label="Something cheaper", message="Swap it for something cheaper"))
     if Swap.LESS_SPICY in swaps:
         found.append(Chip(label="Less spicy", message="Swap it for something less spicy"))
-    return found
+    return found[:MAX_CHIPS]

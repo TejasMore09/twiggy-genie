@@ -27,6 +27,7 @@ from app.agent.intent import (
     is_adding,
 )
 from app.agent.lookup import Option
+from app.agent.offer_step import about_offers, offer_wish
 from app.agent.order_steps import (
     approved_confirmation,
     confirm,
@@ -75,7 +76,8 @@ async def fast_path(state: Turn, runtime: Run) -> Turn:
     chat, message = state["chat"], state["message"]
     if button := state["button"]:
         if button.confirmation_id is None:
-            return {"next": "preview"}
+            chosen = button.payment_method or chat.payment_method
+            return {"next": "preview", "memory": remember(state, payment_method=chosen)}
         if button.confirmation_id == chat.placed:
             return LATE_YES
         return {"next": "preview", "note": texts.OLD_PREVIEW}
@@ -95,6 +97,8 @@ async def fast_path(state: Turn, runtime: Run) -> Turn:
             return {"next": "preview", "note": texts.SAY_YES}
         memory = remember(state, about_order=chat.about_order)
         return {"next": "respond", "text": texts.WELCOME, "memory": memory}
+    if wish := offer_wish(message):
+        return await about_offers(state, runtime, wish)
     if wants_checkout(message) and has_cart:
         return {"next": "preview"}
     return {"next": "interpret"}

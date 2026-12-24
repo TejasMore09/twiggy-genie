@@ -16,6 +16,7 @@ from app.agent.turn import Button
 from app.agent.turns import Event, Turns
 from app.api.dependencies import PRIVATE, AnyUser, DatabaseDep, LimitsDep
 from app.api.streaming import LIVE_STREAM
+from app.domain.vocabulary import PaymentMethod
 from app.services import chats
 from app.services.chats import SavedMessage
 
@@ -40,6 +41,8 @@ class ChatRequest(BaseModel):
     action: Literal["preview", "confirm"] | None = None
     # The preview that the user saw when they pressed Confirm.
     confirmation_id: Annotated[str | None, Field(max_length=100)] = None
+    # Only with the action preview, from the checkout page.
+    payment_method: PaymentMethod | None = None
     # Set by the eval runner, so that it never uses up the last fallback.
     gemini_only: bool = False
 
@@ -49,6 +52,8 @@ class ChatRequest(BaseModel):
             raise ValueError("Send either a message or an action.")
         if (self.action == "confirm") != (self.confirmation_id is not None):
             raise ValueError("Send a confirmation_id with the action confirm, and only then.")
+        if self.payment_method is not None and self.action != "preview":
+            raise ValueError("Send a payment_method only with the action preview.")
         return self
 
 
@@ -76,7 +81,7 @@ async def _start(
     """Runs before the reply begins, so a refusal is an ordinary HTTP error."""
     if body.message is None:
         # Not limited: no model takes part, and ordering must work when they are used up.
-        button = Button(confirmation_id=body.confirmation_id)
+        button = Button(confirmation_id=body.confirmation_id, payment_method=body.payment_method)
         return await turns.start(user_id, button, body.session_id)
     limits.chat_per_user.check(str(user_id))
     return await turns.start(user_id, body.message, body.session_id, body.gemini_only)

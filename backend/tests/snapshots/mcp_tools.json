@@ -150,6 +150,11 @@
           "maxItems": 20,
           "type": "array"
         },
+        "has_offer": {
+          "default": false,
+          "description": "Only restaurants with an offer.",
+          "type": "boolean"
+        },
         "include_closed": {
           "default": false,
           "type": "boolean"
@@ -375,6 +380,16 @@
                 }
               ]
             },
+            "offer": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/OfferView"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "eta_minutes": {
               "anyOf": [
                 {
@@ -406,6 +421,7 @@
             "open_hours",
             "distance_km",
             "travel_minutes",
+            "offer",
             "eta_minutes",
             "matching_dish_count",
             "matching_dishes"
@@ -428,6 +444,27 @@
             "message"
           ],
           "title": "Notice",
+          "type": "object"
+        },
+        "OfferView": {
+          "description": "A discount that a restaurant has. It applies only if the user chooses it.",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "min_total": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "code",
+            "title",
+            "min_total"
+          ],
+          "title": "OfferView",
           "type": "object"
         },
         "VegType": {
@@ -699,6 +736,27 @@
           "title": "Notice",
           "type": "object"
         },
+        "OfferView": {
+          "description": "A discount that a restaurant has. It applies only if the user chooses it.",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "min_total": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "code",
+            "title",
+            "min_total"
+          ],
+          "title": "OfferView",
+          "type": "object"
+        },
         "RestaurantView": {
           "properties": {
             "id": {
@@ -744,6 +802,16 @@
                   "type": "null"
                 }
               ]
+            },
+            "offer": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/OfferView"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
@@ -756,7 +824,8 @@
             "is_open",
             "open_hours",
             "distance_km",
-            "travel_minutes"
+            "travel_minutes",
+            "offer"
           ],
           "title": "RestaurantView",
           "type": "object"
@@ -938,6 +1007,38 @@
           "title": "CartLine",
           "type": "object"
         },
+        "CartOffer": {
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "min_total": {
+              "type": "integer"
+            },
+            "applies": {
+              "type": "boolean"
+            },
+            "missing_amount": {
+              "type": "integer"
+            },
+            "discount": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "code",
+            "title",
+            "min_total",
+            "applies",
+            "missing_amount",
+            "discount"
+          ],
+          "title": "CartOffer",
+          "type": "object"
+        },
         "City": {
           "enum": [
             "Bengaluru",
@@ -987,6 +1088,27 @@
           "title": "Notice",
           "type": "object"
         },
+        "OfferView": {
+          "description": "A discount that a restaurant has. It applies only if the user chooses it.",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "min_total": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "code",
+            "title",
+            "min_total"
+          ],
+          "title": "OfferView",
+          "type": "object"
+        },
         "RestaurantView": {
           "properties": {
             "id": {
@@ -1032,6 +1154,16 @@
                   "type": "null"
                 }
               ]
+            },
+            "offer": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/OfferView"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
@@ -1044,7 +1176,8 @@
             "is_open",
             "open_hours",
             "distance_km",
-            "travel_minutes"
+            "travel_minutes",
+            "offer"
           ],
           "title": "RestaurantView",
           "type": "object"
@@ -1097,6 +1230,22 @@
         "total": {
           "type": "integer"
         },
+        "offer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CartOffer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "available_offers": {
+          "items": {
+            "$ref": "#/$defs/CartOffer"
+          },
+          "type": "array"
+        },
         "currency": {
           "default": "INR",
           "type": "string"
@@ -1138,6 +1287,8 @@
         "subtotal",
         "discount",
         "total",
+        "offer",
+        "available_offers",
         "budget",
         "eta_minutes",
         "delivery_address",
@@ -1221,6 +1372,38 @@
           "title": "CartLine",
           "type": "object"
         },
+        "CartOffer": {
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "min_total": {
+              "type": "integer"
+            },
+            "applies": {
+              "type": "boolean"
+            },
+            "missing_amount": {
+              "type": "integer"
+            },
+            "discount": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "code",
+            "title",
+            "min_total",
+            "applies",
+            "missing_amount",
+            "discount"
+          ],
+          "title": "CartOffer",
+          "type": "object"
+        },
         "City": {
           "enum": [
             "Bengaluru",
@@ -1270,6 +1453,27 @@
           "title": "Notice",
           "type": "object"
         },
+        "OfferView": {
+          "description": "A discount that a restaurant has. It applies only if the user chooses it.",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "min_total": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "code",
+            "title",
+            "min_total"
+          ],
+          "title": "OfferView",
+          "type": "object"
+        },
         "RestaurantView": {
           "properties": {
             "id": {
@@ -1315,6 +1519,16 @@
                   "type": "null"
                 }
               ]
+            },
+            "offer": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/OfferView"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
@@ -1327,7 +1541,8 @@
             "is_open",
             "open_hours",
             "distance_km",
-            "travel_minutes"
+            "travel_minutes",
+            "offer"
           ],
           "title": "RestaurantView",
           "type": "object"
@@ -1380,6 +1595,22 @@
         "total": {
           "type": "integer"
         },
+        "offer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CartOffer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "available_offers": {
+          "items": {
+            "$ref": "#/$defs/CartOffer"
+          },
+          "type": "array"
+        },
         "currency": {
           "default": "INR",
           "type": "string"
@@ -1421,6 +1652,8 @@
         "subtotal",
         "discount",
         "total",
+        "offer",
+        "available_offers",
         "budget",
         "eta_minutes",
         "delivery_address",
@@ -1437,9 +1670,20 @@
   },
   {
     "name": "preview_order",
-    "description": "Check the cart and get a confirmation id for place_order. This does not order anything. Show the user the dishes, the total, the delivery time and the address, and wait for their yes.",
+    "description": "Check the cart and get a confirmation id for place_order. This does not order anything. Show the user the dishes, the total, the delivery time and the address, and wait for their yes. If the cart lists available_offers, tell the user about them: an offer is only used if the user chooses it.",
     "input_schema": {
       "type": "object",
+      "$defs": {
+        "PaymentMethod": {
+          "description": "Only a label on the order. Nothing is ever charged.",
+          "enum": [
+            "pay_on_delivery",
+            "upi_demo"
+          ],
+          "title": "PaymentMethod",
+          "type": "string"
+        }
+      },
       "additionalProperties": false,
       "properties": {
         "max_total": {
@@ -1455,6 +1699,31 @@
           ],
           "default": null,
           "description": "The most the user said they want to pay for the whole order."
+        },
+        "offer_code": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "From available_offers in the cart. Only if the user wants the offer. 'none' takes an offer off again."
+        },
+        "payment_method": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PaymentMethod"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only a label. Leave out for the way the user prefers."
         }
       }
     },
@@ -1518,6 +1787,38 @@
           "title": "CartLine",
           "type": "object"
         },
+        "CartOffer": {
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "min_total": {
+              "type": "integer"
+            },
+            "applies": {
+              "type": "boolean"
+            },
+            "missing_amount": {
+              "type": "integer"
+            },
+            "discount": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "code",
+            "title",
+            "min_total",
+            "applies",
+            "missing_amount",
+            "discount"
+          ],
+          "title": "CartOffer",
+          "type": "object"
+        },
         "CartView": {
           "properties": {
             "cart_id": {
@@ -1555,6 +1856,22 @@
             },
             "total": {
               "type": "integer"
+            },
+            "offer": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CartOffer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "available_offers": {
+              "items": {
+                "$ref": "#/$defs/CartOffer"
+              },
+              "type": "array"
             },
             "currency": {
               "default": "INR",
@@ -1597,6 +1914,8 @@
             "subtotal",
             "discount",
             "total",
+            "offer",
+            "available_offers",
             "budget",
             "eta_minutes",
             "delivery_address",
@@ -1654,6 +1973,27 @@
           "title": "Notice",
           "type": "object"
         },
+        "OfferView": {
+          "description": "A discount that a restaurant has. It applies only if the user chooses it.",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "min_total": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "code",
+            "title",
+            "min_total"
+          ],
+          "title": "OfferView",
+          "type": "object"
+        },
         "PaymentMethod": {
           "description": "Only a label on the order. Nothing is ever charged.",
           "enum": [
@@ -1708,6 +2048,16 @@
                   "type": "null"
                 }
               ]
+            },
+            "offer": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/OfferView"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
@@ -1720,7 +2070,8 @@
             "is_open",
             "open_hours",
             "distance_km",
-            "travel_minutes"
+            "travel_minutes",
+            "offer"
           ],
           "title": "RestaurantView",
           "type": "object"
@@ -1954,6 +2305,16 @@
             "total": {
               "type": "integer"
             },
+            "offer_code": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "currency": {
               "default": "INR",
               "type": "string"
@@ -2013,6 +2374,7 @@
             "subtotal",
             "discount",
             "total",
+            "offer_code",
             "payment_method",
             "delivery_address",
             "placed_at",
@@ -2107,6 +2469,17 @@
           "anyOf": [
             {
               "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "payment_method": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PaymentMethod"
             },
             {
               "type": "null"
@@ -2306,6 +2679,16 @@
         "total": {
           "type": "integer"
         },
+        "offer_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "currency": {
           "default": "INR",
           "type": "string"
@@ -2365,6 +2748,7 @@
         "subtotal",
         "discount",
         "total",
+        "offer_code",
         "payment_method",
         "delivery_address",
         "placed_at",
@@ -2550,6 +2934,16 @@
         "total": {
           "type": "integer"
         },
+        "offer_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "currency": {
           "default": "INR",
           "type": "string"
@@ -2609,6 +3003,7 @@
         "subtotal",
         "discount",
         "total",
+        "offer_code",
         "payment_method",
         "delivery_address",
         "placed_at",

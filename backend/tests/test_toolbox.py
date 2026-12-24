@@ -32,6 +32,7 @@ class RecordingShop:
     async def call(self, tool: str, **arguments: Any) -> dict[str, Any]:
         self.calls.append((tool, arguments))
         place = {"id": "R1", "name": "Dosa Co 25", "cuisine": "South Indian", "rating": 4.1}
+        place["offer"] = None
         place["distance_km"] = 2.0
         dishes = [DISH | dish for dish in self.dishes]
         if tool == "search_restaurants" and self.unknown in arguments.values():

@@ -62,6 +62,20 @@ export const ACCESS_KEY: NewAccessKey = {
   expires_at: "2027-03-24T10:00:00Z",
 };
 
+const RESTAURANT: Menu["restaurant"] = {
+  id: "r1",
+  name: "Spice Corner 12",
+  city: "Pune",
+  cuisine: "South Indian",
+  summary: "South Indian restaurant in Pune",
+  open_hours: "10:00-23:00",
+  is_open: true,
+  rating: 4.6,
+  distance_km: 3.2,
+  travel_minutes: 8,
+  offer: { code: "TWIGGY012", title: "₹40 off", min_total: 249 },
+};
+
 const OPTIONS: ProfileOptions = {
   diets: ["veg", "eggetarian", "jain", "nonveg"],
   allergens: ["dairy", "egg", "fish", "gluten", "peanut", "shellfish", "soy", "tree_nut"],
@@ -84,6 +98,16 @@ export const HOME: HomeView = {
   cuisines: "Biryani,Chinese,Desserts,Healthy,North Indian,Seafood,South Indian,Street Food"
     .split(",")
     .map((name) => ({ label: name, filters: { cuisine: name }, restaurant_count: 3 })),
+  offers: [
+    RESTAURANT,
+    {
+      ...RESTAURANT,
+      id: "r2",
+      name: "Wok House 3",
+      cuisine: "Chinese",
+      offer: { code: "TWIGGY003", title: "20% off up to ₹80", min_total: 299 },
+    },
+  ],
 };
 
 function dish(id: string, name: string, changes: Partial<Dish> = {}): Dish {
@@ -115,18 +139,6 @@ const DISHES = [
     blocked_reasons: [{ code: "DIET_CONFLICT", message: NOT_VEG }],
   }),
 ];
-const RESTAURANT: Menu["restaurant"] = {
-  id: "r1",
-  name: "Spice Corner 12",
-  city: "Pune",
-  cuisine: "South Indian",
-  summary: "South Indian restaurant in Pune",
-  open_hours: "10:00-23:00",
-  is_open: true,
-  rating: 4.6,
-  distance_km: 3.2,
-  travel_minutes: 8,
-};
 const RULES: Menu["constraints_applied"] = {
   city: "Pune",
   diet: "jain",
@@ -150,7 +162,14 @@ const FOUND = {
 export const PLACES: SearchResult = {
   restaurants: [
     FOUND,
-    { ...FOUND, id: "r2", name: "Wok House 3", cuisine: "Chinese", matching_dish_count: 3 },
+    {
+      ...FOUND,
+      id: "r2",
+      name: "Wok House 3",
+      cuisine: "Chinese",
+      matching_dish_count: 3,
+      offer: null,
+    },
     { ...FOUND, id: "r3", name: "Late Bites 8", is_open: false, eta_minutes: null },
   ],
   total_restaurants: 3,

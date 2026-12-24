@@ -30,7 +30,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from app.domain.vocabulary import Allergen, City, Diet, PaymentMethod, VegType
 
@@ -76,10 +76,13 @@ def _empty_list() -> Mapped[list[str]]:
     return mapped_column(server_default=text("'{}'"))
 
 
-def _total_adds_up() -> CheckConstraint:
-    return CheckConstraint(
-        "discount_paise >= 0 AND total_paise = subtotal_paise - discount_paise",
-        name="total_adds_up",
+def _bill_adds_up() -> tuple[CheckConstraint, CheckConstraint]:
+    return (
+        CheckConstraint(
+            "discount_paise >= 0 AND total_paise = subtotal_paise - discount_paise",
+            name="total_adds_up",
+        ),
+        CheckConstraint("discount_paise = 0 OR offer_code IS NOT NULL", name="discount_has_offer"),
     )
 
 
@@ -209,6 +212,36 @@ class Restaurant(Base):
     is_open: Mapped[bool]
     price_band: Mapped[int] = mapped_column(SmallInteger)
 
+    # Loaded together with the restaurant, so nothing can forget it.
+    offer: Mapped["Offer | None"] = relationship(lazy="joined", viewonly=True)
+
+
+class Offer(Base):
+    """Made up by us (domain/offers.py). The app can only read it."""
+
+    __tablename__ = "offers"
+    __table_args__ = (
+        # So that a cart can only point at an offer of its own restaurant.
+        UniqueConstraint("code", "restaurant_id"),
+        CheckConstraint(
+            "(percent IS NULL) = (max_discount_paise IS NULL)"
+            " AND (percent IS NULL) <> (amount_paise IS NULL)",
+            name="one_kind",
+        ),
+        CheckConstraint("percent BETWEEN 1 AND 50", name="percent_range"),
+        CheckConstraint(
+            "min_total_paise > 0 AND amount_paise > 0 AND max_discount_paise > 0",
+            name="amounts_positive",
+        ),
+    )
+
+    code: Mapped[str] = mapped_column(primary_key=True)
+    restaurant_id: Mapped[str] = mapped_column(ForeignKey("restaurants.id"), unique=True)
+    percent: Mapped[int | None] = mapped_column(SmallInteger)
+    max_discount_paise: Mapped[int | None]
+    amount_paise: Mapped[int | None]
+    min_total_paise: Mapped[int]
+
 
 class Dish(Base):
     __tablename__ = "dishes"
@@ -242,6 +275,9 @@ class Cart(Base):
     __table_args__ = (
         CheckConstraint("status IN ('active', 'ordered')", name="status_known"),
         UniqueConstraint("id", "user_id"),
+        ForeignKeyConstraint(
+            ["offer_code", "restaurant_id"], ["offers.code", "offers.restaurant_id"]
+        ),
         # The database itself guarantees one active cart per user.
         Index(
             "uq_carts_one_active_per_user",
@@ -255,6 +291,8 @@ class Cart(Base):
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
     # Empty until the first dish is added.
     restaurant_id: Mapped[str | None] = mapped_column(ForeignKey("restaurants.id"))
+    # Only if the user chose it.
+    offer_code: Mapped[str | None]
     status: Mapped[str] = mapped_column(server_default="active")
     created_at: Mapped[datetime] = _created_at()
 
@@ -290,7 +328,7 @@ class OrderConfirmation(Base):
             name="stage_has_parent",
         ),
         CheckConstraint("total_paise > 0", name="total_positive"),
-        _total_adds_up(),
+        *_bill_adds_up(),
         _one_of("payment_method", PaymentMethod),
         Index(None, "user_id", "expires_at"),
     )
@@ -299,6 +337,8 @@ class OrderConfirmation(Base):
     user_id: Mapped[UUID]
     cart_id: Mapped[UUID]
     cart_hash: Mapped[str]
+    # Only if it gave a discount.
+    offer_code: Mapped[str | None] = mapped_column(ForeignKey("offers.code"))
     subtotal_paise: Mapped[int]
     discount_paise: Mapped[int]
     total_paise: Mapped[int]
@@ -325,7 +365,7 @@ class Order(Base):
         UniqueConstraint("confirmation_id"),
         UniqueConstraint("id", "user_id"),
         CheckConstraint("total_paise > 0", name="total_positive"),
-        _total_adds_up(),
+        *_bill_adds_up(),
         _one_of("payment_method", PaymentMethod),
         CheckConstraint("prep_minutes > 0", name="prep_positive"),
         CheckConstraint("travel_minutes >= 0", name="travel_not_negative"),
@@ -338,6 +378,7 @@ class Order(Base):
     user_id: Mapped[UUID]
     restaurant_id: Mapped[str] = mapped_column(ForeignKey("restaurants.id"))
     confirmation_id: Mapped[str]
+    offer_code: Mapped[str | None] = mapped_column(ForeignKey("offers.code"))
     subtotal_paise: Mapped[int]
     discount_paise: Mapped[int]
     total_paise: Mapped[int]

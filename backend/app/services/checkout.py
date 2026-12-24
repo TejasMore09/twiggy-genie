@@ -24,6 +24,7 @@ from app.services.cart import (
     CartView,
     DeliveryAddress,
     active_cart,
+    choose_offer,
     load_contents,
 )
 from app.services.catalog import Notice, food_problems
@@ -42,6 +43,7 @@ from app.services.orders import PAYMENT_NOTE, OrderView, order_view
 from app.services.profiles import eating_rules, load_profile
 
 CONFIRMATION_LIFETIME = timedelta(minutes=10)
+NO_OFFER = "none"
 PREVIEW_AGAIN = "Call preview_order again and show the user the new preview."
 
 
@@ -70,6 +72,7 @@ class PlaceResult(BaseModel):
     confirmation_id: str | None = None
     expires_at: datetime | None = None
     total: int | None = None
+    payment_method: PaymentMethod | None = None
     reasons: list[Notice] = []
 
 
@@ -115,6 +118,7 @@ def _hash(cart: Cart, contents: CartContents) -> str:
             cart_id=str(cart.id),
             restaurant_id=str(cart.restaurant_id),
             lines=[(dish.id, item.quantity, dish.price_paise) for item, dish in contents.lines],
+            offer_code=cart.offer_code,
             discount_paise=contents.bill.discount_paise,
             address_line=profile.address_line,
             locality=profile.locality,
@@ -131,10 +135,12 @@ async def preview_order(
     user_id: UUID,
     max_total: int | None = None,
     payment_method: PaymentMethod | None = None,
+    offer_code: str | None = None,
 ) -> PreviewView:
     """What would be ordered, and the confirmation id that place_order needs.
 
-    Without a payment method, the one from the user's profile is used."""
+    Without a payment method, the one from the user's profile is used. Without an offer code, the
+    choice of the cart stays as it is, and the code "none" takes the offer off."""
     async with database.for_user(user_id) as session:
         # Locked, so that the preview and its hash describe the same moment.
         cart = await active_cart(session, user_id, lock=True)
@@ -142,6 +148,8 @@ async def preview_order(
         payment_method = payment_method or PaymentMethod(profile.payment_preference)
         contents = await load_contents(session, profile, eating_rules(profile), cart)
         cart, travel = _check_can_be_ordered(contents)
+        if offer_code is not None:
+            choose_offer(contents, None if offer_code.strip().lower() == NO_OFFER else offer_code)
         bill = contents.bill
         if max_total is not None and bill.total_paise > max_total * 100:
             raise MaxTotalExceededError(
@@ -156,6 +164,7 @@ async def preview_order(
             user_id=user_id,
             cart_id=cart.id,
             cart_hash=_hash(cart, contents),
+            offer_code=cart.offer_code if bill.discount_paise else None,
             subtotal_paise=bill.subtotal_paise,
             discount_paise=bill.discount_paise,
             total_paise=bill.total_paise,
@@ -190,6 +199,7 @@ def _ask_again(
         user_id=first.user_id,
         cart_id=first.cart_id,
         cart_hash=first.cart_hash,
+        offer_code=first.offer_code,
         subtotal_paise=first.subtotal_paise,
         discount_paise=first.discount_paise,
         total_paise=first.total_paise,
@@ -208,6 +218,7 @@ def _ask_again(
         confirmation_id=second.id,
         expires_at=second.expires_at,
         total=second.total_paise // 100,
+        payment_method=PaymentMethod(second.payment_method),
         reasons=_notices(reasons),
     )
 
@@ -256,7 +267,8 @@ async def place_order(
         contents = await load_contents(session, profile, eating_rules(profile), cart)
         if _hash(cart, contents) != confirmation.cart_hash:
             raise CartChangedError(
-                "The cart, a price, the address or the food rules changed after the preview.",
+                "The cart, a price, the offer, the address or the food rules changed after the "
+                "preview.",
                 PREVIEW_AGAIN,
             )
         cart, travel = _check_can_be_ordered(contents)
@@ -272,6 +284,7 @@ async def place_order(
             user_id=user_id,
             restaurant_id=cart.restaurant_id,
             confirmation_id=confirmation.id,
+            offer_code=confirmation.offer_code,
             subtotal_paise=confirmation.subtotal_paise,
             discount_paise=confirmation.discount_paise,
             total_paise=confirmation.total_paise,

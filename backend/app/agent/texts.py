@@ -23,6 +23,8 @@ WELCOME = "You're welcome!"
 VEG_TYPE = {"veg": "vegetarian", "egg": "made with egg", "nonveg": "not vegetarian"}
 NO_INGREDIENTS = "The menu does not list the other ingredients."
 OLD_PREVIEW = "That preview is out of date, so nothing was ordered."
+NO_OFFER_USED = "Your cart uses no offer."
+OFFER_OFF = "I took the offer off."
 STATUS = {
     "PLACED": "is placed, and the restaurant will accept it soon",
     "ACCEPTED": "is accepted by the restaurant",
@@ -52,6 +54,35 @@ def cart(view: Mapping[str, Any]) -> str:
         f"In your cart from {view['restaurant']['name']}: {dishes(view['items'])}. "
         f'Total {rupees(view["total"])}. Say "checkout" to order.'
     )
+
+
+def offer(place: str, there: Mapping[str, Any], *, is_used: bool) -> str:
+    """The offer of the restaurant in the cart, and what the user can do."""
+    if there["missing_amount"]:
+        return (
+            f"{place} has {there['title']}. Add {rupees(there['missing_amount'])} more to use it."
+        )
+    if is_used:
+        return f"You are using {there['title']} from {place}."
+    saves = rupees(there["discount"])
+    return f'{place} has {there["title"]}. Say "use the offer" and I take off {saves}.'
+
+
+def offer_changed(cart: Mapping[str, Any]) -> str:
+    used = cart["offer"]
+    if not used:
+        return OFFER_OFF
+    return f"I used {used['title']}, so you save {rupees(used['discount'])}."
+
+
+def places_with_offers(places: Sequence[Mapping[str, Any]]) -> str:
+    if not places:
+        return "No open restaurant near you has an offer for food you can eat right now."
+    names = [
+        f"{place['name']} ({place['offer']['title']} from {rupees(place['offer']['min_total'])})"
+        for place in places
+    ]
+    return f"These places have an offer: {listed(names)}. Which one would you like?"
 
 
 def spice_change(old: int, new: int) -> str:
@@ -121,6 +152,8 @@ def problem(error: ServiceError) -> str:
             return EMPTY_CART
         case "ORDER_NOT_FOUND":
             return "You have not ordered anything yet."
+        case "OFFER_NOT_FOUND":
+            return "That offer is not from the restaurant in your cart, so I did not use it."
         case "CART_RESTAURANT_CONFLICT":
             return (
                 "Your cart has dishes from another restaurant, and an order can only be from one."
