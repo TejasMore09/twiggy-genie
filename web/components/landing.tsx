@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { NewYearBanner } from "@/components/new-year";
 import { buttonVariants } from "@/components/ui/button";
 
 const PROMISES = [
@@ -20,6 +21,7 @@ const PROMISES = [
 export function Landing() {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-16 px-4 pt-8 pb-10 sm:px-6 lg:pt-16">
+      <NewYearBanner />
       <div className="grid items-center gap-10 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
         <div className="flex flex-col items-start gap-6">
           <h1 className="text-4xl leading-[1.05] font-bold tracking-tight sm:text-6xl">

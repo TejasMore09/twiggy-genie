@@ -1,6 +1,6 @@
 "use client";
 
-import { House, ReceiptText, UserRound } from "lucide-react";
+import { Compass, House, ReceiptText, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
@@ -12,9 +12,9 @@ import { buttonVariants } from "@/components/ui/button";
 import { watchKeyboard } from "@/lib/keyboard";
 import { cn } from "@/lib/utils";
 
-/** Explore is added here in the same step as its page. */
 const SECTIONS = [
   { href: "/", name: "Home", Icon: House },
+  { href: "/explore", name: "Explore", Icon: Compass },
   { href: "/orders", name: "Orders", Icon: ReceiptText },
   { href: "/account", name: "Account", Icon: UserRound },
 ];

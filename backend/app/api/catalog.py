@@ -6,7 +6,7 @@ from fastapi import APIRouter, Query
 
 from app.api.dependencies import PRIVATE, AnyUser, DatabaseDep
 from app.services import catalog
-from app.services.catalog import MenuResult, QueryText, SearchInput, SearchResult
+from app.services.catalog import BrowseInput, MenuResult, QueryText, SearchResult
 
 # The results depend on the user's diet, allergens and address, so they are private too.
 router = APIRouter(prefix="/api/restaurants", tags=["restaurants"], dependencies=[PRIVATE])
@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api/restaurants", tags=["restaurants"], dependencies
 
 @router.get("")
 async def search_restaurants(
-    data: Annotated[SearchInput, Query()], user_id: AnyUser, database: DatabaseDep
+    data: Annotated[BrowseInput, Query()], user_id: AnyUser, database: DatabaseDep
 ) -> SearchResult:
     return await catalog.search_restaurants(database, user_id, data)
 

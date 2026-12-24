@@ -3,7 +3,7 @@
     uv run python -m scripts.check_live --api https://API_HOST --web https://WEB_HOST
 
 It needs no secrets. The tokens come from the public test token endpoint, so every run creates
-three test users, and one account with a made-up email. The conversation with Genie uses about
+four test users, and one account with a made-up email. The conversation with Genie uses about
 six calls of the free models.
 """
 
@@ -222,6 +222,24 @@ async def check_account(web: str) -> bool:
     return report("Sign up, log out, log in through the web app", passed, detail)
 
 
+async def check_home(http: httpx2.AsyncClient, web: str, api: str) -> bool:
+    """Every filter that the home page offers finds what it promises in Explore."""
+    profile = {"diet": "veg", "allergens": ["peanut"], "city": "Mumbai"}
+    token = (await http.post(f"{api}/api/eval/token", json=profile)).json()["token"]
+    signed_in = {"Authorization": f"Bearer {token}"}
+    home = (await http.get(f"{web}/api/home", headers=signed_in)).json()
+    chips, cuisines = home.get("chips", []), home.get("cuisines", [])
+    found = []
+    for offer in [*chips, *cuisines]:
+        url = f"{web}/api/restaurants"
+        reply = await http.get(url, params=offer["filters"], headers=signed_in)
+        found.append(reply.json().get("total_restaurants", 0))
+    promised = [offer["restaurant_count"] for offer in cuisines]
+    passed = bool(chips and cuisines) and all(found) and found[len(chips) :] == promised
+    detail = f"{len(chips)} chips, {len(cuisines)} cuisines, restaurants found: {found}"
+    return report("Home and Explore through the web app", passed, detail)
+
+
 async def main(api: str, web: str) -> bool:
     # Generous timeout: a sleeping free instance needs about a minute to wake up.
     async with httpx2.AsyncClient(timeout=90) as http:
@@ -236,6 +254,7 @@ async def main(api: str, web: str) -> bool:
             await check_status(http, "Web page loads", "GET", web, 200),
             await check_status(http, "Web app reaches the API", "GET", f"{web}/healthz", 200),
             await check_account(web),
+            await check_home(http, web, api),
             await check_genie(http, web, api),
         ]
     return all(results)

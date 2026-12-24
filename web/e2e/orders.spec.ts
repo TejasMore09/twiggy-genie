@@ -14,6 +14,7 @@ import {
   problem,
   returning,
   savedUntil,
+  sessionEndsAt,
 } from "./api.ts";
 
 const ID = "ord_1";
@@ -156,9 +157,7 @@ test("the time to cancel runs out", async ({ page }) => {
 });
 
 test("the session has ended while an order is open", async ({ page }) => {
-  await openOrder(page, placed(), {
-    [EVENTS]: problem(401, "NOT_AUTHENTICATED", "You are not logged in."),
-  });
+  await openOrder(page, placed(), sessionEndsAt(EVENTS));
   await expect(page).toHaveURL(`/login?next=${encodeURIComponent(`/orders/${ID}`)}`);
 });
 

@@ -15,6 +15,12 @@
 /* Set before the first paint when this browser was signed in last time. See lib/first-paint.ts. */
 @custom-variant returning (&:where([data-returning] *));
 
+/* Around New Year, and once per device. See lib/season.ts. */
+@custom-variant season (&:where([data-season] *));
+@custom-variant season-before (&:where([data-season="before"] *));
+@custom-variant season-after (&:where([data-season="after"] *));
+@custom-variant confetti (&:where([data-confetti] *));
+
 /* Each colour is written once: light-dark(light, dark). lib/colours.test.ts checks the contrast. */
 :root {
   color-scheme: light dark;
@@ -103,6 +109,16 @@
 @theme {
   --animate-arrive: arrive 200ms ease-out;
   --animate-pop: pop 250ms ease-out;
+  --animate-confetti: confetti 3s ease-in both;
+  @keyframes confetti {
+    80% {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+      transform: translateY(105vh) rotate(540deg);
+    }
+  }
   @keyframes pop {
     40% {
       transform: scale(1.08);

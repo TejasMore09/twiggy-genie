@@ -1,0 +1,138 @@
+"""What the home page offers next to the chat. Every idea is searched for first, so none of them
+leads to an empty page for this user. No language model is involved."""
+
+from uuid import UUID
+
+from pydantic import BaseModel
+
+from app.db.engine import Database
+from app.domain.day_part import DayPart, day_part
+from app.domain.vocabulary import Diet
+from app.services.catalog import BrowseInput, Offer, find_named, load_city, within_limits
+from app.services.clock import utc_now
+from app.services.profiles import eating_rules
+
+type FilterValues = dict[str, bool | int | float | str]
+
+
+class Chip(BaseModel):
+    """A search in Explore, with the names that `GET /api/restaurants` uses."""
+
+    label: str
+    filters: FilterValues
+
+
+class Suggestion(BaseModel):
+    """A message to Genie."""
+
+    label: str
+    message: str
+
+
+class CuisineView(Chip):
+    """A cuisine, or a dish that many people look for by its name."""
+
+    restaurant_count: int
+
+
+class HomeView(BaseModel):
+    day_part: DayPart
+    greeting: str
+    suggestion: Suggestion | None
+    chips: list[Chip]
+    cuisines: list[CuisineView]
+
+
+GREETINGS = {
+    DayPart.MORNING: "Good morning.",
+    DayPart.LUNCH: "Good afternoon.",
+    DayPart.SNACK: "Good afternoon.",
+    DayPart.DINNER: "Good evening.",
+    DayPart.LATE_NIGHT: "Still awake?",
+}
+
+CHIPS: list[tuple[str, FilterValues]] = [
+    ("Under ₹299", {"max_price": 299}),
+    ("25 min or less", {"max_eta_minutes": 25}),
+    ("Rated 4.5 or higher", {"min_rating": 4.5}),
+    ("Veg dishes", {"veg_only": True}),
+    ("Jain", {"jain_only": True}),
+    ("Low spice", {"max_spice": 1}),
+]
+# For these diets the chip would change nothing.
+ALWAYS_VEG = {Diet.VEG, Diet.JAIN}
+
+SHORTCUTS = ["Dosa", "Thali", "Noodles"]
+
+# For each part of the day: what the button says, and the search that shows it can be had. The
+# first one that finds something is taken. The last one is for a city or a diet without the others.
+SUGGESTIONS: dict[DayPart, list[tuple[str, FilterValues]]] = {
+    DayPart.MORNING: [
+        ("Idli sambar for breakfast", {"query": "idli sambar"}),
+        ("Aloo paratha for breakfast", {"query": "aloo paratha"}),
+        ("Something mild for breakfast", {"max_spice": 1}),
+    ],
+    DayPart.LUNCH: [
+        ("A veg thali for lunch", {"query": "veg thali"}),
+        ("Dal makhani for lunch", {"query": "dal makhani"}),
+        ("Something light for lunch", {"max_spice": 2}),
+    ],
+    DayPart.SNACK: [
+        ("Pav bhaji as a snack", {"query": "pav bhaji"}),
+        ("Medu vada as a snack", {"query": "medu vada"}),
+        ("A snack in 30 minutes", {"max_eta_minutes": 30}),
+    ],
+    DayPart.DINNER: [
+        ("Veg biryani for dinner", {"query": "veg biryani"}),
+        ("Paneer butter masala for dinner", {"query": "paneer butter masala"}),
+        ("A dinner under ₹400", {"max_price": 400}),
+    ],
+    DayPart.LATE_NIGHT: [
+        ("Gulab jamun before bed", {"query": "gulab jamun"}),
+        ("Fruit custard before bed", {"query": "fruit custard"}),
+        ("Something quick, in 30 minutes", {"max_eta_minutes": 30}),
+    ],
+}
+
+
+def _count(offers: list[Offer], filters: FilterValues) -> int:
+    """How many restaurants this search would show. `offers` can all be ordered now."""
+    data = BrowseInput.model_validate(filters)
+    named, _ = find_named(offers, data)
+    return len({offer.restaurant.id for offer in named if within_limits(offer, data)})
+
+
+async def get_home(database: Database, user_id: UUID) -> HomeView:
+    menu = await load_city(database, user_id)
+    rules = eating_rules(menu.profile)
+    offers = [
+        offer for offer in menu.offers(rules) if not offer.not_allowed and not offer.not_available
+    ]
+    part = day_part(utc_now())
+    ideas = (
+        Suggestion(label=label, message=label)
+        for label, filters in SUGGESTIONS[part]
+        if _count(offers, filters)
+    )
+    chips = [
+        Chip(label=label, filters=filters)
+        for label, filters in CHIPS
+        if _count(offers, filters)
+        and not ("veg_only" in filters and rules.diet in ALWAYS_VEG)
+        and not ("jain_only" in filters and rules.diet is Diet.JAIN)
+    ]
+    names = sorted({offer.restaurant.cuisine for offer in offers})
+    searches: list[tuple[str, FilterValues]] = [(name, {"cuisine": name}) for name in names]
+    searches += [(name, {"query": name}) for name in SHORTCUTS]
+    cuisines = [
+        CuisineView(label=label, filters=filters, restaurant_count=count)
+        for label, filters in searches
+        if (count := _count(offers, filters))
+    ]
+    return HomeView(
+        day_part=part,
+        greeting=GREETINGS[part],
+        suggestion=next(ideas, None),
+        chips=chips,
+        cuisines=cuisines,
+    )

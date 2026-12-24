@@ -65,7 +65,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const logInAgain = useCallback(async () => {
     if (!leaving.current) {
       // Read here and not with a hook, so that this function stays the same on every page.
-      router.push(withNext("/login", window.location.pathname));
+      router.push(withNext("/login", window.location.pathname + window.location.search));
       leaving.current = refresh().finally(() => (leaving.current = null));
     }
     await leaving.current;
@@ -128,7 +128,8 @@ export function SignedInOnly({
 
   useEffect(() => {
     // The home page has its own version for people without an account.
-    if (signedOut && pathname !== "/") router.replace(withNext("/login", pathname));
+    if (!signedOut || pathname === "/") return;
+    router.replace(withNext("/login", pathname + window.location.search));
   }, [signedOut, pathname, router]);
 
   if (session.status === "signed-in") return children(session.account);

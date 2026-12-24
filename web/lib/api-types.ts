@@ -152,6 +152,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Home */
+        get: operations["get_home_api_home_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me": {
         parameters: {
             query?: never;
@@ -418,6 +435,11 @@ export interface components {
             /** Reasons */
             reasons: string[];
         };
+        /**
+         * BrowseSort
+         * @enum {string}
+         */
+        BrowseSort: "relevance" | "rating" | "price" | "eta" | "distance";
         /** CartChange */
         CartChange: {
             /**
@@ -523,6 +545,15 @@ export interface components {
             session_id?: string | null;
         };
         /**
+         * Chip
+         * @description A search in Explore, with the names that `GET /api/restaurants` uses.
+         */
+        Chip: {
+            filters: components["schemas"]["FilterValues"];
+            /** Label */
+            label: string;
+        };
+        /**
          * City
          * @enum {string}
          */
@@ -555,6 +586,22 @@ export interface components {
              */
             session_id: string;
         };
+        /**
+         * CuisineView
+         * @description A cuisine, or a dish that many people look for by its name.
+         */
+        CuisineView: {
+            filters: components["schemas"]["FilterValues"];
+            /** Label */
+            label: string;
+            /** Restaurant Count */
+            restaurant_count: number;
+        };
+        /**
+         * DayPart
+         * @enum {string}
+         */
+        DayPart: "morning" | "lunch" | "snack" | "dinner" | "late_night";
         /** DeliveryAddress */
         DeliveryAddress: {
             /** Address Line */
@@ -601,6 +648,9 @@ export interface components {
             /** Token */
             token: string;
         };
+        FilterValues: {
+            [key: string]: boolean | number | string;
+        };
         /** FoodRules */
         FoodRules: {
             /**
@@ -645,6 +695,17 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HomeView */
+        HomeView: {
+            /** Chips */
+            chips: components["schemas"]["Chip"][];
+            /** Cuisines */
+            cuisines: components["schemas"]["CuisineView"][];
+            day_part: components["schemas"]["DayPart"];
+            /** Greeting */
+            greeting: string;
+            suggestion: components["schemas"]["Suggestion"] | null;
         };
         /** LoginInput */
         LoginInput: {
@@ -919,10 +980,15 @@ export interface components {
             profile: components["schemas"]["ProfileInput"];
         };
         /**
-         * SortBy
-         * @enum {string}
+         * Suggestion
+         * @description A message to Genie.
          */
-        SortBy: "relevance" | "rating" | "price" | "eta";
+        Suggestion: {
+            /** Label */
+            label: string;
+            /** Message */
+            message: string;
+        };
         /** TimelineStep */
         TimelineStep: {
             /**
@@ -1221,6 +1287,26 @@ export interface operations {
             };
         };
     };
+    get_home_api_home_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeView"];
+                };
+            };
+        };
+    };
     me_api_me_get: {
         parameters: {
             query?: never;
@@ -1438,7 +1524,9 @@ export interface operations {
                 /** @description Avoided in addition to the allergens in the user's profile. */
                 exclude_allergens?: string[];
                 include_closed?: boolean;
-                sort?: components["schemas"]["SortBy"];
+                jain_only?: boolean;
+                max_distance_km?: number | null;
+                sort?: components["schemas"]["BrowseSort"];
                 limit?: number;
             };
             header?: never;

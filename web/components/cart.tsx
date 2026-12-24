@@ -20,7 +20,7 @@ function itemsIn(cart: Cart): number {
 }
 
 /** The cart next to the page, on a wide screen. */
-export function CartPanel() {
+function CartPanel() {
   return (
     <aside
       aria-labelledby="cart-title"
@@ -33,6 +33,16 @@ export function CartPanel() {
         <CartContent />
       </div>
     </aside>
+  );
+}
+
+/** On a wide screen, the cart is next to the page and changes with it. */
+export function BesideCart({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex flex-1">
+      {children}
+      <CartPanel />
+    </div>
   );
 }
 
@@ -109,7 +119,7 @@ export function CartBar() {
 
 function CartContent({ onLeave }: { onLeave?: () => void }) {
   const { cart, problem, refresh, quantityOf } = useCart();
-  const { turns, isBusy, send } = useChat();
+  const { isBusy, send } = useChat();
   const router = useRouter();
   const pathname = usePathname();
   const box = useRef<HTMLDivElement>(null);
@@ -128,8 +138,7 @@ function CartContent({ onLeave }: { onLeave?: () => void }) {
         <p className="text-muted-foreground">
           Nothing here yet. Tell Genie what you feel like, or tap Add on a dish.
         </p>
-        {/* A new chat next to this panel shows the same ideas already. */}
-        {(onLeave || turns.length > 0) && <Starters onChoose={ask} disabled={isBusy} />}
+        <Starters onChoose={ask} disabled={isBusy} />
       </>
     );
   } else {

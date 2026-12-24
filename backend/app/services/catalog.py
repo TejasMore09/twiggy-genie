@@ -9,7 +9,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from difflib import get_close_matches
 from enum import StrEnum
-from typing import Annotated, Any
+from typing import Annotated, Any, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -45,7 +45,15 @@ class SortBy(StrEnum):
     ETA = "eta"
 
 
-class SearchInput(BaseModel):
+class BrowseSort(StrEnum):
+    RELEVANCE = "relevance"
+    RATING = "rating"
+    PRICE = "price"
+    ETA = "eta"
+    DISTANCE = "distance"
+
+
+class Filters(BaseModel):
     # A misspelled filter must be an error. Ignoring it would return unfiltered results.
     model_config = ConfigDict(extra="forbid")
 
@@ -68,15 +76,29 @@ class SearchInput(BaseModel):
         ),
     ] = []
     include_closed: bool = False
-    sort: SortBy = SortBy.RELEVANCE
-    limit: Annotated[int, Field(ge=1, le=10)] = 5
 
     @model_validator(mode="after")
-    def check_spice(self) -> "SearchInput":
+    def check_spice(self) -> Self:
         low, high = self.min_spice, self.max_spice
         if low is not None and high is not None and low > high:
             raise ValueError("min_spice must not be above max_spice")
         return self
+
+
+class SearchInput(Filters):
+    """For assistants, which should get a short answer."""
+
+    sort: SortBy = SortBy.RELEVANCE
+    limit: Annotated[int, Field(ge=1, le=10)] = 5
+
+
+class BrowseInput(Filters):
+    """For the web app. A city has about 20 restaurants, so one answer holds them all."""
+
+    jain_only: bool = False
+    max_distance_km: Annotated[float | None, Field(gt=0, le=100)] = None
+    sort: BrowseSort = BrowseSort.RELEVANCE
+    limit: Annotated[int, Field(ge=1, le=30)] = 30
 
 
 class Notice(BaseModel):
@@ -174,6 +196,8 @@ class Offer:
     restaurant: Restaurant
     dish: Dish
     eta: int | None
+    # As shown to the user. None if the restaurant is in another city.
+    distance_km: float | None
     # From the user's diet and allergens.
     not_allowed: list[Notice]
     # From the restaurant: closed, or in another city.
@@ -213,6 +237,12 @@ def distance_to(restaurant: Restaurant, address: Place) -> float:
     return round(distance_km(Place(restaurant.lat, restaurant.lng), address), 1)
 
 
+def _distance(restaurant: Restaurant, profile: Profile) -> float | None:
+    if restaurant.city != profile.city:
+        return None
+    return distance_to(restaurant, Place(profile.lat, profile.lng))
+
+
 def restaurant_problems(restaurant: Restaurant, profile: Profile) -> list[Notice]:
     problems = []
     if not restaurant.is_open:
@@ -236,12 +266,14 @@ def _offers(
     restaurant: Restaurant, dishes: Iterable[Dish], profile: Profile, rules: EatingRules
 ) -> list[Offer]:
     travel = travel_to(restaurant, profile)
+    distance = _distance(restaurant, profile)
     not_available = restaurant_problems(restaurant, profile)
     return [
         Offer(
             restaurant,
             dish,
             None if travel is None else eta_minutes([dish.prep_minutes], travel),
+            distance,
             food_problems(dish, rules),
             not_available,
         )
@@ -250,8 +282,6 @@ def _offers(
 
 
 def restaurant_fields(restaurant: Restaurant, profile: Profile) -> dict[str, Any]:
-    delivers = restaurant.city == profile.city
-    home = Place(profile.lat, profile.lng)
     return {
         "id": restaurant.id,
         "name": restaurant.name,
@@ -262,7 +292,7 @@ def restaurant_fields(restaurant: Restaurant, profile: Profile) -> dict[str, Any
         "rating": float(restaurant.rating),
         "is_open": restaurant.is_open,
         "open_hours": restaurant.open_hours,
-        "distance_km": distance_to(restaurant, home) if delivers else None,
+        "distance_km": _distance(restaurant, profile),
         "travel_minutes": travel_to(restaurant, profile),
     }
 
@@ -288,7 +318,7 @@ def _find_words(offers: list[Offer], query: str) -> tuple[list[Offer], frozenset
     return [offer for offer in offers if wanted <= menu_words[offer.dish.id]], wanted
 
 
-def _within_limits(offer: Offer, data: SearchInput) -> bool:
+def within_limits(offer: Offer, data: Filters) -> bool:
     dish = offer.dish
     return (
         (not data.veg_only or dish.veg_type == VegType.VEG)
@@ -300,6 +330,14 @@ def _within_limits(offer: Offer, data: SearchInput) -> bool:
         )
         and (data.min_spice is None or dish.spice_level >= data.min_spice)
         and (data.max_spice is None or dish.spice_level <= data.max_spice)
+        and (not isinstance(data, BrowseInput) or _within_browse_limits(offer, data))
+    )
+
+
+def _within_browse_limits(offer: Offer, data: BrowseInput) -> bool:
+    return (not data.jain_only or offer.dish.jain_friendly) and (
+        data.max_distance_km is None
+        or (offer.distance_km is not None and offer.distance_km <= data.max_distance_km)
     )
 
 
@@ -318,7 +356,9 @@ type SortKey = tuple[Any, ...]
 
 
 class _Ranking:
-    def __init__(self, sort: SortBy, wanted: frozenset[str], budget_paise: int | None) -> None:
+    def __init__(
+        self, sort: SortBy | BrowseSort, wanted: frozenset[str], budget_paise: int | None
+    ) -> None:
         self.sort = sort
         self.wanted = wanted
         self.budget_paise = budget_paise
@@ -332,11 +372,12 @@ class _Ranking:
 
     def dish(self, offer: Offer) -> SortKey:
         rating, price, eta = -offer.dish.rating, offer.price, offer.eta or 0
-        first: dict[SortBy, SortKey] = {
-            SortBy.RELEVANCE: self._fit(offer),
-            SortBy.RATING: (),
-            SortBy.PRICE: (price,),
-            SortBy.ETA: (eta,),
+        first: dict[str, SortKey] = {
+            "relevance": self._fit(offer),
+            "rating": (),
+            "price": (price,),
+            "eta": (eta,),
+            "distance": self._fit(offer),
         }
         # The id comes last, so equal dishes are always in the same order.
         return (*first[self.sort], rating, price, offer.dish.id)
@@ -344,11 +385,12 @@ class _Ranking:
     def restaurant(self, offers: list[Offer]) -> SortKey:
         """`offers` are one restaurant's matches, best first."""
         restaurant = offers[0].restaurant
-        first: dict[SortBy, SortKey] = {
-            SortBy.RELEVANCE: self._fit(offers[0]),
-            SortBy.RATING: (),
-            SortBy.PRICE: (offers[0].price,),
-            SortBy.ETA: (offers[0].eta or 0,),
+        first: dict[str, SortKey] = {
+            "relevance": self._fit(offers[0]),
+            "rating": (),
+            "price": (offers[0].price,),
+            "eta": (offers[0].eta or 0,),
+            "distance": (offers[0].distance_km or 0,),
         }
         eta = min(offer.eta or 0 for offer in offers)
         closed = not restaurant.is_open
@@ -392,37 +434,59 @@ def _why_nothing(
     )
 
 
-async def search_restaurants(database: Database, user_id: UUID, data: SearchInput) -> SearchResult:
-    """Only dishes the user may eat are returned. The others are counted and explained."""
+@dataclass(frozen=True)
+class CityMenu:
+    """Everything that is sold in one city, before any filter."""
+
+    profile: Profile
+    city: City
+    restaurants: dict[str, Restaurant]
+    dishes: list[Dish]
+
+    def offers(self, rules: EatingRules) -> list[Offer]:
+        menus: dict[str, list[Dish]] = {restaurant_id: [] for restaurant_id in self.restaurants}
+        for dish in self.dishes:
+            menus[dish.restaurant_id].append(dish)
+        return [
+            offer
+            for restaurant_id, menu in menus.items()
+            for offer in _offers(self.restaurants[restaurant_id], menu, self.profile, rules)
+        ]
+
+
+async def load_city(database: Database, user_id: UUID, city: City | None = None) -> CityMenu:
+    """The user's own city, or another one."""
     async with database.for_user(user_id) as session:
         profile = await load_profile(session, user_id)
-        city = data.city or City(profile.city)
+        city = city or City(profile.city)
         in_city = select(Restaurant).where(Restaurant.city == city)
         restaurants = {row.id: row for row in await session.scalars(in_city)}
-        dishes = list(
-            await session.scalars(select(Dish).where(Dish.restaurant_id.in_(restaurants)))
-        )
+        dishes = await session.scalars(select(Dish).where(Dish.restaurant_id.in_(restaurants)))
+        return CityMenu(profile, city, restaurants, list(dishes))
 
-    rules = eating_rules(profile).also_avoiding(data.exclude_allergens)
-    menus: dict[str, list[Dish]] = {restaurant_id: [] for restaurant_id in restaurants}
-    for dish in dishes:
-        menus[dish.restaurant_id].append(dish)
-    named = [
-        offer
-        for restaurant_id, menu in menus.items()
-        for offer in _offers(restaurants[restaurant_id], menu, profile, rules)
-    ]
 
-    wanted: frozenset[str] = frozenset()
+def find_named(offers: list[Offer], data: Filters) -> tuple[list[Offer], frozenset[str]]:
+    """The offers with this cuisine and these words, and the words after spelling correction."""
     if data.cuisine:
-        served = {row.id: words(row.cuisine) for row in restaurants.values()}
+        served = {offer.restaurant.id: words(offer.restaurant.cuisine) for offer in offers}
         cuisine = correct_spelling(words(data.cuisine), frozenset().union(*served.values()))
-        named = [offer for offer in named if cuisine <= served[offer.restaurant.id]]
+        offers = [offer for offer in offers if cuisine <= served[offer.restaurant.id]]
     if data.query and data.query.strip():
-        named, wanted = _find_words(named, data.query)
+        return _find_words(offers, data.query)
+    return offers, frozenset()
+
+
+async def search_restaurants(
+    database: Database, user_id: UUID, data: SearchInput | BrowseInput
+) -> SearchResult:
+    """Only dishes the user may eat are returned. The others are counted and explained."""
+    menu = await load_city(database, user_id, data.city)
+    profile, city, restaurants = menu.profile, menu.city, menu.restaurants
+    rules = eating_rules(profile).also_avoiding(data.exclude_allergens)
+    named, wanted = find_named(menu.offers(rules), data)
     open_now = [offer for offer in named if data.include_closed or offer.restaurant.is_open]
     allowed = [offer for offer in open_now if not offer.not_allowed]
-    matches = [offer for offer in allowed if _within_limits(offer, data)]
+    matches = [offer for offer in allowed if within_limits(offer, data)]
 
     ranking = _Ranking(data.sort, wanted, profile.budget_paise)
     by_restaurant: dict[str, list[Offer]] = {}

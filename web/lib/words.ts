@@ -43,11 +43,12 @@ export function toYou(reason: string): string {
   return reason
     .replaceAll("the user is", "you are")
     .replaceAll("the user's", "your")
-    .replaceAll("The user's", "Your");
+    .replaceAll("The user's", "Your")
+    .replaceAll("for the user", "for you");
 }
 
-export function count(number: number, word: string): string {
-  return `${number} ${word}${number === 1 ? "" : "s"}`;
+export function count(number: number, word: string, plural = `${word}s`): string {
+  return `${number} ${number === 1 ? word : plural}`;
 }
 
 /** "2 x Masala Dosa, 1 x Filter Coffee" */

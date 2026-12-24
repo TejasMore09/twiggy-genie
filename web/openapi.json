@@ -70,6 +70,17 @@
         "title": "BlockedMatches",
         "type": "object"
       },
+      "BrowseSort": {
+        "enum": [
+          "relevance",
+          "rating",
+          "price",
+          "eta",
+          "distance"
+        ],
+        "title": "BrowseSort",
+        "type": "string"
+      },
       "CartChange": {
         "additionalProperties": false,
         "properties": {
@@ -362,6 +373,24 @@
         "title": "ChatRequest",
         "type": "object"
       },
+      "Chip": {
+        "description": "A search in Explore, with the names that `GET /api/restaurants` uses.",
+        "properties": {
+          "filters": {
+            "$ref": "#/components/schemas/FilterValues"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "filters"
+        ],
+        "title": "Chip",
+        "type": "object"
+      },
       "City": {
         "enum": [
           "Bengaluru",
@@ -457,6 +486,40 @@
         ],
         "title": "Conversation",
         "type": "object"
+      },
+      "CuisineView": {
+        "description": "A cuisine, or a dish that many people look for by its name.",
+        "properties": {
+          "filters": {
+            "$ref": "#/components/schemas/FilterValues"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "restaurant_count": {
+            "title": "Restaurant Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "filters",
+          "restaurant_count"
+        ],
+        "title": "CuisineView",
+        "type": "object"
+      },
+      "DayPart": {
+        "enum": [
+          "morning",
+          "lunch",
+          "snack",
+          "dinner",
+          "late_night"
+        ],
+        "title": "DayPart",
+        "type": "string"
       },
       "DeliveryAddress": {
         "properties": {
@@ -583,6 +646,25 @@
           "token"
         ],
         "title": "EvalToken",
+        "type": "object"
+      },
+      "FilterValues": {
+        "additionalProperties": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
         "type": "object"
       },
       "FoodRules": {
@@ -732,6 +814,50 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HomeView": {
+        "properties": {
+          "chips": {
+            "items": {
+              "$ref": "#/components/schemas/Chip"
+            },
+            "title": "Chips",
+            "type": "array"
+          },
+          "cuisines": {
+            "items": {
+              "$ref": "#/components/schemas/CuisineView"
+            },
+            "title": "Cuisines",
+            "type": "array"
+          },
+          "day_part": {
+            "$ref": "#/components/schemas/DayPart"
+          },
+          "greeting": {
+            "title": "Greeting",
+            "type": "string"
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Suggestion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "day_part",
+          "greeting",
+          "suggestion",
+          "chips",
+          "cuisines"
+        ],
+        "title": "HomeView",
         "type": "object"
       },
       "LoginInput": {
@@ -1469,15 +1595,24 @@
         "title": "SignUpInput",
         "type": "object"
       },
-      "SortBy": {
-        "enum": [
-          "relevance",
-          "rating",
-          "price",
-          "eta"
+      "Suggestion": {
+        "description": "A message to Genie.",
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "message"
         ],
-        "title": "SortBy",
-        "type": "string"
+        "title": "Suggestion",
+        "type": "object"
       },
       "TimelineStep": {
         "properties": {
@@ -1910,6 +2045,27 @@
         "summary": "Eval Token",
         "tags": [
           "evals"
+        ]
+      }
+    },
+    "/api/home": {
+      "get": {
+        "operationId": "get_home_api_home_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Home",
+        "tags": [
+          "home"
         ]
       }
     },
@@ -2393,10 +2549,38 @@
           },
           {
             "in": "query",
+            "name": "jain_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Jain Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_distance_km",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "maximum": 100,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Distance Km"
+            }
+          },
+          {
+            "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/SortBy",
+              "$ref": "#/components/schemas/BrowseSort",
               "default": "relevance"
             }
           },
@@ -2405,8 +2589,8 @@
             "name": "limit",
             "required": false,
             "schema": {
-              "default": 5,
-              "maximum": 10,
+              "default": 30,
+              "maximum": 30,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"

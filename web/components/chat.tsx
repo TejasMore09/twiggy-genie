@@ -9,10 +9,10 @@ import { useChat } from "@/components/chat-state";
 import { Steps } from "@/components/chat-steps";
 import { ErrorText } from "@/components/form";
 import { Tracking } from "@/components/order";
-import { Starters } from "@/components/starters";
 import { useIsSlow, Waiting, WAKING_UP } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { controlStyle } from "@/components/ui/input";
+import { Welcome } from "@/components/welcome";
 import type { Account } from "@/lib/api";
 import { aloud, last, stepsOf, type Chat as Conversation, type Turn } from "@/lib/chat";
 import { cn } from "@/lib/utils";
@@ -56,23 +56,10 @@ export function Chat({ account }: { account: Account }) {
         </>
       )}
       <Announcer turns={turns} />
-      <div className="sticky bottom-(--bottom-edge) mt-auto flex flex-col gap-2 bg-background pt-2 pb-3">
+      <div className="sticky bottom-(--bottom-edge) -mx-4 mt-auto flex flex-col gap-2 bg-background px-4 pt-2 pb-3">
         <CartBar />
         <Composer />
       </div>
-    </div>
-  );
-}
-
-function Welcome({ name }: { name: string }) {
-  const { send } = useChat();
-  return (
-    <div className="my-auto flex flex-col gap-8 py-10">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-4xl font-bold tracking-tight wrap-anywhere">Hello, {name}</h1>
-        <p className="text-lg text-muted-foreground">What do you feel like eating?</p>
-      </div>
-      <Starters onChoose={(message) => send({ message })} />
     </div>
   );
 }
@@ -186,7 +173,7 @@ function Composer() {
         aria-invalid={tooMany > 0 || undefined}
         placeholder="What would you like to eat?"
         rows={1}
-        // Without a name and with this, iOS has no reason to offer passwords, cards or addresses.
+        // Nothing saved fits here. Chrome on an iPhone still shows its bar with keys and cards.
         autoComplete="off"
         inputMode="text"
         enterKeyHint="send"

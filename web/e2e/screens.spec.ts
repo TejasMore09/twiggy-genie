@@ -4,12 +4,15 @@ import { expect, test, type Page } from "@playwright/test";
 
 import {
   ACCOUNT,
+  BLOCKED_ONLY,
   cancelled,
   CART,
   CHAT_PATH,
   eventsOf,
   liveStream,
+  MENU,
   placedAgo,
+  PLACES,
   playApi,
   problem,
   returning,
@@ -80,7 +83,81 @@ const SCREENS: Screen[] = [
     name: "home",
     path: "/",
     signedIn: true,
-    open: (page) => expect(page.getByRole("heading", { name: "Hello, Asha" })).toBeVisible(),
+    open: (page) => expect(page.getByRole("list", { name: "Cuisines" })).toBeVisible(),
+  },
+  {
+    name: "home, without ideas",
+    path: "/",
+    signedIn: true,
+    api: { "GET /api/home": problem(500, "INTERNAL", "Oops.") },
+    open: (page) => expect(page.getByText("Something spicy, please").first()).toBeVisible(),
+  },
+  {
+    name: "home, new year",
+    path: "/",
+    signedIn: true,
+    before: (page) => page.clock.setFixedTime("2027-01-01T12:00:00+05:30"),
+    open: async (page) => {
+      await expect(page.getByText("Happy New Year!")).toBeVisible();
+      await expect(page.getByRole("list", { name: "Cuisines" })).toBeVisible();
+    },
+  },
+  {
+    name: "explore",
+    path: "/explore",
+    signedIn: true,
+    api: { "GET /api/restaurants": { body: PLACES } },
+    open: (page) => expect(page.getByText("closed now")).toBeVisible(),
+  },
+  {
+    name: "explore, filters",
+    path: "/explore?query=dosa&max_price=299&min_rating=4.5&max_distance_km=5&jain_only=true",
+    signedIn: true,
+    api: { "GET /api/restaurants": { body: PLACES } },
+    open: async (page) => {
+      await page.getByRole("button", { name: "Filters", exact: true }).click();
+      await expect(page.getByLabel("Delivery time")).toBeVisible();
+      await expect(page.getByText("closed now")).toBeVisible();
+    },
+  },
+  {
+    name: "explore, only blocked dishes",
+    path: "/explore?query=chicken",
+    signedIn: true,
+    api: { "GET /api/restaurants": { body: BLOCKED_ONLY } },
+    open: (page) => expect(page.getByRole("button", { name: "Clear all" })).toBeVisible(),
+  },
+  {
+    name: "explore, failed",
+    path: "/explore",
+    signedIn: true,
+    api: { "GET /api/restaurants": problem(500, "INTERNAL", "Something went wrong.") },
+    open: (page) => expect(page.getByRole("button", { name: "Try again" })).toBeVisible(),
+  },
+  {
+    name: "menu",
+    path: "/explore/r1",
+    signedIn: true,
+    api: { "GET /api/restaurants/r1/menu": { body: MENU } },
+    open: (page) => page.getByText("1 dish does not fit your food rules").click(),
+  },
+  {
+    name: "menu, closed",
+    path: "/explore/r1",
+    signedIn: true,
+    api: {
+      "GET /api/restaurants/r1/menu": {
+        body: { ...MENU, warnings: [{ code: "RESTAURANT_CLOSED", message: "It is closed." }] },
+      },
+    },
+    open: (page) => expect(page.getByText("Closed right now.")).toBeVisible(),
+  },
+  {
+    name: "menu, unknown",
+    path: "/explore/r9",
+    signedIn: true,
+    api: { "GET /api/restaurants/r9/menu": problem(404, "RESTAURANT_NOT_FOUND", "Unknown.") },
+    open: (page) => expect(page.getByText("no such restaurant")).toBeVisible(),
   },
   chatAfter("comparison", "Cheapest"),
   chatAfter("dishes", "Top rated", {
@@ -129,7 +206,7 @@ const SCREENS: Screen[] = [
     signedIn: true,
     open: async (page) => {
       const live = await streams.get(page)!;
-      await page.getByRole("button", { name: "Something light" }).click();
+      await page.getByRole("button", { name: "Idli sambar for breakfast" }).click();
       await live.send(eventsOf("comparison").slice(0, 4));
       await expect(page.getByText("Look at your cart: The cart is empty")).toBeVisible();
     },
@@ -149,7 +226,7 @@ const SCREENS: Screen[] = [
       },
     },
     open: async (page) => {
-      await page.getByRole("button", { name: "Something light" }).click();
+      await page.getByRole("button", { name: "Idli sambar for breakfast" }).click();
       await expect(page.getByRole("button", { name: /Try again in/ })).toBeVisible();
     },
   },
@@ -293,6 +370,11 @@ async function tooSmall(page: Page): Promise<string[]> {
   return page.locator("a, button, input, select, textarea, summary").evaluateAll((elements) =>
     elements
       .map((element) => element.closest("label") ?? element)
+      // A link can cover the whole card around it.
+      .map((element) => {
+        const isStretched = getComputedStyle(element, "::after").position === "absolute";
+        return (isStretched && element.closest(".relative")) || element;
+      })
       .filter((element) => {
         const { width, height } = element.getBoundingClientRect();
         // The skip link has no size until it gets the focus.

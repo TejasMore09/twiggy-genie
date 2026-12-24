@@ -7,13 +7,10 @@ import { useCart } from "@/components/cart-state";
 import { useChat } from "@/components/chat-state";
 import {
   AddProblem,
-  Facts,
+  DishFacts,
   PlaceFacts,
   Quantity,
-  Rating,
-  spice,
   useAdd,
-  VegMark,
 } from "@/components/dish";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -131,14 +128,7 @@ function Offer({
       </div>
       <div className="flex items-end justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <p className="font-medium">
-            {rupees(dish.price)}, {minutes} min
-          </p>
-          <Facts>
-            <VegMark type={dish.veg_type} />
-            {spice(dish.spice_level)}
-            <Rating value={dish.rating} of="dish" />
-          </Facts>
+          <DishFacts dish={dish} minutes={minutes} />
           {place && (
             <div className="flex flex-wrap items-baseline gap-x-3">
               <p className="text-sm font-medium">{place.name}</p>

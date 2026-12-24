@@ -6,8 +6,8 @@ import { useState } from "react";
 import { useCart } from "@/components/cart-state";
 import { ErrorText } from "@/components/form";
 import { Button } from "@/components/ui/button";
-import type { ApiError, VegType } from "@/lib/api";
-import { SPICE, toYou, VEG_TYPES } from "@/lib/words";
+import type { ApiError, Dish, VegType } from "@/lib/api";
+import { rupees, SPICE, toYou, VEG_TYPES } from "@/lib/words";
 
 const SHAPES: Record<VegType, { colour: string; shape: React.ReactNode }> = {
   veg: { colour: "text-veg", shape: <circle cx="8" cy="8" r="3.5" /> },
@@ -62,6 +62,30 @@ export function PlaceFacts({ rating, km }: { rating?: number; km?: number | null
         </span>
       )}
     </Facts>
+  );
+}
+
+/** What a dish costs, how long it takes and what it is like. */
+export function DishFacts({
+  dish,
+  minutes,
+}: {
+  dish: Pick<Dish, "price" | "veg_type" | "spice_level" | "rating">;
+  /** Null if the restaurant does not deliver here. */
+  minutes: number | null;
+}) {
+  return (
+    <>
+      <p className="font-medium">
+        {rupees(dish.price)}
+        {minutes !== null && `, ${minutes} min`}
+      </p>
+      <Facts>
+        <VegMark type={dish.veg_type} />
+        {spice(dish.spice_level)}
+        <Rating value={dish.rating} of="dish" />
+      </Facts>
+    </>
   );
 }
 

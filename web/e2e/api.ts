@@ -2,7 +2,17 @@ import { readFileSync } from "node:fs";
 
 import type { Page, Request } from "@playwright/test";
 
-import type { Account, Cart, Conversation, Order, ProfileOptions } from "../lib/api.ts";
+import type {
+  Account,
+  Cart,
+  Conversation,
+  Dish,
+  HomeView,
+  Menu,
+  Order,
+  ProfileOptions,
+  SearchResult,
+} from "../lib/api.ts";
 import type { ChatEvent, Preview } from "../lib/chat.ts";
 
 /** The types come from the real API, so these answers cannot drift away from it. */
@@ -27,6 +37,103 @@ const OPTIONS: ProfileOptions = {
     Bengaluru: ["City centre", "Indiranagar"],
     Pune: ["City centre", "Kothrud", "Viman Nagar"],
   },
+};
+
+export const HOME: HomeView = {
+  day_part: "morning",
+  greeting: "Good morning.",
+  suggestion: { label: "Idli sambar for breakfast", message: "Idli sambar for breakfast" },
+  chips: [
+    { label: "Under ₹299", filters: { max_price: 299 } },
+    { label: "25 min or less", filters: { max_eta_minutes: 25 } },
+    { label: "Rated 4.5 or higher", filters: { min_rating: 4.5 } },
+    { label: "Low spice", filters: { max_spice: 1 } },
+  ],
+  cuisines: "Biryani,Chinese,Desserts,Healthy,North Indian,Seafood,South Indian,Street Food"
+    .split(",")
+    .map((name) => ({ label: name, filters: { cuisine: name }, restaurant_count: 3 })),
+};
+
+function dish(id: string, name: string, changes: Partial<Dish> = {}): Dish {
+  return {
+    id,
+    name,
+    price: 120,
+    rating: 4.4,
+    spice_level: 1,
+    veg_type: "veg",
+    jain_friendly: true,
+    allergens: [],
+    prep_minutes: 15,
+    eta_minutes: 28,
+    orderable: true,
+    blocked_reasons: [],
+    ...changes,
+  };
+}
+
+const NOT_VEG = "Not a vegetarian dish, and the user is Jain.";
+const DISHES = [
+  dish("d1", "Idli Sambar"),
+  dish("d2", "Idli Sambar (Large)", { price: 170 }),
+  dish("d3", "Masala Dosa", { spice_level: 2, eta_minutes: 33 }),
+  dish("d4", "Chicken 65", {
+    veg_type: "nonveg",
+    orderable: false,
+    blocked_reasons: [{ code: "DIET_CONFLICT", message: NOT_VEG }],
+  }),
+];
+const RESTAURANT: Menu["restaurant"] = {
+  id: "r1",
+  name: "Spice Corner 12",
+  city: "Pune",
+  cuisine: "South Indian",
+  summary: "South Indian restaurant in Pune",
+  open_hours: "10:00-23:00",
+  is_open: true,
+  rating: 4.6,
+  distance_km: 3.2,
+  travel_minutes: 8,
+};
+const RULES: Menu["constraints_applied"] = {
+  city: "Pune",
+  diet: "jain",
+  allergens: ["peanut", "tree_nut"],
+  unverified_allergens: ["sesame"],
+  budget: 1500,
+};
+
+export const MENU: Menu = {
+  restaurant: RESTAURANT,
+  dishes: DISHES,
+  constraints_applied: RULES,
+  warnings: [],
+};
+const FOUND = {
+  ...RESTAURANT,
+  eta_minutes: 28,
+  matching_dishes: DISHES.slice(0, 3),
+  matching_dish_count: 9,
+};
+export const PLACES: SearchResult = {
+  restaurants: [
+    FOUND,
+    { ...FOUND, id: "r2", name: "Wok House 3", cuisine: "Chinese", matching_dish_count: 3 },
+    { ...FOUND, id: "r3", name: "Late Bites 8", is_open: false, eta_minutes: null },
+  ],
+  total_restaurants: 3,
+  constraints_applied: RULES,
+  warnings: [],
+};
+export const NO_PLACES: SearchResult = {
+  ...PLACES,
+  restaurants: [],
+  total_restaurants: 0,
+  no_match_reason: "Nothing in Pune matches this.",
+};
+export const BLOCKED_ONLY: SearchResult = {
+  ...NO_PLACES,
+  blocked_matches: { count: 60, examples: ["Butter Chicken", "Chicken 65"], reasons: [NOT_VEG] },
 };
 
 /** A real conversation. backend/tests/test_recorded_chat.py keeps it up to date. */
@@ -133,6 +240,18 @@ export function problem(status: number, code: string, message: string, hint = ""
 
 export const SIGNED_OUT = problem(401, "NOT_AUTHENTICATED", "You are not logged in.");
 
+/** The session ends at the first call to this route, and from then on for every question. */
+export function sessionEndsAt(name: string): Record<string, Handler> {
+  let isOver = false;
+  return {
+    "GET /api/me": () => (isOver ? SIGNED_OUT : { body: ACCOUNT }),
+    [name]: () => {
+      isOver = true;
+      return SIGNED_OUT;
+    },
+  };
+}
+
 /** Answers every call to the API. Returns the calls, such as "POST /api/auth/login". */
 export async function playApi(page: Page, changes: Record<string, Handler> = {}) {
   const calls: { name: string; body: unknown }[] = [];
@@ -140,6 +259,7 @@ export async function playApi(page: Page, changes: Record<string, Handler> = {})
     "GET /api/me": SIGNED_OUT,
     "GET /api/profile/options": { body: OPTIONS },
     "GET /api/cart": { body: EMPTY_CART },
+    "GET /api/home": { body: HOME },
     ...changes,
   };
   await page.route("**/api/**", async (route) => {

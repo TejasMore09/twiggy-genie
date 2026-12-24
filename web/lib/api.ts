@@ -9,15 +9,23 @@ export type CartChange = Schemas["CartChange"];
 export type CartLine = Schemas["CartLine"];
 export type City = Schemas["City"];
 export type Conversation = Schemas["Conversation"];
+export type Cuisine = Schemas["CuisineView"];
 export type Diet = Schemas["Diet"];
+export type Dish = Schemas["DishView"];
+export type FilterValues = Schemas["FilterValues"];
+export type FoundRestaurant = Schemas["FoundRestaurant"];
+export type HomeView = Schemas["HomeView"];
 export type LoginInput = Schemas["LoginInput"];
+export type Menu = Schemas["MenuResult"];
 export type Notice = Schemas["Notice"];
 export type Order = Schemas["OrderView"];
 export type OrderPage = Schemas["OrderPage"];
 export type OrderStatus = Schemas["OrderStatus"];
 export type PaymentMethod = Schemas["PaymentMethod"];
 export type ProfileOptions = Schemas["ProfileOptions"];
+export type SearchResult = Schemas["SearchResult"];
 export type SignUpInput = Schemas["SignUpInput"];
+export type Sort = Schemas["BrowseSort"];
 export type VegType = Schemas["VegType"];
 
 /** Every failed request ends up here, with a message that can be shown as it is. */

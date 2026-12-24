@@ -768,7 +768,7 @@ Live addresses: web `https://twiggy-genie-delta-sable.vercel.app`, API and MCP `
 
 Both database URLs use Neon's direct host, not the pooled one. One backend instance with a small pool of its own does not need a second pooler, and prepared statements and migration locks work without special handling.
 
-`backend/scripts/check_live.py` checks a deployment from the outside: health, MCP auth, tool calls, an order, and a conversation with Genie through the web proxy (order, "make it two", swap, "yes"), which also shows that the events are not held back. It also signs up, logs out and logs in through the web app, which leaves one account with a made-up email.
+`backend/scripts/check_live.py` checks a deployment from the outside: health, MCP auth, tool calls, an order, and a conversation with Genie through the web proxy (order, "make it two", swap, "yes"), which also shows that the events are not held back. It also signs up, logs out and logs in through the web app, which leaves one account with a made-up email. And it opens every filter that the home page offers, and compares what Explore finds with what was promised.
 
 ### 12.2 Configuration
 
@@ -816,9 +816,9 @@ twiggy-genie/
 │  ├─ app/
 │  │  ├─ main.py            app factory, lifespan, route order
 │  │  ├─ config.py
-│  │  ├─ domain/            guardrails, eta, lifecycle, checkout, cart_hash, menu_data, menu_search, places, profile_words, vocabulary
+│  │  ├─ domain/            guardrails, eta, lifecycle, checkout, cart_hash, day_part, menu_data, menu_search, places, profile_words, vocabulary
 │  │  ├─ db/                models, engine (sets app.user_id)
-│  │  ├─ services/          accounts, tokens, profiles, catalog, cart, checkout, orders, chats, memory
+│  │  ├─ services/          accounts, tokens, profiles, catalog, home, cart, checkout, orders, chats, memory
 │  │  ├─ api/               REST routes, chat SSE, order events
 │  │  ├─ mcp_server/        server, tools, schemas, token auth
 │  │  ├─ agent/             intent, lookup, policy, approval, toolbox, graph and its steps, turns, cards, texts, llm client
@@ -862,7 +862,7 @@ Times are IST and are elapsed time, including tests, your commit and the deploy.
 | | 17. Chat, cart panel, confirmation cards; phone review | 19:15–22:30 | An order from start to finish on a phone |
 | **Fri 25** | 18. Fix eval failures, second full run | 2 h | **Gate 3:** zero violations. Passed on 24 Dec: 39 of 40, harder suite 23 of 24 |
 | | 19. Orders pages and live tracking | 1.5 h | Tracking moves without a reload. Built on 24 Dec |
-| | 20. Home (chips, rail, time of day, New Year), Explore, restaurant page | 3 h | Chips and filters match an independent count |
+| | 20. Home (chips, rail, time of day, New Year), Explore, restaurant page | 3 h | Chips and filters match an independent count. Built on 24 Dec |
 | | 21. Account: addresses, phone, payment label, tokens and connect guide, delete account (migration 0004) | 2 h | Nothing is left after deleting |
 | **Sat 26** | 22. Offers and checkout page (migration 0005) | 2.5 h | A changed offer always gives `CART_CHANGED` |
 | | 23. Weather and Hinglish | 1 h | Works when the weather service is down |
@@ -984,13 +984,14 @@ New fields are marked **+**. All other fields are live today or already specifie
 | Object | Fields |
 |---|---|
 | `Restaurant` | `id`, `name`, `city`, `cuisine`, `summary`, `rating`, `is_open`, `open_hours`, `travel_minutes`, **+** `distance_km`, `price_band` (1 to 4), `offer` (`Offer` or null), `your_rating` (the user's own average or null) |
-| `Dish` | `id`, `name`, `veg_type`, `jain_friendly`, `spice_level`, `allergens[]`, `price`, `prep_minutes`, `rating`, `eta_minutes`, `orderable`, `blocked_reasons[]`, **+** `section`, `your_vote` (`up`, `down` or null) |
+| `Dish` | `id`, `name`, `veg_type`, `jain_friendly`, `spice_level`, `allergens[]`, `price`, `prep_minutes`, `rating`, `eta_minutes`, `orderable`, `blocked_reasons[]`, **+** `your_vote` (`up`, `down` or null) |
 | `Offer` **+** | `code`, `title` ("20% off up to ₹80"), `min_total`, `applies` (true or false), `missing_amount` ("add ₹40 more"), `discount` |
 | `Cart` | As in §8, **+** `subtotal`, `discount`, `offer`, `available_offers[]`. `total` is the amount to pay |
 | `Preview` | As in §8, **+** `payment_method`, `payment_note`. The bill is in its `cart` |
 | `Order` | As in §8, **+** `subtotal`, `discount`, `offer`, `payment_method`, `can_rate`, `rating` |
 | `Address` **+** | `id`, `label`, `address_line`, `locality`, `city`, `is_default` |
-| `Chip` **+** | `label`, and either `filters` (a search) or `message` (text to send) |
+| `Chip` **+** | `label` and `filters`, with the names that `GET /api/restaurants` uses |
+| `Suggestion` **+** | `label` and `message` (text to send to Genie) |
 
 ### 15.3 Screens
 
@@ -1005,10 +1006,10 @@ New fields are marked **+**. All other fields are live today or already specifie
 
 | Part | States | API and fields |
 |---|---|---|
-| Greeting and suggestion | Morning, lunch, snack, dinner, late night; with weather; without weather when it cannot be fetched; festive | `GET /api/home` → `greeting`, `day_part`, `weather` {`text`, `source`} or null, `suggestion` (`Chip`), `theme` or null |
+| Greeting and suggestion | Morning, lunch, snack, dinner, late night; with weather; without weather when it cannot be fetched; festive | `GET /api/home` → `greeting`, `day_part`, `weather` {`text`, `source`} or null, `suggestion` (`Suggestion` or null). The theme is in the web app (§16.7) |
 | Genie input | Empty, typing, recording, transcribing, sending, too long, chat limit reached, microphone refused, voice limit reached | `POST /api/chat`; `POST /api/voice/transcribe` |
-| Quick chips | Loading; only chips that have a result for this user | `chips[]` (§15.4) |
-| Cuisine rail | Loading; only cuisines with an open restaurant in the user's city | `cuisines[]` {`name`, `restaurant_count`} |
+| Quick chips | Loading; only chips that have a result for this user; three fixed ideas if the page cannot load them | `chips[]` (§15.4) |
+| Cuisine rail | Loading; only cuisines with an open restaurant in the user's city | `cuisines[]` {`label`, `filters`, `restaurant_count`} |
 | Order again | Hidden without a delivered order; restaurant closed; some dishes no longer allowed | `order_again[]` {`order_id`, `restaurant`, `items_text`, `total`, `available`, `reason`} (up to 3) |
 | Offers near you | Loading; hidden when there are none | `offers[]` {`Offer`, `restaurant`} (up to 6) |
 | Rate your last order | Hidden when there is nothing to rate; dismissed | `rate_order` {`order_id`, `restaurant_name`} or null |
@@ -1043,15 +1044,15 @@ The whole page needs one request. When a conversation starts, these parts fold a
 | Filters | None, some (shown as removable chips), no results for this set | `query`, `cuisine`, `veg_only`, `max_price`, `min_rating`, `max_eta_minutes`, **+** `jain_only`, `max_distance_km`, `has_offer` |
 | Sort | Relevance, rating, fastest, nearest, price | `sort` = `relevance`, `rating`, `eta`, `price`, **+** `distance` |
 
-A city has about 20 restaurants, so the list comes in one reply without pages. The filters live in the URL, so a filtered list can be shared and the back button works.
+A city has about 20 restaurants, so the list comes in one reply without pages. The filters live in the URL, so a filtered list can be shared, and it is still there after a menu, a reload or a login. The page changes the URL without asking the server for the page again, so two quick taps both count. Values that make no sense are ignored.
 
 #### Restaurant `/explore/[id]`
 
 | States | API and fields |
 |---|---|
-| Loading, open, closed (menu readable, nothing can be added), other city, search inside the menu with no result, dish blocked with the reason, dish already in the cart (shows the quantity) | `GET /api/restaurants/{id}/menu?query=` → `restaurant`, `dishes[]`, `warnings[]` |
+| Loading, open, closed (menu readable, nothing can be added), other city, search inside the menu with no result, dish blocked with the reason, dish already in the cart (shows the quantity) | `GET /api/restaurants/{id}/menu` → `restaurant`, `dishes[]`, `warnings[]` |
 
-The data has no menu sections. A section is therefore the dish without its size: "Masala Dosa" holds Regular, Large, Combo and Special. Each restaurant gets 4 to 8 sections **[verified]**.
+The data has no menu sections. A section is therefore the dish without its size: "Masala Dosa" holds Regular, Large, Combo and Special. Each restaurant gets 4 to 8 sections **[verified]**. The web app groups them and searches in them, so the answers for assistants do not get longer. Dishes against the food rules stand at the end, closed, with the reason.
 
 #### Checkout `/checkout`
 
@@ -1098,7 +1099,7 @@ Not found page, offline banner, session expired (log in and return to the same p
 
 ### 15.4 Quick chips and the cuisine rail
 
-A tap on a chip runs a search in code. It uses **no LLM call**, so chips still work when the daily allowance is used up.
+A chip is a link to Explore with that filter, and the search runs in code. It uses **no LLM call**, so chips still work when the daily allowance is used up.
 
 | Chip | Search | Note |
 |---|---|---|
@@ -1108,7 +1109,7 @@ A tap on a chip runs a search in code. It uses **no LLM call**, so chips still w
 | Veg dishes | `veg_only: true` | **Not "Pure veg":** no restaurant in the data serves only vegetarian food **[verified]**. Even the dessert places sell a brownie with egg. A label that says otherwise would mislead people who care about the kitchen |
 | Jain | `jain_only: true` | 8 to 12 open restaurants per city **[verified]** |
 | Low spice | `max_spice: 1` | **Not "Healthy":** the data has no nutrition values. Healthy is a cuisine and appears in the rail |
-| Party order | Asks "For how many people?" | Offers a group link as well |
+| Party order | Asks "For how many people?" | Offers a group link as well. It comes with group orders (step 27) |
 
 - `GET /api/home` leaves out a chip that would find nothing for this user, and Veg or Jain when the diet already implies it.
 - **The rail comes from the data:** Biryani, Chinese, Desserts, Healthy, North Indian, Seafood, South Indian, Street Food, plus the dish shortcuts Dosa, Thali and Noodles where the city has them. **There is no pizza and no cake in the dataset [verified]**, so they are not shown.
@@ -1203,7 +1204,9 @@ sequenceDiagram
 
 ### 16.7 New Year theme
 
-From 24 Dec 2026, 00:00 IST until the end of 7 Jan 2027, `GET /api/home` returns `theme: "new_year"`. The page then shows a banner, a festive greeting, and confetti once per device. On 8 Jan it stops by itself, without a deploy. The date rule is one pure function, tested at both edges.
+From 24 Dec 2026, 00:00 IST until the end of 7 Jan 2027, the landing page and Home show a banner: "New Year is almost here", and from 1 Jan "Happy New Year!". Confetti falls once per device, and never for someone who asked for less motion. On 8 Jan it stops by itself, without a deploy.
+
+The date rule is in the web app (`lib/season.ts`) and not in the API, because the landing page needs it too, also while the API is still waking up. It runs before the first paint, so nothing moves afterwards. It is tested at every edge.
 
 ### 16.8 Connect an assistant
 
@@ -1238,9 +1241,9 @@ From 24 Dec 2026, 00:00 IST until the end of 7 Jan 2027, `GET /api/home` returns
 | Where | Change |
 |---|---|
 | `GET /api/restaurants` | `jain_only`, `max_distance_km`, `has_offer`, `sort=distance`, and a limit of up to 30. The MCP tool keeps its limit of 10 and gets only `has_offer` |
-| `GET /api/restaurants/{id}/menu` | `section` and `your_vote` on each dish |
+| `GET /api/restaurants/{id}/menu` | `your_vote` on each dish |
 | `PUT /api/profile`, `GET /api/me` | `phone`, `payment_preference`; the address fields become optional |
-| `POST /api/chat` | `action: "search"` with `filters` (chips), and `payment_method` with `action: "preview"` |
+| `POST /api/chat` | `payment_method` with `action: "preview"`. Chips do not need the chat (§15.4) |
 | Chat events | `comparison`, `dishes`, `suggestions` |
 | `preview_order` (MCP) | Optional `offer_code` |
 | `Cart`, `Preview`, `Order` | `subtotal`, `discount`, `offer`, `payment_method` |

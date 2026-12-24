@@ -84,7 +84,7 @@ const withQuantity = (quantity: number): Cart =>
 test.describe("ordering", () => {
   test("from the first message to a placed order, only with buttons", async ({ page }) => {
     const { sent } = await openHome(page, ["comparison", "preview", "warning", "placed"]);
-    await page.getByRole("button", { name: "Something light under ₹300" }).click();
+    await page.getByRole("button", { name: "Idli sambar for breakfast" }).click();
     await expect(page.getByRole("region", { name: "Dishes to choose from" })).toBeVisible();
     await page
       .getByRole("list", { name: "Suggestions" })
@@ -108,7 +108,7 @@ test.describe("ordering", () => {
       session_id,
     });
     expect(sent()).toEqual([
-      { message: "Something light under ₹300", session_id: null },
+      { message: "Idli sambar for breakfast", session_id: null },
       { message: "Kadai Paneer (Special)", session_id },
       confirm("preview"),
       confirm("warning"),
@@ -487,7 +487,7 @@ test.describe("writing", () => {
       "POST /api/chat": { ...answer("comparison"), delay: 300 },
     });
     await page
-      .getByRole("button", { name: "Something light" })
+      .getByRole("button", { name: "Idli sambar for breakfast" })
       .evaluate((button: HTMLButtonElement) => {
         button.click();
         button.click();
