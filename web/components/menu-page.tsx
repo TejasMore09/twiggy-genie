@@ -14,7 +14,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLoaded } from "@/components/use-loaded";
 import type { Dish, Menu } from "@/lib/api";
-import { foodReasons, searchMenu, sectionsOf } from "@/lib/menu";
+import { foodReasons, optionsOf, searchMenu, sectionsOf, type Option } from "@/lib/menu";
 import { count, toYou } from "@/lib/words";
 
 export function MenuPage({ id }: { id: string }) {
@@ -65,6 +65,8 @@ function Details({ menu: { restaurant, dishes, warnings } }: { menu: Menu }) {
   const found = searchMenu(dishes, text);
   const allowed = found.filter((dish) => foodReasons(dish).length === 0);
   const blocked = found.filter((dish) => foodReasons(dish).length > 0);
+  // From the whole menu, so the numbers stay the same during a search.
+  const options = optionsOf(dishes.filter((dish) => foodReasons(dish).length === 0));
   return (
     <>
       <div className="flex items-center gap-4">
@@ -109,7 +111,7 @@ function Details({ menu: { restaurant, dishes, warnings } }: { menu: Menu }) {
           <h2 className="text-xl font-bold">{section.name}</h2>
           <ul className="flex flex-col divide-y">
             {section.dishes.map((dish) => (
-              <Row key={dish.id} dish={dish} />
+              <Row key={dish.id} dish={dish} option={options.get(dish.id)} />
             ))}
           </ul>
         </section>
@@ -137,26 +139,33 @@ function Details({ menu: { restaurant, dishes, warnings } }: { menu: Menu }) {
   );
 }
 
-function Row({ dish }: { dish: Dish }) {
+function Row({ dish, option }: { dish: Dish; option?: Option }) {
   const { quantityOf } = useCart();
   // Add turns into the counter and back, so the focus moves to the dish itself.
   const box = useRef<HTMLLIElement>(null);
   const focus = () => box.current?.focus();
   const adding = useAdd(dish.id, focus);
+  const name = option ? `${dish.name}, option ${option.number}` : dish.name;
   return (
     <li ref={box} tabIndex={-1} className="flex flex-col gap-2 py-3 outline-none">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
           <h3 className="font-sans font-semibold">{dish.name}</h3>
-          <DishFacts dish={dish} minutes={dish.eta_minutes} />
+          {option && (
+            <p className="text-sm font-semibold text-primary">
+              Option {option.number} of {option.of}
+              {option.sameAs && `, the same as option ${option.sameAs}`}
+            </p>
+          )}
+          <DishFacts dish={dish} minutes={dish.eta_minutes} differs={option?.differs} />
         </div>
         {dish.orderable &&
           (quantityOf(dish.id) > 0 ? (
-            <Quantity dishId={dish.id} name={dish.name} onRemoved={focus} />
+            <Quantity dishId={dish.id} name={name} onRemoved={focus} />
           ) : (
             <Button
               variant="outline"
-              aria-label={`Add ${dish.name}`}
+              aria-label={`Add ${name}`}
               disabled={adding.isAdding}
               focusableWhenDisabled
               onClick={() => adding.tryAdd()}

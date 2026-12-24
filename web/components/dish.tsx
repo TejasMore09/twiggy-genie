@@ -7,6 +7,7 @@ import { useCart } from "@/components/cart-state";
 import { ErrorText } from "@/components/form";
 import { Button } from "@/components/ui/button";
 import type { ApiError, Dish, VegType } from "@/lib/api";
+import type { Fact } from "@/lib/menu";
 import { rupees, SPICE, toYou, VEG_TYPES } from "@/lib/words";
 
 const SHAPES: Record<VegType, { colour: string; shape: React.ReactNode }> = {
@@ -69,21 +70,31 @@ export function PlaceFacts({ rating, km }: { rating?: number; km?: number | null
 export function DishFacts({
   dish,
   minutes,
+  differs = [],
 }: {
   dish: Pick<Dish, "price" | "veg_type" | "spice_level" | "rating">;
   /** Null if the restaurant does not deliver here. */
   minutes: number | null;
+  /** What tells this dish apart from others with its name. */
+  differs?: Fact[];
 }) {
+  const mark = (fact: Fact) => (differs.includes(fact) ? "font-bold text-foreground" : undefined);
   return (
     <>
       <p className="font-medium">
-        {rupees(dish.price)}
-        {minutes !== null && `, ${minutes} min`}
+        <span className={mark("price")}>{rupees(dish.price)}</span>
+        {minutes !== null && (
+          <>
+            , <span className={mark("prep_minutes")}>{minutes} min</span>
+          </>
+        )}
       </p>
       <Facts>
         <VegMark type={dish.veg_type} />
-        {spice(dish.spice_level)}
-        <Rating value={dish.rating} of="dish" />
+        <span className={mark("spice_level")}>{spice(dish.spice_level)}</span>
+        <span className={mark("rating")}>
+          <Rating value={dish.rating} of="dish" />
+        </span>
       </Facts>
     </>
   );

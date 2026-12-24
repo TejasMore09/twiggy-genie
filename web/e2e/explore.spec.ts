@@ -240,6 +240,31 @@ test.describe("menu", () => {
     await expect(page.getByText("Nothing on this menu is called “pizza”.")).toBeVisible();
   });
 
+  test("dishes with the same name can be told apart", async ({ page }) => {
+    const dishes = [
+      dosa!,
+      { ...dosa!, id: "d8", spice_level: 1, rating: 3.9 },
+      { ...dosa!, id: "d9" },
+    ];
+    const { calls } = await open(page, path, {
+      [`GET ${MENU_PATH}`]: { body: { ...MENU, dishes: [...MENU.dishes, ...dishes.slice(1)] } },
+      "POST /api/cart/items": { body: CART },
+    });
+    const rows = page.getByRole("region", { name: dosa!.name }).getByRole("listitem");
+    await expect(rows.getByText(/^Option/)).toHaveText([
+      "Option 1 of 3",
+      "Option 2 of 3",
+      "Option 3 of 3, the same as option 1",
+    ]);
+    await expect(rows.getByText("Mild", { exact: true })).toHaveCSS("font-weight", "700");
+    const same = rows.getByText("Veg", { exact: true }).first();
+    await expect(same).not.toHaveCSS("font-weight", "700");
+    await page.getByRole("button", { name: `Add ${dosa!.name}, option 2` }).click();
+    await expect
+      .poll(() => calls.find(({ name }) => name === "POST /api/cart/items")?.body)
+      .toMatchObject({ dish_id: "d8" });
+  });
+
   test("dishes against the food rules are apart, with the reason", async ({ page }) => {
     await open(page, path);
     await expect(page.getByRole("region", { name: "Idli Sambar" })).toBeVisible();

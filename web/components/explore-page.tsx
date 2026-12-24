@@ -8,6 +8,7 @@ import { useId, useRef, useState } from "react";
 import { BesideCart } from "@/components/cart";
 import { CuisineDrawing, CuisineRail } from "@/components/cuisines";
 import { PlaceFacts } from "@/components/dish";
+import { Choice } from "@/components/form";
 import { SignedInOnly } from "@/components/session";
 import { Problem, Waiting } from "@/components/states";
 import { Button } from "@/components/ui/button";
@@ -213,17 +214,15 @@ function Controls({
               </Select>
             </label>
           ))}
-          <div className="flex flex-col justify-end">
+          <div className="flex flex-col justify-end gap-2">
             {SWITCH_NAMES.map((name) => (
-              <label key={name} className="flex min-h-11 items-center gap-3 font-medium">
-                <input
-                  type="checkbox"
-                  checked={filters[name] ?? false}
-                  onChange={({ target }) => onChange({ [name]: target.checked || undefined })}
-                  className="size-5 accent-primary"
-                />
-                {SWITCHES[name]}
-              </label>
+              <Choice
+                key={name}
+                type="checkbox"
+                label={SWITCHES[name]}
+                checked={filters[name] ?? false}
+                onChange={({ target }) => onChange({ [name]: target.checked || undefined })}
+              />
             ))}
           </div>
         </div>
