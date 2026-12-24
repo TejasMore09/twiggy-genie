@@ -872,7 +872,7 @@ Times are IST and are elapsed time, including tests, your commit and the deploy.
 | | 25. Voice in and out | 1.5 h | Works in Chrome and on a phone |
 | | 26. Drafts: README, `ARCHITECTURE.md`, AI usage log, test logins | 1 h | Setup works from a clean clone |
 | | 27. Group orders (migration 0007) | 3 h | All isolation tests of §16.5 pass |
-| **Sun 27** | 28. Full check: contract suite, accessibility, phone, incognito, microphone, Claude, Cursor | 09:00–11:00 | No open problem |
+| **Sun 27** | 28. Full check: contract suite, accessibility, phone, incognito, microphone, Claude | 09:00–11:00 | No open problem |
 | | 29. Final eval run, numbers in the README | 11:00–12:00 | Report matches the live commit |
 | | 30. Secret scan of the full history, documents finished | 12:00–13:00 | Every submission item ticked |
 | | 31. Read-through and a last order by hand | 13:00–15:00 | |
@@ -934,7 +934,7 @@ That is about 6 hours on Wednesday, 12 on Thursday, 8.5 on Friday, 11 on Saturda
 **We will not build:**
 
 - Real payments, maps or geocoding. The payment choice is a label.
-- An OAuth server. Fixed bearer tokens meet the contract and work in Claude, Cursor and MCP Inspector. ChatGPT needs OAuth, so it is not supported yet.
+- An OAuth server. Fixed bearer tokens meet the contract and work in Claude and MCP Inspector. ChatGPT needs OAuth, so it is not supported yet.
 - Microservices, a message queue or a background worker.
 - Vector search. 3,000 structured rows are better served by filters.
 - An LLM-based injection detector or an LLM judge in evals.
@@ -1218,7 +1218,7 @@ The date rule is in the web app (`lib/season.ts`) and not in the API, because th
 | Client | How | State |
 |---|---|---|
 | Claude | Custom connector with the URL and a fixed key | Works **[verified]** on the live site |
-| Cursor | `mcp.json` with `url` and an `Authorization` header | Supported by its docs **[verified]**. The settings match its documentation, and a generic client works with the same URL and header. **Still to do:** a test in Cursor itself |
+| Cursor | `mcp.json` with `url` and an `Authorization` header | **Untested.** The settings match its documentation, and a generic client works with the same URL and header. On 25 Dec we could not find the MCP settings in the installed app, so the guide and the README say "untested" |
 | ChatGPT | | Not supported yet (D11). The page says why |
 
 The guide shows the address of the API itself, because assistants cannot connect through the website. After a key is created, the settings for Cursor contain it, so there is one thing to copy. The key is kept only in the memory of the page.

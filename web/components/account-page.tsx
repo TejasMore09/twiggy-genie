@@ -40,7 +40,7 @@ function Connect() {
   return (
     <Card title="Your assistant" className="items-start gap-4">
       <h2 className="text-xl font-bold">Your assistant</h2>
-      <p>Order from Claude or Cursor, with the same cart and food rules.</p>
+      <p>Order from Claude, with the same cart and food rules.</p>
       <Link href="/account/connect" className={buttonVariants({ variant: "outline" })}>
         Connect an assistant
       </Link>

@@ -214,6 +214,11 @@ test("create a key, copy it, and remove it", async ({ page, context }) => {
     },
     "/account/connect",
   );
+  // Only Claude has been tried, and Windows users need the whole path.
+  const cursor = page.getByRole("region", { name: "Cursor" });
+  await expect(cursor.getByRole("heading")).toHaveText("Or add it to Cursor (untested)");
+  await expect(cursor).toContainText(String.raw`C:\Users\<you>\.cursor\mcp.json`);
+  await expect(cursor).toContainText("Save as type to All files");
   const settings = page.getByLabel("Settings for Cursor");
   await expect(settings).toContainText("YOUR_ACCESS_KEY");
   await button(page, "Create a key").click();

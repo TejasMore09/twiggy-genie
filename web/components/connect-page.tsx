@@ -10,7 +10,7 @@ import { BySession, SignedInOnly } from "@/components/session";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { NewAccessKey } from "@/lib/api";
-import { cursorConfig } from "@/lib/connect";
+import { CURSOR_FILE, cursorConfig } from "@/lib/connect";
 import { withNext } from "@/lib/paths";
 
 const PATH = "/account/connect";
@@ -35,7 +35,7 @@ export function ConnectPage({ mcpUrl }: { mcpUrl: string }) {
       <div className="flex flex-col gap-2">
         <h1 className="text-3xl font-bold">Use Twiggy in your assistant</h1>
         <p className="text-muted-foreground">
-          Order from Claude or Cursor, with the same cart, prices and food rules as here.
+          Order from Claude, with the same cart, prices and food rules as here.
         </p>
       </div>
       <BySession
@@ -115,11 +115,32 @@ function Claude({ mcpUrl }: { mcpUrl: string }) {
 function Cursor({ config }: { config: string }) {
   return (
     <Card title="Cursor" className="gap-4">
-      <h2 className="text-xl font-bold">Or add it to Cursor</h2>
+      <h2 className="text-xl font-bold">Or add it to Cursor (untested)</h2>
       <p>
-        Put this into <code className={CODE}>~/.cursor/mcp.json</code>. If the file has other
-        servers already, add only the <code className={CODE}>twiggy</code> part.
+        These steps follow Cursor’s documentation, but we have not tried them in the app. Newer
+        versions may look different. Claude is the assistant we have tested.
       </p>
+      <ol className={STEPS}>
+        <li>
+          Open this file in a text editor, or create it:
+          <ul className="flex flex-col gap-1 pt-2">
+            <li>
+              Windows: <code className={CODE}>{CURSOR_FILE.windows}</code>
+            </li>
+            <li>
+              Mac and Linux: <code className={CODE}>{CURSOR_FILE.others}</code>
+            </li>
+          </ul>
+        </li>
+        <li>
+          Put the settings below into it. If the file has other servers already, add only the{" "}
+          <code className={CODE}>twiggy</code> part.
+        </li>
+        <li>
+          Save it. In Notepad, set <b>Save as type</b> to <b>All files</b>, or it becomes{" "}
+          <code className={CODE}>mcp.json.txt</code> and is not found.
+        </li>
+      </ol>
       {/* It can be scrolled sideways, so a keyboard has to reach it. */}
       <pre
         tabIndex={0}

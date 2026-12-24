@@ -14,6 +14,14 @@ The project has three parts that share one set of rules:
 | API and MCP | https://twiggy-genie-api-i07x.onrender.com (`/healthz`, `/mcp`) |
 | How it works | [docs/DESIGN.md](docs/DESIGN.md) |
 
+**Connect an assistant.** Create a key and follow the steps on [the connect page](https://twiggy-genie-delta-sable.vercel.app/account/connect).
+
+| Client | State |
+| --- | --- |
+| Claude, as a custom connector | Tested on the live site |
+| Cursor | **Untested.** The steps follow its documentation, but we have not tried them in the app |
+| ChatGPT | Not supported yet: it needs an OAuth login, and Twiggy uses a key |
+
 The payment, the delivery and the restaurants are simulated. The API runs on a free server that sleeps, so the first request can take about a minute.
 
 *This is a first version. Setup, test logins and the architecture follow.*

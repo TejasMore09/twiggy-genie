@@ -14,7 +14,7 @@ const PROMISES: { title: string; text: string; link?: { href: string; name: stri
   },
   {
     title: "It works in your assistant too",
-    text: "Order from Claude or Cursor. The cart, the prices and your rules stay the same.",
+    text: "Order from Claude. The cart, the prices and your rules stay the same.",
     link: { href: "/account/connect", name: "Use it from Claude" },
   },
 ];
