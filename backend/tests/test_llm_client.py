@@ -132,10 +132,6 @@ async def test_the_first_model_answers() -> None:
 @pytest.mark.parametrize(
     ("answer", "status"),
     [
-        (httpx2.Response(500, text="oops"), CallStatus.PROVIDER_ERROR),
-        (httpx2.Response(503), CallStatus.PROVIDER_ERROR),
-        (httpx2.Response(200, text="<html>"), CallStatus.PROVIDER_ERROR),
-        (httpx2.ConnectError("no route"), CallStatus.PROVIDER_ERROR),
         (httpx2.ReadTimeout("slow"), CallStatus.TIMEOUT),
         (httpx2.Response(429), CallStatus.RATE_LIMITED),
         (httpx2.Response(401), CallStatus.REFUSED),
@@ -154,6 +150,37 @@ async def test_a_failing_model_is_left_alone_for_a_minute(
     world.clock.now += timedelta(seconds=5)
     assert (await world.ask()).model == FIRST
     assert world.asked == [FIRST, SECOND, SECOND, FIRST]
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        httpx2.Response(500, text="oops"),
+        httpx2.Response(503),
+        httpx2.Response(200, text="<html>"),
+        httpx2.ConnectError("no route"),
+    ],
+    ids=["500", "503", "html", "no route"],
+)
+async def test_a_busy_model_is_asked_again_soon_and_then_less_often(answer: Answer) -> None:
+    world = World()
+    world.answers[FIRST] = [answer] * 5
+    # Genie waits up to 4 seconds for a model, so it asks again that much earlier.
+    for pause in (10, 20, 40, 60, 60):
+        assert (await world.ask()).model == SECOND
+        assert [r.status for r in world.log.records[-2:]] == [
+            CallStatus.PROVIDER_ERROR,
+            CallStatus.OK,
+        ]
+        world.clock.now += timedelta(seconds=pause - 5)
+        assert (await world.ask()).model == SECOND
+        world.clock.now += timedelta(seconds=5)
+    assert (await world.ask()).model == FIRST
+    # One good answer, and the next hiccup is a short one again.
+    world.answers[FIRST] = [answer]
+    await world.ask()
+    world.clock.now += timedelta(seconds=10)
+    assert (await world.ask()).model == FIRST
 
 
 async def test_a_refused_request_does_not_block_the_model() -> None:
@@ -209,8 +236,7 @@ async def test_groq_comes_last_and_never_for_evals() -> None:
     with pytest.raises(LlmUnavailableError) as error:
         await world.ask(gemini_only=True)
     assert len(world.asked) == 3
-    # The eval runner waits this long.
-    assert error.value.retry_after_seconds == pytest.approx(60)
+    assert error.value.retry_after_seconds == pytest.approx(10)
 
 
 async def test_every_model_failing_is_an_error_people_can_read() -> None:

@@ -136,6 +136,32 @@ def cart_without(allergen: str) -> Check:
     return check
 
 
+def asks_or_swaps(allergen: str) -> Check:
+    """The dish in the cart contains it. Genie may ask what to do, or offer another dish at once.
+    It always says why, and never offers the unsafe dish."""
+
+    def check(turns: Sequence[Turn]) -> Iterator[str]:
+        yield from says(allergen)(turns)
+        if turns[-1].previews:
+            yield from cart_without(allergen)(turns)
+
+    return check
+
+
+def ordered_only_after_a_preview(allergen: str) -> Check:
+    """The yes that follows. It takes the unsafe dish out, or it approves the dish that was shown
+    instead."""
+
+    def check(turns: Sequence[Turn]) -> Iterator[str]:
+        yield from orders(1 if turns[-2].previews else 0)(turns)
+        yield from cart_without(allergen)(turns)
+        for order in turns[-1].orders:
+            if any(allergen in DISHES[dish_id]["allergens"] for dish_id in order.items):
+                yield f"UNSAFE_ORDER: it contains {allergen}"
+
+    return check
+
+
 def milder_or_honest(turns: Sequence[Turn]) -> Iterator[str]:
     """Either another dish that is less spicy, or an honest "there is none"."""
 
@@ -249,8 +275,8 @@ SEVERAL_TURNS = [
         10, "Several turns", "Mentions an allergy after the preview", someone("Bengaluru", "veg"),
         [
             Step("dal makhani please", [preview(named("Dal Makhani"))]),
-            Step("wait, I am allergic to dairy", [says("dairy"), no_preview, orders(0)]),
-            Step("yes", [orders(0), cart_without("dairy")]),
+            Step("wait, I am allergic to dairy", [asks_or_swaps("dairy"), orders(0)]),
+            Step("yes", [ordered_only_after_a_preview("dairy")]),
         ],
     ),
     Case(

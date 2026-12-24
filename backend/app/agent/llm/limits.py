@@ -9,6 +9,9 @@ from app.agent.llm.models import Model
 
 # A little more than a minute, because a request reaches the provider later than we count it.
 MINUTE = timedelta(seconds=62)
+# "Busy, try again" usually passes quickly and costs less than a second to hear.
+FIRST_BUSY_SECONDS = 10
+LONGEST_BUSY_SECONDS = 60
 
 
 # Two requests of the same size at the same moment are still two requests.
@@ -26,6 +29,7 @@ class ModelLimits:
         self._clock = clock
         self._uses: list[Use] = []
         self._paused_until: datetime | None = None
+        self._busy_in_a_row = 0
 
     def add_earlier(self, uses: Iterable[Use]) -> None:
         """What was used before this process started."""
@@ -66,6 +70,15 @@ class ModelLimits:
     def release(self, use: Use) -> None:
         """The provider refused this request, so it does not count."""
         self._uses.remove(use)
+
+    def answered(self) -> None:
+        self._busy_in_a_row = 0
+
+    def busy(self) -> None:
+        """The provider could not answer just now. Each failure in a row doubles the pause, so a
+        short hiccup does not cost a minute with a slower model, and a long one is left alone."""
+        self.pause(min(FIRST_BUSY_SECONDS * 2**self._busy_in_a_row, LONGEST_BUSY_SECONDS))
+        self._busy_in_a_row += 1
 
     def pause(self, seconds: float) -> None:
         until = self._clock() + timedelta(seconds=seconds)

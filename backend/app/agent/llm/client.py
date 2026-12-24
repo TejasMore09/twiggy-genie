@@ -200,12 +200,13 @@ class LlmTurn:
                 logger.warning("%s answered HTTP %d", model.name, response.status_code)
                 return _Result(_after_refusal(limits, response))
             data = response.json()
+            limits.answered()
         except (TimeoutError, httpx2.TimeoutException):
             limits.pause(PAUSE_AFTER_FAILURE_SECONDS)
             return _Result(CallStatus.TIMEOUT)
         except (httpx2.HTTPError, ValueError):
             # No connection, or an answer that is not JSON.
-            limits.pause(PAUSE_AFTER_FAILURE_SECONDS)
+            limits.busy()
             return _Result(CallStatus.PROVIDER_ERROR)
 
         reply = None
@@ -261,8 +262,11 @@ def _after_refusal(limits: ModelLimits, response: httpx2.Response) -> CallStatus
     """What a refusal means, and how long to leave the model alone."""
     code = response.status_code
     # A 400 is about this one request. The model may be fine for the next one.
-    if code != 400:
-        limits.pause(retry_seconds(response) or PAUSE_AFTER_FAILURE_SECONDS)
+    seconds = retry_seconds(response)
+    if code >= 500 and not seconds:
+        limits.busy()
+    elif code != 400:
+        limits.pause(seconds or PAUSE_AFTER_FAILURE_SECONDS)
     if code == 429:
         return CallStatus.RATE_LIMITED
     return CallStatus.PROVIDER_ERROR if code >= 500 else CallStatus.REFUSED

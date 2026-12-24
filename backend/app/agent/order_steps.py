@@ -28,15 +28,20 @@ def approved_confirmation(state: Turn) -> str | None:
     return pending.confirmation_id if approved else None
 
 
+def allergens_said(row: Mapping[str, Any], avoid: Sequence[str]) -> list[str]:
+    """What this dish contains of the allergens that the user named in the chat."""
+    contained = set(parse_allergens(avoid)[0]) & set(row["allergens"])
+    return sorted(name.replace("_", " ") for name in contained)
+
+
 def unsafe_dishes(cart: Mapping[str, Any], avoid: Sequence[str]) -> list[tuple[str, str, str]]:
     """Id, name and reason of each dish in the cart that the user must not have.
 
     The tools know the saved rules. Only Genie knows an allergen that was said in the chat."""
-    said = set(parse_allergens(avoid)[0])
     found = []
     for row in cart["items"]:
         reasons = [to_you(notice["message"]) for notice in row["blocked_reasons"]]
-        names = ", ".join(sorted(name.replace("_", " ") for name in said & set(row["allergens"])))
+        names = ", ".join(allergens_said(row, avoid))
         # The tools may have said it already.
         if names and not any(reason.startswith(f"Contains {names},") for reason in reasons):
             reasons.append(f"Contains {names}, which you asked me to avoid.")

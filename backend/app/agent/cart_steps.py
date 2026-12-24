@@ -20,6 +20,7 @@ from app.agent.lookup import (
     suited,
     worth_comparing,
 )
+from app.agent.order_steps import allergens_said
 from app.agent.policy import Kind, Rule, consider
 from app.agent.state import ChatState, Pending, Waiting
 from app.agent.toolbox import ADD, MENU, SEARCH, Toolbox, describe_options
@@ -27,6 +28,9 @@ from app.agent.turn import MAX_MODEL_CALLS, Run, Turn, announce, remember
 from app.services.errors import ServiceError
 
 MAX_OPTIONS_FOR_MODEL = 8
+# The answer needs about 30 tokens, but a model that compares eight dishes first can think for
+# 500. If that uses up the limit, the answer is cut off and has to be asked for again.
+MAX_OUTPUT = 1000
 SHOP_PROMPT = """\
 You choose food for one user of Genie, a food ordering assistant in India. Call add_to_cart \
 once, with the dish that suits the wish best. All listed dishes respect the user's diet, \
@@ -92,7 +96,7 @@ async def _let_model_choose(
     for left in reversed(range(MAX_MODEL_CALLS)):
         tools = [ADD] if left == 0 or toolbox.is_used_up else [SEARCH, MENU, ADD]
         try:
-            reply = await runtime.context.llm.ask(messages, tools, "required", max_output=500)
+            reply = await runtime.context.llm.ask(messages, tools, "required", MAX_OUTPUT)
         except LlmUnavailableError:
             return
         messages.append(reply.message())
@@ -202,7 +206,11 @@ async def edit(state: Turn, runtime: Run) -> Turn:
     except ServiceError as error:
         return {"next": "respond", "text": texts.problem(error)}
     await announce(runtime, Kind.ACT, Rule.ACT, state["decision"].reason)
-    note = f"I changed {target.name} to {quantity}." if quantity else f"I removed {target.name}."
+    if quantity:
+        note = f"I changed {target.name} to {quantity}."
+    else:
+        old = next(row for row in state["cart"]["items"] if row["dish_id"] == target.dish_id)
+        note = f"I removed {_with_reason(target.name, old, state['situation'])}."
     # "Under 300" was about the number that the user has now changed.
     return _after_edit(state, cart, note) | {"memory": remember(state, max_total=None)}
 
@@ -210,8 +218,14 @@ async def edit(state: Turn, runtime: Run) -> Turn:
 def kind_of_edit(intent: TurnIntent) -> Edit:
     if intent.edit:
         return intent.edit
-    wants_other = intent.names_food or intent.spice or intent.cheaper
+    wants_other = intent.names_food or intent.spice or intent.cheaper or intent.avoid
     return Edit.SWAP if wants_other and intent.quantity is None else Edit.QUANTITY
+
+
+def _with_reason(name: str, old: Mapping[str, Any], situation: Situation) -> str:
+    """ "Dal Makhani, which contains dairy", if that is why it goes."""
+    allergens = allergens_said(old, situation.avoid)
+    return f"{name}, which contains {texts.listed(allergens)}" if allergens else name
 
 
 def _after_edit(state: Turn, cart: Mapping[str, Any], note: str) -> Turn:
@@ -306,6 +320,9 @@ async def _swap(state: Turn, runtime: Run, target: Line) -> Turn:
         decision = await consider(tools, order, replace(situation, spice_range=spice))
         if decision.kind is not Kind.ACT:
             return {"next": decision.kind.value, "decision": decision, "intent": order}
+    if not found and allergens_said(old, situation.avoid):
+        # It cannot stay. The preview says why, and offers to take it out.
+        return {"next": "preview", "note": f"{place} has nothing else that fits."}
     if not found:
         await announce(runtime, Kind.OFFER, Rule.NOT_AVAILABLE, "No other dish of this menu fits.")
         what = {"less_spicy": "less spicy", "more_spicy": "spicier"}.get(asked.spice or "")
@@ -322,7 +339,9 @@ async def _swap(state: Turn, runtime: Run, target: Line) -> Turn:
     )
     await announce(runtime, Kind.ACT, Rule.ACT, state["decision"].reason)
     compared = texts.spice_change(old["spice_level"], new.spice_level) if asked.spice else ""
-    return _after_edit(state, cart, f"I swapped {target.name} for {new.dish}{compared}.")
+    gone = _with_reason(target.name, old, situation)
+    comma = "," if gone != target.name else ""
+    return _after_edit(state, cart, f"I swapped {gone}{comma} for {new.dish}{compared}.")
 
 
 def _spice_range(asked: TurnIntent, old: int) -> tuple[int, int]:

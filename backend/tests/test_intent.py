@@ -43,6 +43,52 @@ async def test_one_forced_call_returns_a_typed_intent() -> None:
     assert [tool["function"]["name"] for tool in body["tools"]] == ["understood"]
 
 
+@pytest.mark.parametrize(
+    ("message", "fields", "action"),
+    [
+        # Said by a real model in the live run, which then asked for a dish.
+        ("jain food, gluten free", {"diet": "jain"}, "order"),
+        ("Veg lunch under 200", {"diet": "veg", "max_total": 200}, "order"),
+        ("kuch halka khana", {"light": True}, "order"),
+        ("spicy chinese food", {"spice": "spicy", "cuisine": "chinese"}, "order"),
+        # Questions, and what people say about themselves.
+        ("is jain food gluten free?", {"diet": "jain"}, "chat"),
+        ("what is jain food", {"diet": "jain"}, "chat"),
+        ("jain khana kya hota hai", {"diet": "jain"}, "chat"),
+        ("I am vegetarian and eat healthy food", {"diet": "veg"}, "chat"),
+        ("I'm allergic to dairy food", {}, "chat"),
+        ("no peanuts", {"avoid": ["peanut"]}, "chat"),
+        ("I love food", {}, "chat"),
+        # The model understood something else, and that stays.
+        ("jain food, gluten free", {"action": "decline"}, "decline"),
+    ],
+)
+async def test_a_description_of_food_is_an_order(
+    message: str, fields: dict[str, Any], action: str
+) -> None:
+    world = World()
+    world.answers[FIRST] = [says("", [understood(**({"action": "chat"} | fields))])]
+    assert (await read(world, message)).action == action
+
+
+@pytest.mark.parametrize(
+    ("message", "edit"),
+    [
+        ("wait, I am allergic to dairy", "swap"),
+        ("no dairy please", "swap"),
+        ("remove it, I am allergic to dairy", "remove"),
+        ("take the dal out, I'm allergic to dairy", "remove"),
+        ("doodh se allergy hai, hata do", "remove"),
+        ("I don't want the dal", "remove"),
+    ],
+)
+async def test_an_allergy_alone_removes_nothing(message: str, edit: str) -> None:
+    world = World()
+    world.answers[FIRST] = [says("", [understood(action="edit", edit="remove")])]
+    cart = Situation(city="Bengaluru", cart=[Line("D1808", "Dal Makhani")])
+    assert (await read(world, message, cart)).edit == edit
+
+
 async def test_the_model_sees_the_situation_but_nobody_s_address() -> None:
     world = World()
     world.answers[FIRST] = [says("", [understood(action="edit", edit="quantity", quantity=2)])]

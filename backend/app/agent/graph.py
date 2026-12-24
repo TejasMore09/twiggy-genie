@@ -214,8 +214,10 @@ def _spoils_the_cart(state: Turn) -> bool:
     """ "Wait, I'm allergic to dairy" can make the cart unsafe, whatever a model takes it for. Then
     Genie first asks to take the dish out. A message that says what to do instead is followed, and
     `preview` checks the cart again."""
-    intent = state["intent"]
-    if not intent.avoid or intent.action in SAYS_WHAT_TO_DO:
+    intent, cart = state["intent"], state["situation"].cart
+    # With several dishes, an edit that names none does not say which one has to go.
+    is_unclear = intent.action is Action.EDIT and not intent.target and len(cart) > 1
+    if not intent.avoid or (intent.action in SAYS_WHAT_TO_DO and not is_unclear):
         return False
     unsafe = [
         Line(dish_id, name)

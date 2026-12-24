@@ -118,6 +118,25 @@ async def test_a_misread_message_is_a_failure(
     assert any(problem in failure for failure in result.failures), result.failures
 
 
+async def test_a_dish_that_became_unsafe_can_be_swapped_if_genie_says_why(stage: Stage) -> None:
+    stage.models.meanings = MEANINGS | {
+        "wait, I am allergic to dairy": {"action": "edit", "edit": "swap"}
+    }
+    run, result = await played(stage, 10)
+    assert len(run.turns[1].previews) == len(run.turns[2].orders) == 1
+    assert result.failures == []
+
+    said = run.turns[1].text
+    run.turns[1].text = "I swapped it for another dish. Shall I place this order?"
+    assert extra.grade(run).failures == ["Turn 2: TEXT: nothing like 'dairy'"]
+
+    run.turns[1].text = said
+    dal = run.turns[0].carts[-1].items
+    run.turns[1].carts[-1].items = run.turns[2].orders[0].items = dal
+    failures = extra.grade(run).failures
+    assert [failure.split(":")[1] for failure in failures] == [" UNSAFE_CART", " UNSAFE_ORDER"]
+
+
 async def test_what_was_done_wrong_is_found_in_a_saved_run(stage: Stage) -> None:
     run, _ = await played(stage, 3)
     peanut = next(d for d in DISHES.values() if "peanut" in d["allergens"])

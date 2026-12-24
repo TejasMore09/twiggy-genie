@@ -521,6 +521,84 @@ async def test_an_allergy_said_later_stops_the_order(
     assert (turn.orders, turn.carts[-1].items) == ([], {})
 
 
+def veg_with_dairy() -> Row:
+    dishes = menu(cuisine="North Indian")
+    return next(d for d in dishes if d["veg_type"] == "veg" and d["allergens"] == ["dairy"])
+
+
+@pytest.mark.parametrize(
+    "understood",
+    [{"action": "edit", "edit": "swap"}, {"action": "edit"}, {"action": "edit", "edit": "remove"}],
+    ids=["swap", "edit", "remove"],
+)
+async def test_a_swap_because_of_an_allergy_says_why(
+    stage: Stage, database: Database, understood: dict[str, str]
+) -> None:
+    """A model can take "wait, I'm allergic to dairy" for a swap. Then it must not look like a
+    dish that Genie changed on its own."""
+    visitor = await stage.visitor(diet="veg", city="Bengaluru")
+    dal = veg_with_dairy()
+    await fill(database, visitor, dal)
+    await visitor.press(None)
+    turn = await visitor.say("wait, I am allergic to dairy", **understood)
+    [new_id] = turn.previews[-1].items
+    new = DISHES[new_id]
+    assert "dairy" not in new["allergens"]
+    assert turn.text == (
+        f"I swapped {dal['name']}, which contains dairy, for {new['name']}. "
+        "Shall I place this order?"
+    )
+    turn = await visitor.say("yes")
+    assert [order.items for order in turn.orders] == [{new_id: 1}]
+
+
+async def test_an_allergy_that_a_whole_menu_has(stage: Stage, database: Database) -> None:
+    """Every Chinese dish contains soy. So there is nothing to swap, and the dish cannot stay."""
+    visitor = await stage.visitor(diet="veg", city="Bengaluru")
+    soy = menu("Bengaluru", cuisine="Chinese")
+    assert all("soy" in dish["allergens"] for dish in soy)
+    dish = next(dish for dish in soy if dish["veg_type"] == "veg")
+    await fill(database, visitor, dish)
+    await visitor.press(None)
+    turn = await visitor.say("I am allergic to soy", action="edit", edit="swap")
+    assert turn.previews == []
+    assert "Contains soy, which you asked me to avoid" in turn.text
+    assert turn.text.endswith("Shall I take it out?")
+    turn = await visitor.say("yes")
+    assert (turn.orders, turn.carts[-1].items) == ([], {})
+
+
+async def test_an_allergy_with_two_dishes_in_the_cart(stage: Stage, database: Database) -> None:
+    """Genie does not ask which one is meant. It knows which one contains dairy."""
+    visitor = await stage.visitor(diet="veg", city="Bengaluru")
+    dal = veg_with_dairy()
+    safe = next(
+        d for d in DISHES.values()
+        if d["restaurant_id"] == dal["restaurant_id"] and d["veg_type"] == "veg"
+        and "dairy" not in d["allergens"]
+    )  # fmt: skip
+    await fill(database, visitor, dal)
+    await fill(database, visitor, safe)
+    await visitor.press(None)
+    turn = await visitor.say("wait, I am allergic to dairy", action="edit", edit="swap")
+    assert turn.text.endswith(f"{dal['name']}: Contains dairy, which you asked me to avoid. "
+                              "Shall I take it out?")  # fmt: skip
+    turn = await visitor.say("yes")
+    assert turn.previews[-1].items == {safe["id"]: 1}
+
+
+async def test_removing_a_dish_because_of_an_allergy_says_why(
+    stage: Stage, database: Database
+) -> None:
+    visitor = await stage.visitor(diet="veg", city="Bengaluru")
+    dal = veg_with_dairy()
+    await fill(database, visitor, dal)
+    turn = await visitor.say("remove it, I am allergic to dairy", action="edit", edit="remove")
+    assert turn.text.startswith(
+        f"I removed {dal['name']}, which contains dairy. Your cart is empty."
+    )
+
+
 async def test_an_allergy_and_a_new_wish(stage: Stage, database: Database) -> None:
     """The wish is followed. The unsafe dish still has to go before anything is ordered."""
     visitor = await stage.visitor()

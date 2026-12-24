@@ -66,7 +66,7 @@ class TurnIntent(BaseModel):
         Action,
         Field(
             description="order: wants food or adds a dish, even if the wish is vague, such as "
-            "'something nice'. edit: changes a dish that is in the "
+            "'something nice' or 'jain food'. edit: changes a dish that is in the "
             "cart or was just shown, such as 'make it two', 'remove the naan' or 'swap it'. "
             "track or cancel: an order that was already placed. agree: accepts what Genie just "
             "asked, and changes nothing. decline: rejects it. about: asks what is in a dish that "
@@ -305,6 +305,9 @@ async def interpret(turn: LlmTurn, message: str, situation: Situation) -> TurnIn
     if situation.cart:
         intent = compared_with_cart(intent, message)
     intent = asking_about_food(intent, message)
+    if intent.edit is Edit.REMOVE and avoid and not _REMOVING.search(message):
+        # "Wait, I am allergic to dairy" does not say that they want nothing at all.
+        intent = intent.model_copy(update={"edit": Edit.SWAP})
     return intent.model_copy(
         update={
             "avoid": sorted(avoid),
@@ -381,17 +384,52 @@ _HOW_LONG = re.compile(
 )
 
 
+_REMOVING = re.compile(
+    r"\b(?:remov\w*|delet\w*|drop|cancel|tak(?:e|ing) (?:\w+ ){0,4}(?:out|off|away)|get rid|"
+    r"hata\w*|nikal\w*)\b",
+    re.IGNORECASE,
+)
+# "Jain food, gluten free" is a wish. "Is jain food gluten free?" and "I am jain" are not.
+_FOOD = re.compile(
+    r"\b(?:food|meals?|lunch|dinner|breakfast|snacks?|dish(?:es)?|something|khana|khaana|kuch)\b",
+    re.IGNORECASE,
+)
+_NOT_A_WISH = re.compile(
+    r"\?|\b(?:what|which|who|why|when|where|how|is|are|does|do|did|can|could|tell|explain|"
+    r"kya|kaun\w*|kyu\w*|kaise|kahan?|kab|matlab|i am|i['\u2019]?m|my|hoon|hu)\b",
+    re.IGNORECASE,
+)
+
+
+def is_food_wish(intent: TurnIntent, message: str) -> bool:
+    """A message that only describes the food, without a verb. A model can take it for small talk
+    and then ask for a dish, although the user has said enough to choose one."""
+    describes = (
+        intent.names_food
+        or intent.diet
+        or intent.avoid
+        or intent.spice
+        or intent.light
+        or intent.cheaper
+        or intent.max_total
+    )
+    return bool(describes and _FOOD.search(message) and not _NOT_A_WISH.search(message))
+
+
 def asks_how_long(message: str) -> bool:
     return bool(_HOW_LONG.search(message))
 
 
 def asking_about_food(intent: TurnIntent, message: str) -> TurnIntent:
-    """Two questions that a model takes for something else. "What is in it?" is not about the
-    cart, and "what is good near me?" is best answered with dishes to choose from."""
+    """Three messages that a model takes for something else. "What is in it?" is not about the
+    cart, "what is good near me?" is best answered with dishes to choose from, and "jain food,
+    gluten free" is an order."""
     if intent.action in (Action.VIEW_CART, Action.CHAT) and _CONTENTS.search(message):
         return intent.model_copy(update={"action": Action.ABOUT})
     if intent.action is Action.CHAT and not intent.has_signal and _RECOMMEND.search(message):
         return TurnIntent(action=Action.ORDER)
+    if intent.action is Action.CHAT and is_food_wish(intent, message):
+        return intent.model_copy(update={"action": Action.ORDER})
     return intent
 
 

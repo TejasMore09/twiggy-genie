@@ -92,11 +92,11 @@ def dish_facts(dish: Mapping[str, Any]) -> str:
     if dish["jain_friendly"]:
         kind += " and Jain-friendly"
     names = sorted(name.replace("_", " ") for name in dish["allergens"])
-    contains = f"contains {_and(names)}" if names else "with no allergen on its label"
+    contains = f"contains {listed(names)}" if names else "with no allergen on its label"
     return f"{dish['name']} is {kind}, spice {dish['spice_level']} of 5, {contains}."
 
 
-def _and(names: Sequence[str]) -> str:
+def listed(names: Sequence[str]) -> str:
     *first, last = names
     return f"{', '.join(first)} and {last}" if first else last
 
