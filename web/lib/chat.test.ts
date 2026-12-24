@@ -5,6 +5,7 @@ import { test } from "node:test";
 import type { Conversation, Order } from "./api.ts";
 import {
   addEvent,
+  aloud,
   bestOf,
   hasOrdered,
   isSameCart,
@@ -224,4 +225,27 @@ test("an order moves on without new events", () => {
     minutesLeft: 0,
     canCancel: false,
   });
+});
+
+test("a screen reader hears what is on the card", () => {
+  const heard = (name: string) => aloud(play(NEW_CHAT, name).turns[0]!);
+  const card = last(play(NEW_CHAT, "comparison").turns[0]!, "comparison")!;
+  for (const { dish, restaurant } of card.rows) {
+    assert.ok(heard("comparison").includes(`${dish.name} from ${restaurant.name}, ₹${dish.price}.`));
+  }
+  const list = last(play(NEW_CHAT, "dishes").turns[0]!, "dishes")!;
+  for (const { name } of list.dishes) {
+    assert.ok(heard("dishes").includes(`${name} from ${list.restaurant.name}`));
+  }
+  const { cart, eta_minutes } = last(play(NEW_CHAT, "preview").turns[0]!, "preview")!.preview;
+  for (const part of [
+    `2 x ${cart.items[0]!.name}. Total ₹456.`,
+    `about ${eta_minutes} min`,
+    "exceeds your budget ₹250",
+    "does not track sesame",
+  ]) {
+    assert.ok(heard("preview").includes(part), part);
+  }
+  // Without a card, it is only the text.
+  assert.equal(aloud({ ...newTurn("a", { message: "hi" }), text: "Hello." }), "Hello.");
 });

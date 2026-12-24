@@ -17,6 +17,8 @@ SAME_WORD = {"sweet": "dessert", "idly": "idli"}
 SIZE = re.compile(r" \((Regular|Large|Combo|Special)\)$")
 # High enough that "panner" finds "paneer", and "kadhi" does not find "kathi".
 SPELLING_CUTOFF = 0.82
+# One letter changes a short word into another one: the "ice" of ice cream is not "rice".
+SHORTEST_CORRECTED = 4
 
 
 def base_name(dish_name: str) -> str:
@@ -40,7 +42,8 @@ def correct_spelling(query: frozenset[str], menu_words: Iterable[str]) -> frozen
     known = sorted(set(menu_words))
     corrected = set()
     for word in query:
-        close = [] if word in known else get_close_matches(word, known, 1, SPELLING_CUTOFF)
+        is_right = word in known or len(word) < SHORTEST_CORRECTED
+        close = [] if is_right else get_close_matches(word, known, 1, SPELLING_CUTOFF)
         corrected.add(close[0] if close else word)
     return frozenset(corrected)
 

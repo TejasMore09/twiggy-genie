@@ -16,8 +16,9 @@ from app.agent.lookup import (
     Option,
     Problem,
     ShopTools,
-    different_dishes,
     look_up,
+    suited,
+    varied,
 )
 from app.domain.menu_search import base_name, correct_spelling, words
 
@@ -153,12 +154,8 @@ def decide_order(
         return Decision(Kind.ASK, Rule.OTHER_RESTAURANT, reason, text, options)
 
     if not intent.has_signal and not situation.already_asked:
-        ideas = different_dishes(options)
-        text = (
-            f"What are you in the mood for: {_either([base_name(idea.dish) for idea in ideas])}?"
-            if ideas
-            else "What would you like to eat?"
-        )
+        ideas = varied(suited(options, intent))
+        text = "What are you in the mood for?" if ideas else "What would you like to eat?"
         return Decision(Kind.ASK, Rule.TOO_VAGUE, "Nothing to choose by.", text, ideas)
 
     if options:
@@ -170,7 +167,7 @@ def decide_order(
 
 
 def _offer(intent: TurnIntent, situation: Situation, findings: Findings) -> Decision:
-    wanted, city = intent.dish or intent.cuisine, situation.city
+    wanted, city = _wish(intent), situation.city
     rule = Rule.NOT_AVAILABLE
     match findings.problem:
         case Problem.BLOCKED | Problem.LIMITS | Problem.MISSING if not findings.complete:
@@ -198,11 +195,23 @@ def _offer(intent: TurnIntent, situation: Situation, findings: Findings) -> Deci
             text = f"There is no {wanted or 'dish like that'} available {place} right now."
             reason = "Nothing on the menus matches."
     if findings.alternatives:
-        names = _either([str(option) for option in findings.alternatives])
-        text += f" How about {names}?"
+        if findings.beyond_limits:
+            text += " Nothing else is within your limits either."
+        # Several are shown on a card, so the text does not repeat them.
+        one, *others = findings.alternatives
+        text += " How about one of these?" if others else f" How about {one}?"
     return Decision(Kind.OFFER, rule, reason, text, findings.alternatives)
 
 
+def _wish(intent: TurnIntent) -> str:
+    """ "chinese" alone is no noun, and "dessert" is."""
+    cuisine = intent.cuisine or ""
+    if words(cuisine) and words(cuisine) <= ADJECTIVES:
+        cuisine = f"{cuisine.title()} food"
+    return intent.dish or cuisine
+
+
+ADJECTIVES = words("chinese indian north south healthy italian thai mexican punjabi")
 PLACES = {"first": 0, "second": 1, "third": 2, "last": -1}
 COUNT: dict[int | None, str] = {1: "One", 2: "Two", 3: "Three", 4: "Four", 5: "Five", 6: "Six"}
 

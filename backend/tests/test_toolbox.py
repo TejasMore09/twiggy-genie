@@ -20,8 +20,10 @@ OTHER = Option("D2", "Idli", "R1", "Dosa Co 25", 100, 30)
 
 
 class RecordingShop:
-    def __init__(self, *dishes: dict[str, Any]) -> None:
+    def __init__(self, *dishes: dict[str, Any], unknown: str = "") -> None:
         self.calls: list[tuple[str, dict[str, Any]]] = []
+        # A search for this finds nothing.
+        self.unknown = unknown
         self.dishes = dishes
 
     async def find_restaurant(self, name: str) -> RestaurantMatch:
@@ -32,6 +34,13 @@ class RecordingShop:
         place = {"id": "R1", "name": "Dosa Co 25", "cuisine": "South Indian", "rating": 4.1}
         place["distance_km"] = 2.0
         dishes = [DISH | dish for dish in self.dishes]
+        if tool == "search_restaurants" and self.unknown in arguments.values():
+            return {
+                "restaurants": [],
+                "total_restaurants": 0,
+                "available_cuisines": None,
+                "no_match_reason": "Nothing matches.",
+            }
         if tool == "search_restaurants":
             return {
                 "restaurants": [place | {"matching_dishes": dishes}],
@@ -92,6 +101,26 @@ async def test_another_restaurant_than_the_named_one_is_not_shown() -> None:
     )
     assert (await run(toolbox, "search_restaurants"))["places"] == []
     assert "error" in await run(toolbox, "add_to_cart", dish_id="D7")
+
+
+async def test_a_search_for_the_models_own_words_is_no_dead_end() -> None:
+    """A real model was asked which places are open, searched for "nonveg", and said: none."""
+    shop = RecordingShop({"id": "D7", "name": "Thali"}, unknown="nonveg")
+    toolbox = Toolbox(shop, TurnIntent(action=Action.CHAT), Situation("Pune", avoid=["soy"]))
+    found = await run(toolbox, "search_restaurants", cuisine="nonveg", sort="rating")
+    assert [place["name"] for place in found["places"]] == ["Dosa Co 25"]
+    assert found["note"].startswith("Nothing matches 'nonveg'. These are other open places.")
+    _, (_, second) = shop.calls
+    assert "cuisine" not in second
+    assert (second["sort"], second["exclude_allergens"]) == ("rating", ["soy"])
+
+
+async def test_what_the_user_asked_for_is_never_replaced() -> None:
+    shop = RecordingShop({"id": "D7"}, unknown="sushi")
+    toolbox = Toolbox(shop, TurnIntent(action=Action.CHAT, dish="sushi"), Situation("Pune"))
+    found = await run(toolbox, "search_restaurants", query="fish")
+    assert found == {"places": [], "note": "Nothing matches."}
+    assert len(shop.calls) == 1
 
 
 async def test_the_number_of_calls_is_limited() -> None:

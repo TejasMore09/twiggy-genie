@@ -6,7 +6,7 @@ from dataclasses import replace
 from typing import Any
 
 from app.agent import cards, texts
-from app.agent.intent import Action, Edit, Line, TurnIntent
+from app.agent.intent import Action, Edit, Line, Situation, TurnIntent
 from app.agent.llm.client import LlmUnavailableError
 from app.agent.llm.wire import Message, tool_result
 from app.agent.lookup import (
@@ -21,7 +21,7 @@ from app.agent.lookup import (
     worth_comparing,
 )
 from app.agent.policy import Kind, Rule, consider
-from app.agent.state import Pending, Waiting
+from app.agent.state import ChatState, Pending, Waiting
 from app.agent.toolbox import ADD, MENU, SEARCH, Toolbox, describe_options
 from app.agent.turn import MAX_MODEL_CALLS, Run, Turn, announce, remember
 from app.services.errors import ServiceError
@@ -221,46 +221,89 @@ def _after_edit(state: Turn, cart: Mapping[str, Any], note: str) -> Turn:
     return {"next": "preview", "cart": cart, "note": note}
 
 
-async def _swap(state: Turn, runtime: Run, target: Line) -> Turn:
-    """The closest dish of the same restaurant that is different in the way the user asked."""
-    tools, situation = runtime.context.shop, state["situation"]
-    old = next(row for row in state["cart"]["items"] if row["dish_id"] == target.dish_id)
-    place_id, place = state["cart"]["restaurant"]["id"], state["cart"]["restaurant"]["name"]
-    # What the user said about the dish that goes also counts for the one that comes.
-    asked, chat = state["intent"], state["chat"]
-    quantity = asked.quantity or old["quantity"]
-    wish = asked.model_copy(
+async def possible_swaps(state: Turn, runtime: Run) -> set[cards.Swap]:
+    """What the chips may offer for the one dish in the cart. The same rules as the swap itself,
+    so that no chip leads to "there is nothing less spicy"."""
+    cart, memory = state["cart"], state["memory"]
+    pending = memory.pending
+    if not pending or pending.waiting is not Waiting.ORDER or pending.is_second:
+        return set()
+    if len(cart["items"]) != 1:
+        return set()
+    wishes = {
+        cards.Swap.CHEAPER: TurnIntent(action=Action.EDIT, edit=Edit.SWAP, cheaper=True),
+        cards.Swap.LESS_SPICY: TurnIntent(action=Action.EDIT, edit=Edit.SWAP, spice="less_spicy"),
+    }
+    try:
+        menu = await runtime.context.shop.call("get_menu", restaurant_id=cart["restaurant"]["id"])
+    except ServiceError:
+        return set()
+    [old] = cart["items"]
+    situation = state["situation"]
+    return {
+        name
+        for name, asked in wishes.items()
+        if _replacements(menu, cart, old, _swap_wish(asked, old, memory), asked, situation)
+    }
+
+
+def _swap_wish(asked: TurnIntent, old: Mapping[str, Any], chat: ChatState) -> TurnIntent:
+    """What the user said about the dish that goes also counts for the one that comes."""
+    diet = asked.diet or chat.diet
+    if not diet and not asked.names_food and old["veg_type"] == "veg":
+        # "Swap the paneer for chicken" is the user's own choice, but meat is no surprise.
+        diet = "veg"
+    return asked.model_copy(
         update={
-            "diet": asked.diet or chat.diet or ("veg" if old["veg_type"] == "veg" else None),
+            "diet": diet,
             "max_total": asked.max_total or chat.max_total,
-            "quantity": quantity,
+            "quantity": asked.quantity or old["quantity"],
         }
     )
-    if asked.names_food and not asked.diet:
-        # "Swap the paneer for chicken" is the user's own choice.
-        wish.diet = chat.diet
+
+
+def _replacements(
+    menu: Mapping[str, Any],
+    cart: Mapping[str, Any],
+    old: Mapping[str, Any],
+    wish: TurnIntent,
+    asked: TurnIntent,
+    situation: Situation,
+) -> list[Mapping[str, Any]]:
+    """The dishes of this menu that differ from `old` in the way the user asked."""
     situation = replace(situation, spice_range=_spice_range(asked, old["spice_level"]))
+    there = {row["dish_id"] for row in cart["items"]}
+    return [
+        dish
+        for dish in menu["dishes"]
+        if fits(dish, wish, situation)
+        and dish["id"] not in there
+        and (not asked.cheaper or dish["price"] < old["unit_price"])
+    ]
+
+
+async def _swap(state: Turn, runtime: Run, target: Line) -> Turn:
+    """The closest dish of the same restaurant that is different in the way the user asked."""
+    tools, situation, cart = runtime.context.shop, state["situation"], state["cart"]
+    old = next(row for row in cart["items"] if row["dish_id"] == target.dish_id)
+    place_id, place = cart["restaurant"]["id"], cart["restaurant"]["name"]
+    asked = state["intent"]
+    wish = _swap_wish(asked, old, state["chat"])
     arguments = {"restaurant_id": place_id}
     if query := wish.dish or wish.cuisine:
         arguments["query"] = query
     menu = await tools.call("get_menu", **arguments)
 
-    def differs(dish: Mapping[str, Any]) -> bool:
-        return (
-            dish["id"] != old["dish_id"]
-            and dish["id"] not in {line.dish_id for line in situation.cart}
-            and (not asked.cheaper or dish["price"] < old["unit_price"])
-        )
-
     def distance(dish: Mapping[str, Any]) -> tuple[bool, int, float]:
         price = abs(dish["price"] - old["unit_price"])
         return dish["veg_type"] != old["veg_type"], price, -dish["rating"]
 
-    found = [dish for dish in menu["dishes"] if fits(dish, wish, situation) and differs(dish)]
+    found = _replacements(menu, cart, old, wish, asked, situation)
     if not found and asked.names_food:
         # Not on this menu, so the usual rules say what is possible elsewhere.
         order = wish.model_copy(update={"action": Action.ORDER, "edit": None, "target": None})
-        decision = await consider(tools, order, situation)
+        spice = _spice_range(asked, old["spice_level"])
+        decision = await consider(tools, order, replace(situation, spice_range=spice))
         if decision.kind is not Kind.ACT:
             return {"next": decision.kind.value, "decision": decision, "intent": order}
     if not found:
@@ -274,7 +317,7 @@ async def _swap(state: Turn, runtime: Run, target: Line) -> Turn:
         "add_to_cart",
         dish_id=new.dish_id,
         replace_dish_id=target.dish_id,
-        quantity=quantity,
+        quantity=wish.quantity,
         exclude_allergens=list(situation.avoid),
     )
     await announce(runtime, Kind.ACT, Rule.ACT, state["decision"].reason)

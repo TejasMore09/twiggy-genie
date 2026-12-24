@@ -9,6 +9,7 @@ import { useCart } from "@/components/cart-state";
 import { useChat } from "@/components/chat-state";
 import { Facts, PlaceFacts, Quantity, spice, VegMark } from "@/components/dish";
 import { ErrorText } from "@/components/form";
+import { Starters } from "@/components/starters";
 import { Problem, Waiting } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import type { Cart, CartLine } from "@/lib/api";
@@ -108,16 +109,28 @@ export function CartBar() {
 
 function CartContent({ onLeave }: { onLeave?: () => void }) {
   const { cart, problem, refresh, quantityOf } = useCart();
+  const { turns, isBusy, send } = useChat();
+  const router = useRouter();
+  const pathname = usePathname();
   const box = useRef<HTMLDivElement>(null);
+  const ask = (message: string) => {
+    onLeave?.();
+    if (pathname !== "/") router.push("/");
+    send({ message });
+  };
   const lines = cart?.items.filter(({ dish_id }) => quantityOf(dish_id) > 0) ?? [];
   let content;
   if (!cart) {
     content = problem ? <Problem message={problem} onRetry={refresh} /> : <Waiting />;
   } else if (lines.length === 0) {
     content = (
-      <p className="text-muted-foreground">
-        Nothing here yet. Tell Genie what you feel like, or tap Add on a dish.
-      </p>
+      <>
+        <p className="text-muted-foreground">
+          Nothing here yet. Tell Genie what you feel like, or tap Add on a dish.
+        </p>
+        {/* A new chat next to this panel shows the same ideas already. */}
+        {(onLeave || turns.length > 0) && <Starters onChoose={ask} disabled={isBusy} />}
+      </>
     );
   } else {
     content = (

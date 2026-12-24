@@ -46,7 +46,13 @@ LOCALITIES: dict[City, dict[str, Place]] = {
         CITY_CENTRE: Place(19.0760, 72.8777),
         "Andheri": Place(19.1136, 72.8697),
         "Bandra": Place(19.0596, 72.8295),
+        "Chembur": Place(19.0522, 72.9005),
         "Dadar": Place(19.0178, 72.8478),
+        "Ghatkopar": Place(19.0860, 72.9082),
+        "Goregaon": Place(19.1663, 72.8526),
+        "Juhu": Place(19.1075, 72.8263),
+        "Malad": Place(19.1874, 72.8484),
+        "Mulund": Place(19.1726, 72.9425),
         "Powai": Place(19.1176, 72.9060),
     },
     City.PUNE: {

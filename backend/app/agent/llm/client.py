@@ -36,7 +36,10 @@ from app.services.llm_log import CallLog, CallRecord, CallStatus
 
 logger = logging.getLogger(__name__)
 
-CALL_TIMEOUT_SECONDS = 15
+# An answer usually takes one or two seconds. If another model has room, waiting much longer for
+# this one is slower than asking the other. The last model gets more time.
+CALL_TIMEOUT_SECONDS = 6
+LAST_CALL_TIMEOUT_SECONDS = 15
 # A person is watching, so a longer wait than this goes to the next model instead.
 MAX_WAIT_SECONDS = 4
 PAUSE_AFTER_FAILURE_SECONDS = 60
@@ -138,9 +141,12 @@ class LlmTurn:
         answer before the next model is asked."""
         await self._client._count_earlier_calls()
         shortest_wait = math.inf
-        for limits in self._client._limits:
-            if self._gemini_only and limits.model.provider is not Provider.GEMINI:
-                continue
+        usable = [
+            limits
+            for limits in self._client._limits
+            if limits.model.provider is Provider.GEMINI or not self._gemini_only
+        ]
+        for place, limits in enumerate(usable, start=1):
             asked = list(messages)
             for _ in range(2):
                 body = build_request(limits.model, asked, tools, tool_choice, max_output)
@@ -148,10 +154,14 @@ class LlmTurn:
                 use = await self._client._reserve(limits, size)
                 if use is None:
                     break
+                has_next = any(
+                    later.seconds_until_free(size) <= MAX_WAIT_SECONDS for later in usable[place:]
+                )
+                patience = CALL_TIMEOUT_SECONDS if has_next else LAST_CALL_TIMEOUT_SECONDS
                 started = self._client._clock()
                 # With "none" the model must answer in words, so any tool call is wrong.
                 allowed = () if tool_choice == "none" else tools
-                result = await self._send(limits, body, allowed, check)
+                result = await self._send(limits, body, allowed, check, patience)
                 if result.status is CallStatus.RATE_LIMITED:
                     # The provider did not count it either.
                     limits.release(use)
@@ -172,17 +182,18 @@ class LlmTurn:
         body: dict[str, Any],
         tools: Sequence[Tool],
         check: Check | None,
+        patience: float,
     ) -> "_Result":
         model = limits.model
         key = self._client._keys[model.provider].get_secret_value()
         try:
             # For the whole call. The HTTP client only limits each step of it.
-            async with asyncio.timeout(CALL_TIMEOUT_SECONDS):
+            async with asyncio.timeout(patience):
                 response = await self._client._http.post(
                     URLS[model.provider],
                     json=body,
                     headers={"Authorization": f"Bearer {key}"},
-                    timeout=CALL_TIMEOUT_SECONDS,
+                    timeout=patience,
                 )
             if response.status_code != 200:
                 # The body can repeat parts of the conversation, so only the code is logged.

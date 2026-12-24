@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, ArrowUpRight, SquarePen } from "lucide-react";
+import { ArrowUp, SquarePen } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { CartBar } from "@/components/cart";
@@ -8,19 +8,15 @@ import { Comparison, Confirmation, Dishes, Tracking } from "@/components/chat-ca
 import { useChat } from "@/components/chat-state";
 import { Steps } from "@/components/chat-steps";
 import { ErrorText } from "@/components/form";
+import { Starters } from "@/components/starters";
 import { useIsSlow, Waiting, WAKING_UP } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { controlStyle } from "@/components/ui/input";
 import type { Account } from "@/lib/api";
-import { last, stepsOf, type Chat as Conversation, type Turn } from "@/lib/chat";
+import { aloud, last, stepsOf, type Chat as Conversation, type Turn } from "@/lib/chat";
 import { cn } from "@/lib/utils";
 
 const MAX_CHARACTERS = 1000;
-const STARTERS = [
-  "Something light under ₹300",
-  "A filling dinner in 30 minutes",
-  "Something spicy, please",
-];
 
 export function Chat({ account }: { account: Account }) {
   const chat = useChat();
@@ -75,20 +71,7 @@ function Welcome({ name }: { name: string }) {
         <h1 className="text-4xl font-bold tracking-tight wrap-anywhere">Hello, {name}</h1>
         <p className="text-lg text-muted-foreground">What do you feel like eating?</p>
       </div>
-      <ul className="flex flex-col divide-y border-y">
-        {STARTERS.map((message) => (
-          <li key={message}>
-            <button
-              type="button"
-              onClick={() => send({ message })}
-              className="flex min-h-14 w-full items-center justify-between gap-4 text-left font-medium hover:text-primary"
-            >
-              {message}
-              <ArrowUpRight aria-hidden className="size-5 shrink-0 text-primary" />
-            </button>
-          </li>
-        ))}
-      </ul>
+      <Starters onChoose={(message) => send({ message })} />
     </div>
   );
 }
@@ -202,6 +185,9 @@ function Composer() {
         aria-invalid={tooMany > 0 || undefined}
         placeholder="What would you like to eat?"
         rows={1}
+        // Without a name and with this, iOS has no reason to offer passwords, cards or addresses.
+        autoComplete="off"
+        inputMode="text"
         enterKeyHint="send"
         value={text}
         onChange={(event) => setText(event.target.value)}
@@ -232,7 +218,7 @@ function Announcer({ turns }: { turns: Turn[] }) {
   const isLive = newest?.input && (newest.status === "done" || newest.status === "failed");
   return (
     <div role="status" className="sr-only">
-      {isLive ? newest.problem ?? `Genie: ${newest.text}` : ""}
+      {isLive ? newest.problem ?? `Genie: ${aloud(newest)}` : ""}
     </div>
   );
 }

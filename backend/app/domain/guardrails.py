@@ -4,6 +4,7 @@ There is no override: nothing here takes a "the user said it is fine" argument. 
 come from the saved profile, and a request can only make them stricter.
 """
 
+from collections import Counter
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from enum import StrEnum
@@ -70,6 +71,21 @@ def blocks(dish: DishFacts, rules: EatingRules) -> list[Block]:
         found.append(Block(BlockCode.ALLERGEN_CONFLICT, message))
     if diet_problem := _diet_problem(dish, rules.diet):
         found.append(Block(BlockCode.DIET_CONFLICT, diet_problem))
+    return found
+
+
+def main_reasons(blocked: Iterable[Collection[str]]) -> list[str]:
+    """The fewest reasons that together explain every blocked dish, given the reasons of each.
+
+    If all Chinese dishes contain soy, then soy is the reason. That some of them are also not
+    vegetarian would only confuse a user who is allergic to soy."""
+    left = [reasons for reasons in blocked if reasons]
+    found = []
+    while left:
+        # On a tie the first one wins, and allergens come before the diet.
+        [(reason, _)] = Counter(name for reasons in left for name in reasons).most_common(1)
+        found.append(reason)
+        left = [reasons for reasons in left if reason not in reasons]
     return found
 
 

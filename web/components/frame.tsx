@@ -43,8 +43,11 @@ export function Frame({ children }: { children: React.ReactNode }) {
         {children}
         {/* The chat has the bar above its message field. */}
         {status === "signed-in" && pathname !== "/" && (
-          <div className="sticky bottom-(--bottom-edge) mx-auto flex w-full max-w-2xl flex-col px-4 pb-3 lg:hidden">
-            <CartBar />
+          // It takes its own room below the content, and nothing shines through around it.
+          <div className="sticky bottom-(--bottom-edge) mt-auto bg-background lg:hidden">
+            <div className="mx-auto flex w-full max-w-2xl flex-col px-4 pt-2 pb-3 empty:hidden">
+              <CartBar />
+            </div>
           </div>
         )}
       </main>

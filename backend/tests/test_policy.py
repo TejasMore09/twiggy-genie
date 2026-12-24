@@ -7,11 +7,20 @@ import pytest
 from mcp import Client
 
 from app.agent.intent import Action, Edit, Line, Situation, TurnIntent
-from app.agent.lookup import Findings, Option, Problem, fits, look_up, search_arguments
+from app.agent.lookup import (
+    SWEET,
+    Findings,
+    Option,
+    Problem,
+    fits,
+    look_up,
+    search_arguments,
+)
 from app.agent.policy import Decision, Kind, Rule, consider, decide_edit, decide_order
 from app.agent.shop import Shop, ToolFailedError
 from app.config import Settings
 from app.db.engine import Database
+from app.domain.menu_search import words
 from app.identity import acting_as
 from app.mcp_server.server import create_mcp_server
 from app.services.catalog import RestaurantMatch
@@ -166,7 +175,8 @@ async def test_p5_nothing_to_choose_by() -> None:
     dishes = [option(name) for name in ("Vada", "Vada", "Upma", "Pongal", "Poha")]
     decision = decide_order(order(), facts(), Findings(options=dishes))
     assert summary(decision) == (Kind.ASK, Rule.TOO_VAGUE)
-    assert decision.text == "What are you in the mood for: Vada, Upma or Pongal?"
+    assert decision.text == "What are you in the mood for?"
+    assert [idea.dish for idea in decision.options] == ["Vada", "Upma", "Pongal"]
     # A number is not a signal.
     assert decide_order(order(quantity=2), facts(), Findings()).rule is Rule.TOO_VAGUE
 
@@ -424,8 +434,9 @@ async def test_every_sample_request(people: People, row: Row) -> None:
         served = any(map(expected(row).request.fits, open_dishes(profile["city"])))
         rule = Rule.NOT_SAFE if served else Rule.NOT_AVAILABLE
         assert summary(decision) == (Kind.OFFER, rule)
+        assert offered
         # In Hyderabad nothing that this user may eat costs less than ₹150.
-        assert bool(offered) is (row["id"] != 34)
+        assert ("Nothing else is within your limits" in decision.text) is (row["id"] == 34)
     for option in decision.options:
         dish = DISHES[option.dish_id]
         assert not set(dish["allergens"]) & set(profile["allergens"])
@@ -445,7 +456,8 @@ async def test_what_one_restaurant_lacks_is_offered_from_another(
 ) -> None:
     decision = await people.consider(order(restaurant="Dosa Co 25", cuisine=cuisine))
     assert summary(decision) == (Kind.OFFER, Rule.NOT_AVAILABLE)
-    assert decision.text.startswith(f"There is no {cuisine} available at Dosa Co 25 right now. How")
+    name = "Chinese food" if cuisine == "Chinese" else cuisine
+    assert decision.text.startswith(f"There is no {name} available at Dosa Co 25 right now. How")
     places = [RESTAURANTS[option.restaurant_id]["cuisine"] for option in decision.options]
     assert set(places) == {cuisine}
 
@@ -475,6 +487,110 @@ async def test_a_closed_restaurant(people: People) -> None:
     assert summary(decision) == (Kind.OFFER, Rule.NOT_AVAILABLE)
     assert decision.text.startswith(f"{closed['name']} is not open right now. How about ")
     assert closed["id"] not in {option.restaurant_id for option in decision.options}
+    # Whoever wanted this restaurant probably likes its cuisine.
+    assert {option.cuisine for option in decision.options} == {closed["cuisine"]}
+
+
+CITIES = sorted({row["city"] for row in RESTAURANTS.values()})
+
+
+def cuisines(decision: Decision) -> set[str]:
+    return {option.cuisine for option in decision.options}
+
+
+@pytest.mark.parametrize("city", CITIES)
+async def test_an_allergy_is_the_only_reason_if_it_explains_everything(
+    people: People, city: str
+) -> None:
+    """Seen in the first eval run: "Contains soy. Not a vegetarian dish, and you are vegetarian."
+    All Chinese dishes contain soy, so the second reason was only noise. And then: desserts."""
+    wish = order(cuisine="chinese", avoid=["soy"])
+    decision = await people.consider(wish, city=city, diet="veg", allergens=["soy"])
+    assert decision.kind is Kind.OFFER
+    assert "vegetarian" not in decision.text
+    if decision.rule is Rule.NOT_SAFE:
+        why = "Contains soy, which you are allergic to."
+        assert decision.text.startswith(f"I can't order Chinese food for you. {why}")
+    assert decision.options
+    assert "Desserts" not in cuisines(decision)
+
+
+async def test_two_reasons_are_said_if_each_explains_some_dishes(people: People) -> None:
+    decision = await people.consider(
+        order(cuisine="biryani", avoid=["tree nuts"]), city="Chennai", diet="veg"
+    )
+    assert decision.rule is Rule.NOT_SAFE
+    assert "tree nut" in decision.text and "Not a vegetarian dish" in decision.text
+
+
+@pytest.mark.parametrize(
+    ("wish", "city", "right"),
+    [
+        # A vegetarian who asks for chicken still wants Chinese food.
+        ({"dish": "chicken", "cuisine": "chinese"}, "Pune", {"Chinese"}),
+        ({"dish": "chinese chicken"}, "Pune", {"Chinese"}),
+        ({"dish": "cheese pizza"}, "Delhi", {"Street Food"}),
+        ({"dish": "veg burger"}, "Pune", {"Street Food"}),
+        ({"dish": "dal", "restaurant": "Grill Cafe 59"}, "Pune", {"North Indian"}),
+        ({"dish": "ice cream"}, "Bengaluru", {"Desserts"}),
+    ],
+)
+async def test_what_is_offered_instead_is_similar(
+    people: People, wish: dict[str, Any], city: str, right: set[str]
+) -> None:
+    decision = await people.consider(order(**wish), city=city, diet="veg")
+    assert decision.kind is Kind.OFFER
+    assert cuisines(decision) == right
+
+
+@pytest.mark.parametrize("city", CITIES)
+@pytest.mark.parametrize("wish", [{"max_total": 20}, {"dish": "sushi"}])
+async def test_what_is_offered_instead_suits_a_vague_wish(
+    people: People, city: str, wish: dict[str, Any]
+) -> None:
+    """Nothing costs ₹20, and nobody sells sushi. The cheapest dish of all is often a sweet, and
+    nobody asked for one."""
+    decision = await people.consider(order(**wish), city=city, diet="veg")
+    assert decision.kind is Kind.OFFER
+    assert not any(words(option.dish) & SWEET for option in decision.options)
+    assert len(decision.options) > 1
+    assert decision.text.endswith(" How about one of these?")
+
+
+@pytest.mark.parametrize("limits", [{}, {"max_total": 20}, {"max_minutes": 1}, {"spice": "spicy"}])
+@pytest.mark.parametrize("diet", ["veg", "jain"])
+@pytest.mark.parametrize("city", CITIES)
+async def test_no_answer_is_a_dead_end(
+    people: People, city: str, diet: str, limits: dict[str, Any]
+) -> None:
+    closed = [r["name"] for r in RESTAURANTS.values() if r["city"] == city and not r["is_open"]]
+    places = [r["name"] for r in RESTAURANTS.values() if r["city"] == city and r["is_open"]]
+    wishes = [
+        {"dish": "pizza"},
+        {"cuisine": "mexican"},
+        {"dish": "prawn curry"},
+        {"dish": "dal", "restaurant": places[0]},
+        *[{"restaurant": name} for name in closed[:1]],
+    ]
+    for wish in wishes:
+        decision = await people.consider(
+            order(**wish, **limits), city=city, diet=diet, allergens=["soy", "dairy"]
+        )
+        assert decision.options, wish
+        for option in decision.options:
+            assert allowed(DISHES[option.dish_id], diet, ["soy", "dairy"])
+        if decision.kind is Kind.OFFER and limits.get("max_total"):
+            assert "your limits" in decision.text, decision.text
+        # One line, and the card shows the rest.
+        assert len(decision.text) < 190, decision.text
+
+
+@pytest.mark.parametrize("city", CITIES)
+async def test_ideas_are_varied(people: People, city: str) -> None:
+    decision = await people.consider(order(), city=city, diet="veg")
+    assert decision.rule is Rule.TOO_VAGUE
+    assert len(cuisines(decision)) == 3
+    assert "Desserts" not in cuisines(decision)
 
 
 async def test_a_dish_from_the_cart_restaurant_comes_first(people: People) -> None:

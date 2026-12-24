@@ -1,6 +1,6 @@
 "use client";
 
-import { Bike, Check, Clock, MapPin, Plus, Sparkles, TriangleAlert } from "lucide-react";
+import { Bike, Check, Clock, Info, MapPin, Plus, Sparkles, TriangleAlert } from "lucide-react";
 import { useRef } from "react";
 
 import { useCart } from "@/components/cart-state";
@@ -241,6 +241,16 @@ function OpenPreview({ preview }: { preview: Preview }) {
         <PlaceFacts rating={cart.restaurant?.rating} km={cart.restaurant?.distance_km} />
       </div>
       <Lines lines={cart.items} total={total} />
+      {!isSecond && reasons.length > 0 && (
+        <ul className="flex flex-col gap-1.5">
+          {reasons.map(({ code, message }) => (
+            <li key={code} className="flex gap-2">
+              <Info aria-hidden className="mt-0.5 size-5 shrink-0 text-primary" />
+              {toYou(message)}
+            </li>
+          ))}
+        </ul>
+      )}
       <ul className="flex flex-col gap-1.5 [&_svg]:mt-0.5 [&_svg]:size-5 [&_svg]:shrink-0 [&>li]:flex [&>li]:gap-2">
         <li>
           <Bike aria-hidden />
@@ -345,6 +355,7 @@ export function Tracking({ order }: { order: Order }) {
   const now = useNow(order.timeline.at(-1)?.at);
   const { status, minutesLeft, canCancel } = progressOf(order, now);
   const reached = STEPS.indexOf(status);
+  const { delivery_address } = order;
   return (
     <Card title="Order status" className="animate-arrive">
       <div className="flex items-baseline justify-between gap-4">
@@ -385,6 +396,9 @@ export function Tracking({ order }: { order: Order }) {
         <p className="text-sm">
           {order.items.map(({ quantity, name }) => `${quantity} x ${name}`).join(", ")},{" "}
           {rupees(order.total)}
+        </p>
+        <p className="text-sm wrap-anywhere">
+          To {delivery_address.address_line}, {delivery_address.locality}, {delivery_address.city}
         </p>
       </div>
       {canCancel && (

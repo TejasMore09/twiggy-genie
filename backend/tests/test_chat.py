@@ -19,7 +19,7 @@ import uvicorn
 from fastapi import routing
 
 from app.agent import turns as turns_module
-from app.agent.cards import chips, show_options
+from app.agent.cards import Swap, chips, show_options
 from app.agent.lookup import Option
 from app.agent.state import ChatState, Pending, Waiting
 from app.agent.turns import Turns
@@ -231,7 +231,9 @@ async def test_dishes_of_several_restaurants_are_compared(site: Site) -> None:
     person = await site.person(city="Pune", diet="veg")
     events = await person.say("paneer biryani", action="order", dish="paneer biryani")
     rows = one(events, "comparison")["rows"]
+    # The card has the names and the prices, so the text does not repeat them.
     text = one(events, "text.delta")["text"]
+    assert text == "There is no paneer biryani available in Pune right now. How about one of these?"
     assert 2 <= len(rows) <= 3
     for row in rows:
         dish = DISHES[row["dish"]["id"]]
@@ -239,7 +241,6 @@ async def test_dishes_of_several_restaurants_are_compared(site: Site) -> None:
         assert dish["restaurant_id"] == place["id"]
         assert (dish["name"], dish["price"]) == (row["dish"]["name"], row["dish"]["price"])
         assert (place["city"], dish["veg_type"]) == ("Pune", "veg")
-        assert f"{dish['name']} from {place['name']}" in text
     offered = one(events, "suggestions")["chips"]
     assert [chip["message"] for chip in offered] == [row["dish"]["name"] for row in rows]
     # A tap on the last one takes that dish.
@@ -287,11 +288,16 @@ def test_chips_for_a_preview_offer_only_what_can_change() -> None:
 
     def labels(*lines: tuple[int, int]) -> list[str]:
         items = [{"quantity": quantity, "spice_level": spice} for quantity, spice in lines]
-        return [chip.label for chip in chips(ChatState(), now, {"items": items})]
+        return [chip.label for chip in chips(now, {"items": items}, swaps)]
 
+    swaps = set(Swap)
     assert labels((1, 3)) == ["Make it two", "Something cheaper", "Less spicy"]
-    assert labels((2, 0)) == ["Something cheaper"]
+    assert labels((2, 3)) == ["Something cheaper", "Less spicy"]
     assert labels((1, 3), (1, 3)) == []
+    swaps = {Swap.LESS_SPICY}
+    assert labels((1, 3)) == ["Make it two", "Less spicy"]
+    swaps = set()
+    assert labels((2, 3)) == []
 
 
 async def test_chips_belong_to_what_was_asked(site: Site) -> None:
@@ -312,8 +318,9 @@ async def test_chips_belong_to_what_was_asked(site: Site) -> None:
     again = await person.send(action="preview")
     placed = await person.say("yes")
     assert "Something cheaper" in labels(again)
-    assert labels(placed) == ["Where is my order?"]
-    assert "suggestions" not in names(await person.say("thanks", action="chat"))
+    # The card below the text already shows where the order is.
+    assert "suggestions" not in names(placed)
+    assert "suggestions" not in names(await person.say("thanks"))
 
 
 # --- The stream ---------------------------------------------------------------------------

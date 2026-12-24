@@ -20,7 +20,8 @@ MAX_MENU_DISHES = 15
 _TEXT = {"type": "string"}
 SEARCH = Tool(
     "search_restaurants",
-    "Find dishes in the user's city. The user's diet, allergens and limits are always applied.",
+    "Find dishes in the user's city. The user's diet, allergens and limits are always applied. "
+    "Without a query and a cuisine it lists the open restaurants.",
     {
         "type": "object",
         "properties": {
@@ -112,13 +113,23 @@ class Toolbox:
         if given.get("sort") in ("relevance", "rating", "price", "eta"):
             wishes["sort"] = given["sort"]
         # What the user named comes last, so that the model cannot replace it.
-        arguments = wishes | search_arguments(self._intent, self._situation) | {"limit": 5}
-        result = await self._shop.call("search_restaurants", **arguments)
+        wanted = search_arguments(self._intent, self._situation) | {"limit": 5}
+        result = await self._shop.call("search_restaurants", **wishes | wanted)
+        own_words = [
+            wishes.pop(name) for name in ("query", "cuisine") if name in wishes.keys() - wanted
+        ]
+        nothing = ""
+        if own_words and not result["total_restaurants"]:
+            # A model asked which places are open may search for "chaat", find none, and tell the
+            # user that everything is closed. So it gets the list without its own words.
+            nothing = f"Nothing matches {' '.join(own_words)!r}. These are other open places. "
+            result = await self._shop.call("search_restaurants", **wishes | wanted)
         places = []
         for restaurant in result["restaurants"]:
             if dishes := self._usable(restaurant["matching_dishes"], restaurant):
                 places.append(_place(restaurant) | {"dishes": dishes})
-        return {"places": places} | _honest_note(result, len(places))
+        note = nothing + _honest_note(result, len(places))
+        return {"places": places} | ({"note": note} if note else {})
 
     async def _menu(self, given: Mapping[str, str]) -> dict[str, Any]:
         arguments = {"restaurant_id": given.get("restaurant_id", "")}
@@ -190,18 +201,16 @@ def _dish(dish: Mapping[str, Any]) -> dict[str, Any]:
     return {name: dish[name] for name in kept} | {"allergens": dish["allergens"]}
 
 
-def _honest_note(result: Mapping[str, Any], shown: int) -> dict[str, str]:
+def _honest_note(result: Mapping[str, Any], shown: int) -> str:
     """A model must not read a short list as "that is all there is"."""
     total = result["total_restaurants"]
     if total == 0:
-        return {"note": result["no_match_reason"]}
+        return str(result["no_match_reason"])
     if shown == total:
-        return {}
+        return ""
     cuisines = ", ".join(result["available_cuisines"] or [])
     note = f"Only {shown} of {total} matching places are shown. Do not say that there is no more."
-    return {
-        "note": f"{note} To see others, search with a cuisine: {cuisines}" if cuisines else note
-    }
+    return f"{note} To see others, search with a cuisine: {cuisines}" if cuisines else note
 
 
 def _cart(cart: Mapping[str, Any]) -> dict[str, Any]:

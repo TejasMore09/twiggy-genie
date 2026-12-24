@@ -86,8 +86,8 @@ async def read_chat(database: Database, user_id: UUID, chat_id: UUID) -> SavedCh
 
 
 def _as_shown(row: ChatMessage) -> SavedMessage:
-    """An answer with an address in it is saved twice: without it, for the models that read the
-    conversation later, and as the user saw it."""
+    """Until 24 December, texts could name the address. Those are saved twice: without it, for the
+    models that read the conversation later, and as the user saw it."""
     message = SavedMessage.model_validate(row, from_attributes=True)
     trace = dict(message.trace or {})
     shown = trace.pop("shown", message.content)

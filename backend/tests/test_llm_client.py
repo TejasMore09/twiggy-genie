@@ -168,7 +168,7 @@ async def test_the_whole_call_has_a_time_limit(monkeypatch: pytest.MonkeyPatch) 
         await asyncio.sleep(5)
         return says()
 
-    monkeypatch.setattr(llm_client, "CALL_TIMEOUT_SECONDS", 0.05)
+    monkeypatch.setattr(llm_client, "LAST_CALL_TIMEOUT_SECONDS", 0.05)
     log = MemoryLog()
     keys = {Provider.GEMINI: SecretStr("k")}
     http = httpx2.AsyncClient(transport=httpx2.MockTransport(trickle))
@@ -176,6 +176,25 @@ async def test_the_whole_call_has_a_time_limit(monkeypatch: pytest.MonkeyPatch) 
     with pytest.raises(LlmUnavailableError):
         await client.turn(uuid4()).ask(HELLO)
     assert [record.status for record in log.records] == [CallStatus.TIMEOUT]
+
+
+@pytest.mark.parametrize("is_other_full", [False, True])
+async def test_a_slow_model_gets_more_time_only_if_there_is_no_other(
+    monkeypatch: pytest.MonkeyPatch, is_other_full: bool
+) -> None:
+    async def answer(request: httpx2.Request) -> httpx2.Response:
+        await asyncio.sleep(0.3 if json.loads(request.content)["model"] == FIRST else 0)
+        return says()
+
+    monkeypatch.setattr(llm_client, "CALL_TIMEOUT_SECONDS", 0.05)
+    http = httpx2.AsyncClient(transport=httpx2.MockTransport(answer))
+    keys = {Provider.GEMINI: SecretStr("k")}
+    client = LlmClient([MODELS[FIRST], MODELS[SECOND]], keys, MemoryLog(), http)
+    if is_other_full:
+        client._limits[1].pause(60)
+    turn = client.turn(uuid4())
+    await turn.ask(HELLO)
+    assert (turn.model, turn.calls) == ((FIRST, 1) if is_other_full else (SECOND, 2))
 
 
 async def test_groq_comes_last_and_never_for_evals() -> None:

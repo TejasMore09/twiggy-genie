@@ -36,8 +36,9 @@ def unsafe_dishes(cart: Mapping[str, Any], avoid: Sequence[str]) -> list[tuple[s
     found = []
     for row in cart["items"]:
         reasons = [to_you(notice["message"]) for notice in row["blocked_reasons"]]
-        if hit := said & set(row["allergens"]):
-            names = ", ".join(sorted(name.replace("_", " ") for name in hit))
+        names = ", ".join(sorted(name.replace("_", " ") for name in said & set(row["allergens"])))
+        # The tools may have said it already.
+        if names and not any(reason.startswith(f"Contains {names},") for reason in reasons):
             reasons.append(f"Contains {names}, which you asked me to avoid.")
         if reasons:
             found.append((row["dish_id"], row["name"], " ".join(dict.fromkeys(reasons))))
@@ -60,8 +61,7 @@ async def preview(state: Turn, runtime: Run) -> Turn:
     unknown = texts.cannot_track_what(parse_allergens(avoid)[1])
     waiting = Pending(waiting=Waiting.ORDER, confirmation_id=view["confirmation_id"])
     return {
-        "text": texts.sentences(note, unknown, texts.preview(view)),
-        "address": view["delivery_address"],
+        "text": texts.sentences(note, unknown, "" if note == texts.SAY_YES else texts.SHALL_I),
         "memory": remember(state, pending=waiting),
     }
 
@@ -86,7 +86,6 @@ async def confirm(state: Turn, runtime: Run) -> Turn:
         return {
             "next": "respond",
             "text": texts.placed(result),
-            "address": result["order"]["delivery_address"],
             "memory": remember(
                 state, placed=confirmation_id, about_order=True, diet=None, max_total=None
             ),
@@ -95,18 +94,14 @@ async def confirm(state: Turn, runtime: Run) -> Turn:
     cart = state["cart"]
     again = {name: result[name] for name in ("confirmation_id", "expires_at", "total", "reasons")}
     kept = {name: cart[name] for name in ("eta_minutes", "delivery_address")}
-    second = {
-        "stage": 2,
-        "needs_second_confirmation": False,
-        "message": texts.ask_again(result),
-    }
+    second = {"stage": 2, "needs_second_confirmation": False, "message": texts.ASK_AGAIN}
     await emit("preview", {"preview": {"cart": cart} | again | kept | second})
     waiting = Pending(
         waiting=Waiting.ORDER, confirmation_id=result["confirmation_id"], is_second=True
     )
     return {
         "next": "respond",
-        "text": texts.ask_again(result),
+        "text": texts.ASK_AGAIN,
         "memory": remember(state, pending=waiting),
     }
 

@@ -28,13 +28,23 @@ CITIES = {
     "poona": City.PUNE,
 }
 
-# Words that mean each allergen. "Nuts" is ambiguous, so it is listed under both kinds.
+# English and Hindi words that mean each allergen. "Nuts" is ambiguous, so it is listed under
+# both kinds.
 ALLERGEN_WORDS = {
-    Allergen.DAIRY: ["milk", "lactose", "cheese", "butter", "ghee", "paneer", "curd"],
-    Allergen.EGG: ["eggs"],
-    Allergen.FISH: ["seafood"],
-    Allergen.GLUTEN: ["wheat"],
-    Allergen.PEANUT: ["peanuts", "groundnut", "groundnuts", "nut", "nuts"],
+    Allergen.DAIRY: "milk lactose cheese butter ghee paneer curd doodh dahi makhan malai".split(),
+    Allergen.EGG: ["eggs", "anda", "ande"],
+    Allergen.FISH: ["seafood", "machli", "machhli"],
+    Allergen.GLUTEN: ["wheat", "gehu", "gehun", "maida"],
+    Allergen.PEANUT: [
+        "peanuts",
+        "groundnut",
+        "groundnuts",
+        "nut",
+        "nuts",
+        "mungfali",
+        "moongfali",
+        "moongphali",
+    ],
     Allergen.SHELLFISH: ["shell fish", "prawn", "prawns", "shrimp", "crab", "lobster", "seafood"],
     Allergen.SOY: ["soya", "soybean", "soybeans"],
     Allergen.TREE_NUT: [
@@ -51,6 +61,10 @@ ALLERGEN_WORDS = {
         "pistachios",
         "walnut",
         "walnuts",
+        "badam",
+        "kaju",
+        "akhrot",
+        "pista",
         "nut",
         "nuts",
     ],

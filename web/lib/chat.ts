@@ -5,6 +5,7 @@
  */
 import type { Cart, Conversation, Notice, Order, OrderStatus, VegType } from "./api.ts";
 import type { SseEvent } from "./sse.ts";
+import { rupees, toYou } from "./words.ts";
 
 // The events are described in DESIGN.md section 10. They are not part of openapi.json, so
 // tests/test_recorded_chat.py in the backend and chat.test.ts here share one recorded chat.
@@ -170,6 +171,25 @@ export function last<Name extends keyof EventData>(
   return turn.events.findLast((event) => event.event === name)?.data as
     | EventData[Name]
     | undefined;
+}
+
+/** An answer for a screen reader: the text, and what the card next to it says in short. */
+export function aloud(turn: Turn): string {
+  const parts = [turn.text];
+  const dishes = last(turn, "comparison")?.rows.map(({ dish, restaurant }) => ({ dish, restaurant }));
+  const list = last(turn, "dishes");
+  const offered = dishes ?? list?.dishes.map((dish) => ({ dish, restaurant: list.restaurant })) ?? [];
+  for (const { dish, restaurant } of offered) {
+    parts.push(`${dish.name} from ${restaurant.name}, ${rupees(dish.price)}.`);
+  }
+  const preview = last(turn, "preview")?.preview;
+  if (preview) {
+    const lines = preview.cart.items.map(({ quantity, name }) => `${quantity} x ${name}`);
+    parts.push(`${lines.join(", ")}. Total ${rupees(preview.total)}.`);
+    parts.push(`Arrives in about ${preview.eta_minutes} min.`);
+    parts.push(...preview.reasons.map(({ message }) => toYou(message)));
+  }
+  return parts.join(" ");
 }
 
 export type Step = EventData["tool.started"] & { result?: EventData["tool.finished"] };

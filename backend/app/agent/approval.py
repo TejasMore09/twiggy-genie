@@ -21,6 +21,8 @@ YES_PHRASES = (
     "place my order",
     "place order",
     "order it",
+    "order kar do",
+    "order kar dijiye",
     "order kar",
     "kar do",
     "kardo",
@@ -30,9 +32,10 @@ YES_PHRASES = (
     "कर दो",
     "कर दीजिए",
 )
-# These add nothing to a yes, and mean nothing without one.
+# These add nothing to a yes, and mean nothing without one. "Do" alone is missing on purpose: it
+# is the Hindi word for two, and "do kar do" means "make it two".
 POLITE = frozenset(
-    "please pls it the my this order now hai na bhai yaar then and great perfect do kar kardo "
+    "please pls it the my this order now hai na bhai yaar then and great perfect kar kardo "
     "है please".split()
 )
 NO = frozenset("no nope nah nahi nahin na mat cancel stop dont ruko नहीं मत रुको".split())
@@ -40,6 +43,13 @@ NO_PHRASES = ("do not", "not now", "leave it", "never mind", "nevermind", "rehne
 WITH_NO = frozenset(
     "thanks thank you please pls it the that my this order place karo kar karna now ji yaar bhai "
     "i want to".split()
+)
+THANKS = frozenset(
+    "thanks thank thankyou thx thnx ty shukriya dhanyavad dhanyavaad शुक्रिया धन्यवाद".split()
+)
+WITH_THANKS = frozenset(
+    "you u a lot so much very many ton again genie for the that this your my help order food great "
+    "good nice awesome perfect super cool ok okay ji bhai yaar bro bahut bohot 👍".split()
 )
 CANCEL = re.compile(r"\bcancel(led|ling)?\b|\bradd\b")
 NOT = frozenset("not dont nahi nahin mat never without नहीं मत".split())
@@ -74,6 +84,11 @@ def is_no(message: str) -> bool:
     """Less strict than a yes, because after a no nothing happens."""
     text = _plain(message)
     return text == "👎" or (not is_yes(message) and _only(text, NO, NO_PHRASES, WITH_NO))
+
+
+def is_thanks(message: str) -> bool:
+    """Only thanks. "Thanks, where is my order?" is a question."""
+    return _only(_plain(message), THANKS, (), WITH_THANKS)
 
 
 def begins_with_yes(message: str) -> bool:

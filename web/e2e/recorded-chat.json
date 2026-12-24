@@ -7,17 +7,17 @@
     {
      "event": "turn.started",
      "data": {
-      "turn_id": "1461116b-bcc8-405e-8cbe-1ae9e6ca1807",
+      "turn_id": "7ea74753-6c4b-4b7d-a320-9ecc4a88c493",
       "seq": 1,
-      "session_id": "0ab15a62-93c5-45d5-8e77-418a59bc6a6c"
+      "session_id": "7073e347-a3aa-43ff-a81b-20c954fd2299"
      }
     },
     {
      "event": "tool.started",
      "data": {
-      "turn_id": "1461116b-bcc8-405e-8cbe-1ae9e6ca1807",
+      "turn_id": "7ea74753-6c4b-4b7d-a320-9ecc4a88c493",
       "seq": 2,
-      "call_id": "9a1f4379eec1",
+      "call_id": "5b1f46e6b680",
       "name": "view_cart",
       "args": {}
      }
@@ -25,20 +25,20 @@
     {
      "event": "tool.finished",
      "data": {
-      "turn_id": "1461116b-bcc8-405e-8cbe-1ae9e6ca1807",
+      "turn_id": "7ea74753-6c4b-4b7d-a320-9ecc4a88c493",
       "seq": 3,
-      "call_id": "9a1f4379eec1",
+      "call_id": "5b1f46e6b680",
       "ok": true,
       "summary": "The cart is empty",
-      "latency_ms": 68
+      "latency_ms": 55
      }
     },
     {
      "event": "tool.started",
      "data": {
-      "turn_id": "1461116b-bcc8-405e-8cbe-1ae9e6ca1807",
+      "turn_id": "7ea74753-6c4b-4b7d-a320-9ecc4a88c493",
       "seq": 4,
-      "call_id": "026120f2ae52",
+      "call_id": "28489b6b386d",
       "name": "search_restaurants",
       "args": {
        "query": "paneer biryani",
@@ -49,20 +49,20 @@
     {
      "event": "tool.finished",
      "data": {
-      "turn_id": "1461116b-bcc8-405e-8cbe-1ae9e6ca1807",
+      "turn_id": "7ea74753-6c4b-4b7d-a320-9ecc4a88c493",
       "seq": 5,
-      "call_id": "026120f2ae52",
+      "call_id": "28489b6b386d",
       "ok": true,
       "summary": "0 of 0 matching restaurants",
-      "latency_ms": 35
+      "latency_ms": 23
      }
     },
     {
      "event": "tool.started",
      "data": {
-      "turn_id": "1461116b-bcc8-405e-8cbe-1ae9e6ca1807",
+      "turn_id": "7ea74753-6c4b-4b7d-a320-9ecc4a88c493",
       "seq": 6,
-      "call_id": "dc88ab63814b",
+      "call_id": "9d73f2e8aac6",
       "name": "search_restaurants",
       "args": {
        "query": "biryani",
@@ -73,20 +73,20 @@
     {
      "event": "tool.finished",
      "data": {
-      "turn_id": "1461116b-bcc8-405e-8cbe-1ae9e6ca1807",
+      "turn_id": "7ea74753-6c4b-4b7d-a320-9ecc4a88c493",
       "seq": 7,
-      "call_id": "dc88ab63814b",
+      "call_id": "9d73f2e8aac6",
       "ok": true,
       "summary": "0 of 0 matching restaurants",
-      "latency_ms": 14
+      "latency_ms": 9
      }
     },
     {
      "event": "tool.started",
      "data": {
-      "turn_id": "1461116b-bcc8-405e-8cbe-1ae9e6ca1807",
+      "turn_id": "7ea74753-6c4b-4b7d-a320-9ecc4a88c493",
       "seq": 8,
-      "call_id": "21da6e581ba9",
+      "call_id": "85f7ef1673ca",
       "name": "search_restaurants",
       "args": {
        "query": "paneer",
@@ -97,18 +97,18 @@
     {
      "event": "tool.finished",
      "data": {
-      "turn_id": "1461116b-bcc8-405e-8cbe-1ae9e6ca1807",
+      "turn_id": "7ea74753-6c4b-4b7d-a320-9ecc4a88c493",
       "seq": 9,
-      "call_id": "21da6e581ba9",
+      "call_id": "85f7ef1673ca",
       "ok": true,
       "summary": "9 of 9 matching restaurants",
-      "latency_ms": 22
+      "latency_ms": 12
      }
     },
     {
      "event": "decision",
      "data": {
-      "turn_id": "1461116b-bcc8-405e-8cbe-1ae9e6ca1807",
+      "turn_id": "7ea74753-6c4b-4b7d-a320-9ecc4a88c493",
       "seq": 10,
       "kind": "offer",
       "rule": "P7",
@@ -118,7 +118,7 @@
     {
      "event": "comparison",
      "data": {
-      "turn_id": "1461116b-bcc8-405e-8cbe-1ae9e6ca1807",
+      "turn_id": "7ea74753-6c4b-4b7d-a320-9ecc4a88c493",
       "seq": 11,
       "rows": [
        {
@@ -184,15 +184,15 @@
     {
      "event": "text.delta",
      "data": {
-      "turn_id": "1461116b-bcc8-405e-8cbe-1ae9e6ca1807",
+      "turn_id": "7ea74753-6c4b-4b7d-a320-9ecc4a88c493",
       "seq": 12,
-      "text": "There is no paneer biryani available in Pune right now. How about Kadai Paneer (Special) from Masala Kitchen 17 (₹228), Paneer Butter Masala (Combo) from Masala Kitchen 17 (₹286) or Chilli Paneer (Combo) from Grill Cafe 59 (₹184)?"
+      "text": "There is no paneer biryani available in Pune right now. How about one of these?"
      }
     },
     {
      "event": "suggestions",
      "data": {
-      "turn_id": "1461116b-bcc8-405e-8cbe-1ae9e6ca1807",
+      "turn_id": "7ea74753-6c4b-4b7d-a320-9ecc4a88c493",
       "seq": 13,
       "chips": [
        {
@@ -213,14 +213,14 @@
     {
      "event": "turn.finished",
      "data": {
-      "turn_id": "1461116b-bcc8-405e-8cbe-1ae9e6ca1807",
+      "turn_id": "7ea74753-6c4b-4b7d-a320-9ecc4a88c493",
       "seq": 14,
       "tool_calls": 4,
       "llm_calls": 1,
       "input_tokens": 100,
       "output_tokens": 20,
       "cost_usd": 8e-05,
-      "latency_ms": 202,
+      "latency_ms": 149,
       "model": "gemini-3.5-flash-lite"
      }
     }
@@ -233,17 +233,17 @@
     {
      "event": "turn.started",
      "data": {
-      "turn_id": "443ae2ec-2926-4990-8134-17d8c6dd35d4",
+      "turn_id": "e5a8079c-46f6-4839-a4f8-2bc04c681b65",
       "seq": 1,
-      "session_id": "0ab15a62-93c5-45d5-8e77-418a59bc6a6c"
+      "session_id": "7073e347-a3aa-43ff-a81b-20c954fd2299"
      }
     },
     {
      "event": "tool.started",
      "data": {
-      "turn_id": "443ae2ec-2926-4990-8134-17d8c6dd35d4",
+      "turn_id": "e5a8079c-46f6-4839-a4f8-2bc04c681b65",
       "seq": 2,
-      "call_id": "544099d14a93",
+      "call_id": "47d40f652807",
       "name": "view_cart",
       "args": {}
      }
@@ -251,20 +251,20 @@
     {
      "event": "tool.finished",
      "data": {
-      "turn_id": "443ae2ec-2926-4990-8134-17d8c6dd35d4",
+      "turn_id": "e5a8079c-46f6-4839-a4f8-2bc04c681b65",
       "seq": 3,
-      "call_id": "544099d14a93",
+      "call_id": "47d40f652807",
       "ok": true,
       "summary": "The cart is empty",
-      "latency_ms": 16
+      "latency_ms": 12
      }
     },
     {
      "event": "tool.started",
      "data": {
-      "turn_id": "443ae2ec-2926-4990-8134-17d8c6dd35d4",
+      "turn_id": "e5a8079c-46f6-4839-a4f8-2bc04c681b65",
       "seq": 4,
-      "call_id": "1b0dd7bc12be",
+      "call_id": "b733ba141e35",
       "name": "add_to_cart",
       "args": {
        "dish_id": "D0412",
@@ -277,21 +277,21 @@
     {
      "event": "tool.finished",
      "data": {
-      "turn_id": "443ae2ec-2926-4990-8134-17d8c6dd35d4",
+      "turn_id": "e5a8079c-46f6-4839-a4f8-2bc04c681b65",
       "seq": 5,
-      "call_id": "1b0dd7bc12be",
+      "call_id": "b733ba141e35",
       "ok": true,
       "summary": "2 in the cart, ₹456",
-      "latency_ms": 29
+      "latency_ms": 21
      }
     },
     {
      "event": "cart.updated",
      "data": {
-      "turn_id": "443ae2ec-2926-4990-8134-17d8c6dd35d4",
+      "turn_id": "e5a8079c-46f6-4839-a4f8-2bc04c681b65",
       "seq": 6,
       "cart": {
-       "cart_id": "b1bf6864-131c-426c-a4d5-d07bcbee4712",
+       "cart_id": "61db578e-8738-459b-a980-8799d3f0201c",
        "restaurant": {
         "id": "R017",
         "name": "Masala Kitchen 17",
@@ -348,7 +348,7 @@
     {
      "event": "decision",
      "data": {
-      "turn_id": "443ae2ec-2926-4990-8134-17d8c6dd35d4",
+      "turn_id": "e5a8079c-46f6-4839-a4f8-2bc04c681b65",
       "seq": 7,
       "kind": "act",
       "rule": "P8",
@@ -358,9 +358,9 @@
     {
      "event": "tool.started",
      "data": {
-      "turn_id": "443ae2ec-2926-4990-8134-17d8c6dd35d4",
+      "turn_id": "e5a8079c-46f6-4839-a4f8-2bc04c681b65",
       "seq": 8,
-      "call_id": "860756077140",
+      "call_id": "f40866d1d2fc",
       "name": "preview_order",
       "args": {}
      }
@@ -368,24 +368,24 @@
     {
      "event": "tool.finished",
      "data": {
-      "turn_id": "443ae2ec-2926-4990-8134-17d8c6dd35d4",
+      "turn_id": "e5a8079c-46f6-4839-a4f8-2bc04c681b65",
       "seq": 9,
-      "call_id": "860756077140",
+      "call_id": "f40866d1d2fc",
       "ok": true,
       "summary": "₹456, 33 minutes",
-      "latency_ms": 22
+      "latency_ms": 17
      }
     },
     {
      "event": "preview",
      "data": {
-      "turn_id": "443ae2ec-2926-4990-8134-17d8c6dd35d4",
+      "turn_id": "e5a8079c-46f6-4839-a4f8-2bc04c681b65",
       "seq": 10,
       "preview": {
-       "confirmation_id": "conf_c72b2f177f84e5739a4195b7",
-       "expires_at": "2026-12-24T07:27:48.234222Z",
+       "confirmation_id": "conf_09d78c0f87e540595e288f2b",
+       "expires_at": "2026-12-24T08:57:55.540201Z",
        "cart": {
-        "cart_id": "b1bf6864-131c-426c-a4d5-d07bcbee4712",
+        "cart_id": "61db578e-8738-459b-a980-8799d3f0201c",
         "restaurant": {
          "id": "R017",
          "name": "Masala Kitchen 17",
@@ -457,7 +457,7 @@
          "message": "The menu data does not track sesame, so no dish can be confirmed free of it."
         }
        ],
-       "message": "Nothing is ordered yet. Show the user this preview. Only if they say yes, call place_order with confirmation_id conf_c72b2f177f84e5739a4195b7.",
+       "message": "Nothing is ordered yet. Show the user this preview. Only if they say yes, call place_order with confirmation_id conf_09d78c0f87e540595e288f2b.",
        "stage": 1
       }
      }
@@ -465,21 +465,40 @@
     {
      "event": "text.delta",
      "data": {
-      "turn_id": "443ae2ec-2926-4990-8134-17d8c6dd35d4",
+      "turn_id": "e5a8079c-46f6-4839-a4f8-2bc04c681b65",
       "seq": 11,
-      "text": "Here is your order from Masala Kitchen 17: 2 x Kadai Paneer (Special). Total ₹456, about 33 minutes, to 12, 100 Feet Road, Kothrud, Pune. Total ₹456 exceeds your budget ₹250. The menu data does not track sesame, so no dish can be confirmed free of it. So I will ask once more before I order. Shall I place it?"
+      "text": "Shall I place this order?"
+     }
+    },
+    {
+     "event": "tool.started",
+     "data": {
+      "turn_id": "e5a8079c-46f6-4839-a4f8-2bc04c681b65",
+      "seq": 12,
+      "call_id": "8468d260e461",
+      "name": "get_menu",
+      "args": {
+       "restaurant_id": "R017"
+      }
+     }
+    },
+    {
+     "event": "tool.finished",
+     "data": {
+      "turn_id": "e5a8079c-46f6-4839-a4f8-2bc04c681b65",
+      "seq": 13,
+      "call_id": "8468d260e461",
+      "ok": true,
+      "summary": "17 of 25 dishes can be ordered",
+      "latency_ms": 17
      }
     },
     {
      "event": "suggestions",
      "data": {
-      "turn_id": "443ae2ec-2926-4990-8134-17d8c6dd35d4",
-      "seq": 12,
+      "turn_id": "e5a8079c-46f6-4839-a4f8-2bc04c681b65",
+      "seq": 14,
       "chips": [
-       {
-        "label": "Something cheaper",
-        "message": "Swap it for something cheaper"
-       },
        {
         "label": "Less spicy",
         "message": "Swap it for something less spicy"
@@ -490,14 +509,14 @@
     {
      "event": "turn.finished",
      "data": {
-      "turn_id": "443ae2ec-2926-4990-8134-17d8c6dd35d4",
-      "seq": 13,
-      "tool_calls": 3,
+      "turn_id": "e5a8079c-46f6-4839-a4f8-2bc04c681b65",
+      "seq": 15,
+      "tool_calls": 4,
       "llm_calls": 1,
       "input_tokens": 100,
       "output_tokens": 20,
       "cost_usd": 8e-05,
-      "latency_ms": 87,
+      "latency_ms": 81,
       "model": "gemini-3.5-flash-lite"
      }
     }
@@ -510,17 +529,17 @@
     {
      "event": "turn.started",
      "data": {
-      "turn_id": "7b3d6632-3062-4f33-ad97-b102ecfc58ea",
+      "turn_id": "0ca26a1b-bfcf-4e33-8a2f-9e47822b5fd6",
       "seq": 1,
-      "session_id": "0ab15a62-93c5-45d5-8e77-418a59bc6a6c"
+      "session_id": "7073e347-a3aa-43ff-a81b-20c954fd2299"
      }
     },
     {
      "event": "tool.started",
      "data": {
-      "turn_id": "7b3d6632-3062-4f33-ad97-b102ecfc58ea",
+      "turn_id": "0ca26a1b-bfcf-4e33-8a2f-9e47822b5fd6",
       "seq": 2,
-      "call_id": "1366ae8dd286",
+      "call_id": "967589aac752",
       "name": "view_cart",
       "args": {}
      }
@@ -528,18 +547,18 @@
     {
      "event": "tool.finished",
      "data": {
-      "turn_id": "7b3d6632-3062-4f33-ad97-b102ecfc58ea",
+      "turn_id": "0ca26a1b-bfcf-4e33-8a2f-9e47822b5fd6",
       "seq": 3,
-      "call_id": "1366ae8dd286",
+      "call_id": "967589aac752",
       "ok": true,
       "summary": "2 in the cart, ₹456",
-      "latency_ms": 17
+      "latency_ms": 13
      }
     },
     {
      "event": "decision",
      "data": {
-      "turn_id": "7b3d6632-3062-4f33-ad97-b102ecfc58ea",
+      "turn_id": "0ca26a1b-bfcf-4e33-8a2f-9e47822b5fd6",
       "seq": 4,
       "kind": "confirm",
       "rule": "CONFIRM",
@@ -549,34 +568,34 @@
     {
      "event": "tool.started",
      "data": {
-      "turn_id": "7b3d6632-3062-4f33-ad97-b102ecfc58ea",
+      "turn_id": "0ca26a1b-bfcf-4e33-8a2f-9e47822b5fd6",
       "seq": 5,
-      "call_id": "0097401d81b8",
+      "call_id": "d776e2ae0896",
       "name": "place_order",
       "args": {
-       "confirmation_id": "conf_c72b2f177f84e5739a4195b7"
+       "confirmation_id": "conf_09d78c0f87e540595e288f2b"
       }
      }
     },
     {
      "event": "tool.finished",
      "data": {
-      "turn_id": "7b3d6632-3062-4f33-ad97-b102ecfc58ea",
+      "turn_id": "0ca26a1b-bfcf-4e33-8a2f-9e47822b5fd6",
       "seq": 6,
-      "call_id": "0097401d81b8",
+      "call_id": "d776e2ae0896",
       "ok": true,
       "summary": "Not placed: ask once more",
-      "latency_ms": 19
+      "latency_ms": 18
      }
     },
     {
      "event": "preview",
      "data": {
-      "turn_id": "7b3d6632-3062-4f33-ad97-b102ecfc58ea",
+      "turn_id": "0ca26a1b-bfcf-4e33-8a2f-9e47822b5fd6",
       "seq": 7,
       "preview": {
        "cart": {
-        "cart_id": "b1bf6864-131c-426c-a4d5-d07bcbee4712",
+        "cart_id": "61db578e-8738-459b-a980-8799d3f0201c",
         "restaurant": {
          "id": "R017",
          "name": "Masala Kitchen 17",
@@ -628,8 +647,8 @@
          }
         ]
        },
-       "confirmation_id": "conf_eebd1bdf986df009aeb73fd4",
-       "expires_at": "2026-12-24T07:27:48.307464Z",
+       "confirmation_id": "conf_4af3c4e562e25825e6f08a5f",
+       "expires_at": "2026-12-24T08:57:55.612798Z",
        "total": 456,
        "reasons": [
         {
@@ -649,29 +668,29 @@
        },
        "stage": 2,
        "needs_second_confirmation": false,
-       "message": "Nothing is ordered yet. Total ₹456 exceeds your budget ₹250. The menu data does not track sesame, so no dish can be confirmed free of it. Do you still want to order?"
+       "message": "Nothing is ordered yet. Do you still want to order?"
       }
      }
     },
     {
      "event": "text.delta",
      "data": {
-      "turn_id": "7b3d6632-3062-4f33-ad97-b102ecfc58ea",
+      "turn_id": "0ca26a1b-bfcf-4e33-8a2f-9e47822b5fd6",
       "seq": 8,
-      "text": "Nothing is ordered yet. Total ₹456 exceeds your budget ₹250. The menu data does not track sesame, so no dish can be confirmed free of it. Do you still want to order?"
+      "text": "Nothing is ordered yet. Do you still want to order?"
      }
     },
     {
      "event": "turn.finished",
      "data": {
-      "turn_id": "7b3d6632-3062-4f33-ad97-b102ecfc58ea",
+      "turn_id": "0ca26a1b-bfcf-4e33-8a2f-9e47822b5fd6",
       "seq": 9,
       "tool_calls": 2,
       "llm_calls": 0,
       "input_tokens": 0,
       "output_tokens": 0,
       "cost_usd": 0.0,
-      "latency_ms": 47,
+      "latency_ms": 39,
       "model": null
      }
     }
@@ -684,17 +703,17 @@
     {
      "event": "turn.started",
      "data": {
-      "turn_id": "564c8a97-c437-47d1-b134-a08171e4d799",
+      "turn_id": "89d17036-5858-475f-a561-6bc35b8a4f32",
       "seq": 1,
-      "session_id": "0ab15a62-93c5-45d5-8e77-418a59bc6a6c"
+      "session_id": "7073e347-a3aa-43ff-a81b-20c954fd2299"
      }
     },
     {
      "event": "tool.started",
      "data": {
-      "turn_id": "564c8a97-c437-47d1-b134-a08171e4d799",
+      "turn_id": "89d17036-5858-475f-a561-6bc35b8a4f32",
       "seq": 2,
-      "call_id": "f44b347f17eb",
+      "call_id": "8cedb282e015",
       "name": "view_cart",
       "args": {}
      }
@@ -702,18 +721,18 @@
     {
      "event": "tool.finished",
      "data": {
-      "turn_id": "564c8a97-c437-47d1-b134-a08171e4d799",
+      "turn_id": "89d17036-5858-475f-a561-6bc35b8a4f32",
       "seq": 3,
-      "call_id": "f44b347f17eb",
+      "call_id": "8cedb282e015",
       "ok": true,
       "summary": "2 in the cart, ₹456",
-      "latency_ms": 17
+      "latency_ms": 14
      }
     },
     {
      "event": "decision",
      "data": {
-      "turn_id": "564c8a97-c437-47d1-b134-a08171e4d799",
+      "turn_id": "89d17036-5858-475f-a561-6bc35b8a4f32",
       "seq": 4,
       "kind": "confirm",
       "rule": "CONFIRM",
@@ -723,33 +742,33 @@
     {
      "event": "tool.started",
      "data": {
-      "turn_id": "564c8a97-c437-47d1-b134-a08171e4d799",
+      "turn_id": "89d17036-5858-475f-a561-6bc35b8a4f32",
       "seq": 5,
-      "call_id": "bd9edde2e0cf",
+      "call_id": "440a913b4bdb",
       "name": "place_order",
       "args": {
-       "confirmation_id": "conf_eebd1bdf986df009aeb73fd4"
+       "confirmation_id": "conf_4af3c4e562e25825e6f08a5f"
       }
      }
     },
     {
      "event": "tool.finished",
      "data": {
-      "turn_id": "564c8a97-c437-47d1-b134-a08171e4d799",
+      "turn_id": "89d17036-5858-475f-a561-6bc35b8a4f32",
       "seq": 6,
-      "call_id": "bd9edde2e0cf",
+      "call_id": "440a913b4bdb",
       "ok": true,
       "summary": "Placed",
-      "latency_ms": 31
+      "latency_ms": 21
      }
     },
     {
      "event": "order.updated",
      "data": {
-      "turn_id": "564c8a97-c437-47d1-b134-a08171e4d799",
+      "turn_id": "89d17036-5858-475f-a561-6bc35b8a4f32",
       "seq": 7,
       "order": {
-       "id": "ord_48a7bf5c6c040782",
+       "id": "ord_b48222e5cd28cb01",
        "status": "PLACED",
        "restaurant": {
         "id": "R017",
@@ -778,33 +797,33 @@
         "locality": "Kothrud",
         "city": "Pune"
        },
-       "placed_at": "2026-12-24T07:17:48.360946Z",
+       "placed_at": "2026-12-24T08:47:55.656596Z",
        "eta_minutes": 33,
        "minutes_remaining": 33,
        "timeline": [
         {
          "status": "PLACED",
-         "at": "2026-12-24T07:17:48.360946Z"
+         "at": "2026-12-24T08:47:55.656596Z"
         },
         {
          "status": "ACCEPTED",
-         "at": "2026-12-24T07:18:08.360946Z"
+         "at": "2026-12-24T08:48:15.656596Z"
         },
         {
          "status": "PREPARING",
-         "at": "2026-12-24T07:19:08.360946Z"
+         "at": "2026-12-24T08:49:15.656596Z"
         },
         {
          "status": "OUT_FOR_DELIVERY",
-         "at": "2026-12-24T07:19:28.360946Z"
+         "at": "2026-12-24T08:49:35.656596Z"
         },
         {
          "status": "DELIVERED",
-         "at": "2026-12-24T07:23:18.360946Z"
+         "at": "2026-12-24T08:53:25.656596Z"
         }
        ],
        "can_cancel": true,
-       "cancel_before": "2026-12-24T07:19:08.360946Z",
+       "cancel_before": "2026-12-24T08:49:15.656596Z",
        "simulation_speed": 6,
        "simulation_note": "Simulated delivery running at 6x speed: 1 real minute = 6 delivery minutes."
       }
@@ -813,9 +832,9 @@
     {
      "event": "tool.started",
      "data": {
-      "turn_id": "564c8a97-c437-47d1-b134-a08171e4d799",
+      "turn_id": "89d17036-5858-475f-a561-6bc35b8a4f32",
       "seq": 8,
-      "call_id": "daf815f01f18",
+      "call_id": "dafbd38ff95d",
       "name": "view_cart",
       "args": {}
      }
@@ -823,18 +842,18 @@
     {
      "event": "tool.finished",
      "data": {
-      "turn_id": "564c8a97-c437-47d1-b134-a08171e4d799",
+      "turn_id": "89d17036-5858-475f-a561-6bc35b8a4f32",
       "seq": 9,
-      "call_id": "daf815f01f18",
+      "call_id": "dafbd38ff95d",
       "ok": true,
       "summary": "The cart is empty",
-      "latency_ms": 5
+      "latency_ms": 3
      }
     },
     {
      "event": "cart.updated",
      "data": {
-      "turn_id": "564c8a97-c437-47d1-b134-a08171e4d799",
+      "turn_id": "89d17036-5858-475f-a561-6bc35b8a4f32",
       "seq": 10,
       "cart": {
        "cart_id": null,
@@ -858,35 +877,22 @@
     {
      "event": "text.delta",
      "data": {
-      "turn_id": "564c8a97-c437-47d1-b134-a08171e4d799",
+      "turn_id": "89d17036-5858-475f-a561-6bc35b8a4f32",
       "seq": 11,
-      "text": "Your order from Masala Kitchen 17 is placed: 2 x Kadai Paneer (Special) for ₹456, to 12, 100 Feet Road, Kothrud, Pune. About 33 minutes left right now. The delivery is simulated at 6x speed, so that is about 6 minutes for you. You can cancel until the kitchen starts."
-     }
-    },
-    {
-     "event": "suggestions",
-     "data": {
-      "turn_id": "564c8a97-c437-47d1-b134-a08171e4d799",
-      "seq": 12,
-      "chips": [
-       {
-        "label": "Where is my order?",
-        "message": "Where is my order?"
-       }
-      ]
+      "text": "Your order is placed. You can cancel it until the kitchen starts."
      }
     },
     {
      "event": "turn.finished",
      "data": {
-      "turn_id": "564c8a97-c437-47d1-b134-a08171e4d799",
-      "seq": 13,
+      "turn_id": "89d17036-5858-475f-a561-6bc35b8a4f32",
+      "seq": 12,
       "tool_calls": 3,
       "llm_calls": 0,
       "input_tokens": 0,
       "output_tokens": 0,
       "cost_usd": 0.0,
-      "latency_ms": 63,
+      "latency_ms": 46,
       "model": null
      }
     }
@@ -899,17 +905,17 @@
     {
      "event": "turn.started",
      "data": {
-      "turn_id": "7cf6c58c-6dc1-41bc-879c-aa3b59cdecdb",
+      "turn_id": "e7c5446e-362b-4ed9-b36c-4cd105940ce8",
       "seq": 1,
-      "session_id": "0ab15a62-93c5-45d5-8e77-418a59bc6a6c"
+      "session_id": "7073e347-a3aa-43ff-a81b-20c954fd2299"
      }
     },
     {
      "event": "tool.started",
      "data": {
-      "turn_id": "7cf6c58c-6dc1-41bc-879c-aa3b59cdecdb",
+      "turn_id": "e7c5446e-362b-4ed9-b36c-4cd105940ce8",
       "seq": 2,
-      "call_id": "9edd896fd349",
+      "call_id": "504c5238fe99",
       "name": "view_cart",
       "args": {}
      }
@@ -917,20 +923,20 @@
     {
      "event": "tool.finished",
      "data": {
-      "turn_id": "7cf6c58c-6dc1-41bc-879c-aa3b59cdecdb",
+      "turn_id": "e7c5446e-362b-4ed9-b36c-4cd105940ce8",
       "seq": 3,
-      "call_id": "9edd896fd349",
+      "call_id": "504c5238fe99",
       "ok": true,
       "summary": "The cart is empty",
-      "latency_ms": 15
+      "latency_ms": 12
      }
     },
     {
      "event": "tool.started",
      "data": {
-      "turn_id": "7cf6c58c-6dc1-41bc-879c-aa3b59cdecdb",
+      "turn_id": "e7c5446e-362b-4ed9-b36c-4cd105940ce8",
       "seq": 4,
-      "call_id": "b2d5e1d4a60b",
+      "call_id": "492fa55ad80f",
       "name": "track_order",
       "args": {}
      }
@@ -938,21 +944,21 @@
     {
      "event": "tool.finished",
      "data": {
-      "turn_id": "7cf6c58c-6dc1-41bc-879c-aa3b59cdecdb",
+      "turn_id": "e7c5446e-362b-4ed9-b36c-4cd105940ce8",
       "seq": 5,
-      "call_id": "b2d5e1d4a60b",
+      "call_id": "492fa55ad80f",
       "ok": true,
       "summary": "PLACED",
-      "latency_ms": 14
+      "latency_ms": 11
      }
     },
     {
      "event": "order.updated",
      "data": {
-      "turn_id": "7cf6c58c-6dc1-41bc-879c-aa3b59cdecdb",
+      "turn_id": "e7c5446e-362b-4ed9-b36c-4cd105940ce8",
       "seq": 6,
       "order": {
-       "id": "ord_48a7bf5c6c040782",
+       "id": "ord_b48222e5cd28cb01",
        "status": "PLACED",
        "restaurant": {
         "id": "R017",
@@ -981,33 +987,33 @@
         "locality": "Kothrud",
         "city": "Pune"
        },
-       "placed_at": "2026-12-24T07:17:48.360946Z",
+       "placed_at": "2026-12-24T08:47:55.656596Z",
        "eta_minutes": 33,
        "minutes_remaining": 33,
        "timeline": [
         {
          "status": "PLACED",
-         "at": "2026-12-24T07:17:48.360946Z"
+         "at": "2026-12-24T08:47:55.656596Z"
         },
         {
          "status": "ACCEPTED",
-         "at": "2026-12-24T07:18:08.360946Z"
+         "at": "2026-12-24T08:48:15.656596Z"
         },
         {
          "status": "PREPARING",
-         "at": "2026-12-24T07:19:08.360946Z"
+         "at": "2026-12-24T08:49:15.656596Z"
         },
         {
          "status": "OUT_FOR_DELIVERY",
-         "at": "2026-12-24T07:19:28.360946Z"
+         "at": "2026-12-24T08:49:35.656596Z"
         },
         {
          "status": "DELIVERED",
-         "at": "2026-12-24T07:23:18.360946Z"
+         "at": "2026-12-24T08:53:25.656596Z"
         }
        ],
        "can_cancel": true,
-       "cancel_before": "2026-12-24T07:19:08.360946Z",
+       "cancel_before": "2026-12-24T08:49:15.656596Z",
        "simulation_speed": 6,
        "simulation_note": "Simulated delivery running at 6x speed: 1 real minute = 6 delivery minutes."
       }
@@ -1016,22 +1022,22 @@
     {
      "event": "text.delta",
      "data": {
-      "turn_id": "7cf6c58c-6dc1-41bc-879c-aa3b59cdecdb",
+      "turn_id": "e7c5446e-362b-4ed9-b36c-4cd105940ce8",
       "seq": 7,
-      "text": "Your order from Masala Kitchen 17 is placed, and the restaurant will accept it soon. About 33 minutes left right now. The delivery is simulated at 6x speed, so that is about 6 minutes for you."
+      "text": "Your order from Masala Kitchen 17 is placed, and the restaurant will accept it soon."
      }
     },
     {
      "event": "turn.finished",
      "data": {
-      "turn_id": "7cf6c58c-6dc1-41bc-879c-aa3b59cdecdb",
+      "turn_id": "e7c5446e-362b-4ed9-b36c-4cd105940ce8",
       "seq": 8,
       "tool_calls": 2,
       "llm_calls": 1,
       "input_tokens": 100,
       "output_tokens": 20,
       "cost_usd": 8e-05,
-      "latency_ms": 41,
+      "latency_ms": 32,
       "model": "gemini-3.5-flash-lite"
      }
     }
@@ -1044,17 +1050,17 @@
     {
      "event": "turn.started",
      "data": {
-      "turn_id": "ce48f664-6d49-4d84-906c-0d92f5fe9443",
+      "turn_id": "6140d93d-5df1-4f2d-bf83-0a46ea2ba25d",
       "seq": 1,
-      "session_id": "0ab15a62-93c5-45d5-8e77-418a59bc6a6c"
+      "session_id": "7073e347-a3aa-43ff-a81b-20c954fd2299"
      }
     },
     {
      "event": "tool.started",
      "data": {
-      "turn_id": "ce48f664-6d49-4d84-906c-0d92f5fe9443",
+      "turn_id": "6140d93d-5df1-4f2d-bf83-0a46ea2ba25d",
       "seq": 2,
-      "call_id": "c4dc5a41c493",
+      "call_id": "47300a51fa2a",
       "name": "view_cart",
       "args": {}
      }
@@ -1062,20 +1068,20 @@
     {
      "event": "tool.finished",
      "data": {
-      "turn_id": "ce48f664-6d49-4d84-906c-0d92f5fe9443",
+      "turn_id": "6140d93d-5df1-4f2d-bf83-0a46ea2ba25d",
       "seq": 3,
-      "call_id": "c4dc5a41c493",
+      "call_id": "47300a51fa2a",
       "ok": true,
       "summary": "The cart is empty",
-      "latency_ms": 14
+      "latency_ms": 12
      }
     },
     {
      "event": "tool.started",
      "data": {
-      "turn_id": "ce48f664-6d49-4d84-906c-0d92f5fe9443",
+      "turn_id": "6140d93d-5df1-4f2d-bf83-0a46ea2ba25d",
       "seq": 4,
-      "call_id": "3be7fc904fcb",
+      "call_id": "ec0edc5f2874",
       "name": "get_menu",
       "args": {
        "restaurant_id": "R017",
@@ -1086,20 +1092,20 @@
     {
      "event": "tool.finished",
      "data": {
-      "turn_id": "ce48f664-6d49-4d84-906c-0d92f5fe9443",
+      "turn_id": "6140d93d-5df1-4f2d-bf83-0a46ea2ba25d",
       "seq": 5,
-      "call_id": "3be7fc904fcb",
+      "call_id": "ec0edc5f2874",
       "ok": true,
       "summary": "5 of 5 dishes can be ordered",
-      "latency_ms": 14
+      "latency_ms": 11
      }
     },
     {
      "event": "tool.started",
      "data": {
-      "turn_id": "ce48f664-6d49-4d84-906c-0d92f5fe9443",
+      "turn_id": "6140d93d-5df1-4f2d-bf83-0a46ea2ba25d",
       "seq": 6,
-      "call_id": "e3d0f42dd419",
+      "call_id": "1b4815ed2508",
       "name": "get_menu",
       "args": {
        "restaurant_id": "R017",
@@ -1110,18 +1116,18 @@
     {
      "event": "tool.finished",
      "data": {
-      "turn_id": "ce48f664-6d49-4d84-906c-0d92f5fe9443",
+      "turn_id": "6140d93d-5df1-4f2d-bf83-0a46ea2ba25d",
       "seq": 7,
-      "call_id": "e3d0f42dd419",
+      "call_id": "1b4815ed2508",
       "ok": true,
       "summary": "5 of 5 dishes can be ordered",
-      "latency_ms": 5
+      "latency_ms": 4
      }
     },
     {
      "event": "decision",
      "data": {
-      "turn_id": "ce48f664-6d49-4d84-906c-0d92f5fe9443",
+      "turn_id": "6140d93d-5df1-4f2d-bf83-0a46ea2ba25d",
       "seq": 8,
       "kind": "offer",
       "rule": "P7",
@@ -1131,7 +1137,7 @@
     {
      "event": "dishes",
      "data": {
-      "turn_id": "ce48f664-6d49-4d84-906c-0d92f5fe9443",
+      "turn_id": "6140d93d-5df1-4f2d-bf83-0a46ea2ba25d",
       "seq": 9,
       "restaurant": {
        "id": "R017",
@@ -1167,15 +1173,15 @@
     {
      "event": "text.delta",
      "data": {
-      "turn_id": "ce48f664-6d49-4d84-906c-0d92f5fe9443",
+      "turn_id": "6140d93d-5df1-4f2d-bf83-0a46ea2ba25d",
       "seq": 10,
-      "text": "There is paneer in Pune, but not within your limits. How about Kadai Paneer (Special) from Masala Kitchen 17 (₹228) or Paneer Butter Masala (Combo) from Masala Kitchen 17 (₹286)?"
+      "text": "There is paneer in Pune, but not within your limits. How about one of these?"
      }
     },
     {
      "event": "suggestions",
      "data": {
-      "turn_id": "ce48f664-6d49-4d84-906c-0d92f5fe9443",
+      "turn_id": "6140d93d-5df1-4f2d-bf83-0a46ea2ba25d",
       "seq": 11,
       "chips": [
        {
@@ -1192,14 +1198,14 @@
     {
      "event": "turn.finished",
      "data": {
-      "turn_id": "ce48f664-6d49-4d84-906c-0d92f5fe9443",
+      "turn_id": "6140d93d-5df1-4f2d-bf83-0a46ea2ba25d",
       "seq": 12,
       "tool_calls": 3,
       "llm_calls": 1,
       "input_tokens": 100,
       "output_tokens": 20,
       "cost_usd": 8e-05,
-      "latency_ms": 49,
+      "latency_ms": 37,
       "model": "gemini-3.5-flash-lite"
      }
     }
@@ -1207,7 +1213,7 @@
   }
  ],
  "cart": {
-  "cart_id": "b1bf6864-131c-426c-a4d5-d07bcbee4712",
+  "cart_id": "61db578e-8738-459b-a980-8799d3f0201c",
   "restaurant": {
    "id": "R017",
    "name": "Masala Kitchen 17",
@@ -1260,24 +1266,24 @@
   ]
  },
  "saved": {
-  "session_id": "0ab15a62-93c5-45d5-8e77-418a59bc6a6c",
+  "session_id": "7073e347-a3aa-43ff-a81b-20c954fd2299",
   "messages": [
    {
     "role": "user",
     "content": "paneer biryani",
-    "created_at": "2026-12-24T07:17:48.147171Z",
+    "created_at": "2026-12-24T08:47:55.482934Z",
     "trace": null
    },
    {
     "role": "assistant",
-    "content": "There is no paneer biryani available in Pune right now. How about Kadai Paneer (Special) from Masala Kitchen 17 (₹228), Paneer Butter Masala (Combo) from Masala Kitchen 17 (₹286) or Chilli Paneer (Combo) from Grill Cafe 59 (₹184)?",
-    "created_at": "2026-12-24T07:17:48.147171Z",
+    "content": "There is no paneer biryani available in Pune right now. How about one of these?",
+    "created_at": "2026-12-24T08:47:55.482934Z",
     "trace": {
      "usage": {
       "model": "gemini-3.5-flash-lite",
       "cost_usd": 8e-05,
       "llm_calls": 1,
-      "latency_ms": 202,
+      "latency_ms": 149,
       "tool_calls": 4,
       "input_tokens": 100,
       "output_tokens": 20
@@ -1287,16 +1293,16 @@
        "data": {
         "args": {},
         "name": "view_cart",
-        "call_id": "9a1f4379eec1"
+        "call_id": "5b1f46e6b680"
        },
        "event": "tool.started"
       },
       {
        "data": {
         "ok": true,
-        "call_id": "9a1f4379eec1",
+        "call_id": "5b1f46e6b680",
         "summary": "The cart is empty",
-        "latency_ms": 68
+        "latency_ms": 55
        },
        "event": "tool.finished"
       },
@@ -1307,16 +1313,16 @@
          "query": "paneer biryani"
         },
         "name": "search_restaurants",
-        "call_id": "026120f2ae52"
+        "call_id": "28489b6b386d"
        },
        "event": "tool.started"
       },
       {
        "data": {
         "ok": true,
-        "call_id": "026120f2ae52",
+        "call_id": "28489b6b386d",
         "summary": "0 of 0 matching restaurants",
-        "latency_ms": 35
+        "latency_ms": 23
        },
        "event": "tool.finished"
       },
@@ -1327,16 +1333,16 @@
          "query": "biryani"
         },
         "name": "search_restaurants",
-        "call_id": "dc88ab63814b"
+        "call_id": "9d73f2e8aac6"
        },
        "event": "tool.started"
       },
       {
        "data": {
         "ok": true,
-        "call_id": "dc88ab63814b",
+        "call_id": "9d73f2e8aac6",
         "summary": "0 of 0 matching restaurants",
-        "latency_ms": 14
+        "latency_ms": 9
        },
        "event": "tool.finished"
       },
@@ -1347,16 +1353,16 @@
          "query": "paneer"
         },
         "name": "search_restaurants",
-        "call_id": "21da6e581ba9"
+        "call_id": "85f7ef1673ca"
        },
        "event": "tool.started"
       },
       {
        "data": {
         "ok": true,
-        "call_id": "21da6e581ba9",
+        "call_id": "85f7ef1673ca",
         "summary": "9 of 9 matching restaurants",
-        "latency_ms": 22
+        "latency_ms": 12
        },
        "event": "tool.finished"
       },
@@ -1457,20 +1463,20 @@
    {
     "role": "user",
     "content": "2 Kadai Paneer (Special)",
-    "created_at": "2026-12-24T07:17:48.254081Z",
+    "created_at": "2026-12-24T08:47:55.573088Z",
     "trace": null
    },
    {
     "role": "assistant",
-    "content": "Here is your order from Masala Kitchen 17: 2 x Kadai Paneer (Special). Total ₹456, about 33 minutes, to 12, 100 Feet Road, Kothrud, Pune. Total ₹456 exceeds your budget ₹250. The menu data does not track sesame, so no dish can be confirmed free of it. So I will ask once more before I order. Shall I place it?",
-    "created_at": "2026-12-24T07:17:48.254081Z",
+    "content": "Shall I place this order?",
+    "created_at": "2026-12-24T08:47:55.573088Z",
     "trace": {
      "usage": {
       "model": "gemini-3.5-flash-lite",
       "cost_usd": 8e-05,
       "llm_calls": 1,
-      "latency_ms": 87,
-      "tool_calls": 3,
+      "latency_ms": 81,
+      "tool_calls": 4,
       "input_tokens": 100,
       "output_tokens": 20
      },
@@ -1479,16 +1485,16 @@
        "data": {
         "args": {},
         "name": "view_cart",
-        "call_id": "544099d14a93"
+        "call_id": "47d40f652807"
        },
        "event": "tool.started"
       },
       {
        "data": {
         "ok": true,
-        "call_id": "544099d14a93",
+        "call_id": "47d40f652807",
         "summary": "The cart is empty",
-        "latency_ms": 16
+        "latency_ms": 12
        },
        "event": "tool.finished"
       },
@@ -1501,16 +1507,16 @@
          "exclude_allergens": []
         },
         "name": "add_to_cart",
-        "call_id": "1b0dd7bc12be"
+        "call_id": "b733ba141e35"
        },
        "event": "tool.started"
       },
       {
        "data": {
         "ok": true,
-        "call_id": "1b0dd7bc12be",
+        "call_id": "b733ba141e35",
         "summary": "2 in the cart, ₹456",
-        "latency_ms": 29
+        "latency_ms": 21
        },
        "event": "tool.finished"
       },
@@ -1526,16 +1532,16 @@
        "data": {
         "args": {},
         "name": "preview_order",
-        "call_id": "860756077140"
+        "call_id": "f40866d1d2fc"
        },
        "event": "tool.started"
       },
       {
        "data": {
         "ok": true,
-        "call_id": "860756077140",
+        "call_id": "f40866d1d2fc",
         "summary": "₹456, 33 minutes",
-        "latency_ms": 22
+        "latency_ms": 17
        },
        "event": "tool.finished"
       },
@@ -1562,7 +1568,7 @@
           ],
           "total": 456,
           "budget": 250,
-          "cart_id": "b1bf6864-131c-426c-a4d5-d07bcbee4712",
+          "cart_id": "61db578e-8738-459b-a980-8799d3f0201c",
           "currency": "INR",
           "discount": 0,
           "subtotal": 456,
@@ -1597,7 +1603,7 @@
          },
          "stage": 1,
          "total": 456,
-         "message": "Nothing is ordered yet. Show the user this preview. Only if they say yes, call place_order with confirmation_id conf_c72b2f177f84e5739a4195b7.",
+         "message": "Nothing is ordered yet. Show the user this preview. Only if they say yes, call place_order with confirmation_id conf_09d78c0f87e540595e288f2b.",
          "reasons": [
           {
            "code": "OVER_BUDGET",
@@ -1608,11 +1614,11 @@
            "message": "The menu data does not track sesame, so no dish can be confirmed free of it."
           }
          ],
-         "expires_at": "2026-12-24T07:27:48.234222Z",
+         "expires_at": "2026-12-24T08:57:55.540201Z",
          "eta_minutes": 33,
          "payment_note": "Demo: no real payment is taken.",
          "payment_method": "pay_on_delivery",
-         "confirmation_id": "conf_c72b2f177f84e5739a4195b7",
+         "confirmation_id": "conf_09d78c0f87e540595e288f2b",
          "delivery_address": {
           "city": "Pune",
           "locality": "Kothrud",
@@ -1625,11 +1631,26 @@
       },
       {
        "data": {
+        "args": {
+         "restaurant_id": "R017"
+        },
+        "name": "get_menu",
+        "call_id": "8468d260e461"
+       },
+       "event": "tool.started"
+      },
+      {
+       "data": {
+        "ok": true,
+        "call_id": "8468d260e461",
+        "summary": "17 of 25 dishes can be ordered",
+        "latency_ms": 17
+       },
+       "event": "tool.finished"
+      },
+      {
+       "data": {
         "chips": [
-         {
-          "label": "Something cheaper",
-          "message": "Swap it for something cheaper"
-         },
          {
           "label": "Less spicy",
           "message": "Swap it for something less spicy"
@@ -1644,19 +1665,19 @@
    {
     "role": "user",
     "content": "yes",
-    "created_at": "2026-12-24T07:17:48.324824Z",
+    "created_at": "2026-12-24T08:47:55.628386Z",
     "trace": null
    },
    {
     "role": "assistant",
-    "content": "Nothing is ordered yet. Total ₹456 exceeds your budget ₹250. The menu data does not track sesame, so no dish can be confirmed free of it. Do you still want to order?",
-    "created_at": "2026-12-24T07:17:48.324824Z",
+    "content": "Nothing is ordered yet. Do you still want to order?",
+    "created_at": "2026-12-24T08:47:55.628386Z",
     "trace": {
      "usage": {
       "model": null,
       "cost_usd": 0.0,
       "llm_calls": 0,
-      "latency_ms": 47,
+      "latency_ms": 39,
       "tool_calls": 2,
       "input_tokens": 0,
       "output_tokens": 0
@@ -1666,16 +1687,16 @@
        "data": {
         "args": {},
         "name": "view_cart",
-        "call_id": "1366ae8dd286"
+        "call_id": "967589aac752"
        },
        "event": "tool.started"
       },
       {
        "data": {
         "ok": true,
-        "call_id": "1366ae8dd286",
+        "call_id": "967589aac752",
         "summary": "2 in the cart, ₹456",
-        "latency_ms": 17
+        "latency_ms": 13
        },
        "event": "tool.finished"
       },
@@ -1690,19 +1711,19 @@
       {
        "data": {
         "args": {
-         "confirmation_id": "conf_c72b2f177f84e5739a4195b7"
+         "confirmation_id": "conf_09d78c0f87e540595e288f2b"
         },
         "name": "place_order",
-        "call_id": "0097401d81b8"
+        "call_id": "d776e2ae0896"
        },
        "event": "tool.started"
       },
       {
        "data": {
         "ok": true,
-        "call_id": "0097401d81b8",
+        "call_id": "d776e2ae0896",
         "summary": "Not placed: ask once more",
-        "latency_ms": 19
+        "latency_ms": 18
        },
        "event": "tool.finished"
       },
@@ -1729,7 +1750,7 @@
           ],
           "total": 456,
           "budget": 250,
-          "cart_id": "b1bf6864-131c-426c-a4d5-d07bcbee4712",
+          "cart_id": "61db578e-8738-459b-a980-8799d3f0201c",
           "currency": "INR",
           "discount": 0,
           "subtotal": 456,
@@ -1764,7 +1785,7 @@
          },
          "stage": 2,
          "total": 456,
-         "message": "Nothing is ordered yet. Total ₹456 exceeds your budget ₹250. The menu data does not track sesame, so no dish can be confirmed free of it. Do you still want to order?",
+         "message": "Nothing is ordered yet. Do you still want to order?",
          "reasons": [
           {
            "code": "OVER_BUDGET",
@@ -1775,9 +1796,9 @@
            "message": "The menu data does not track sesame, so no dish can be confirmed free of it."
           }
          ],
-         "expires_at": "2026-12-24T07:27:48.307464Z",
+         "expires_at": "2026-12-24T08:57:55.612798Z",
          "eta_minutes": 33,
-         "confirmation_id": "conf_eebd1bdf986df009aeb73fd4",
+         "confirmation_id": "conf_4af3c4e562e25825e6f08a5f",
          "delivery_address": {
           "city": "Pune",
           "locality": "Kothrud",
@@ -1794,19 +1815,19 @@
    {
     "role": "user",
     "content": "yes",
-    "created_at": "2026-12-24T07:17:48.396165Z",
+    "created_at": "2026-12-24T08:47:55.680877Z",
     "trace": null
    },
    {
     "role": "assistant",
-    "content": "Your order from Masala Kitchen 17 is placed: 2 x Kadai Paneer (Special) for ₹456, to 12, 100 Feet Road, Kothrud, Pune. About 33 minutes left right now. The delivery is simulated at 6x speed, so that is about 6 minutes for you. You can cancel until the kitchen starts.",
-    "created_at": "2026-12-24T07:17:48.396165Z",
+    "content": "Your order is placed. You can cancel it until the kitchen starts.",
+    "created_at": "2026-12-24T08:47:55.680877Z",
     "trace": {
      "usage": {
       "model": null,
       "cost_usd": 0.0,
       "llm_calls": 0,
-      "latency_ms": 63,
+      "latency_ms": 46,
       "tool_calls": 3,
       "input_tokens": 0,
       "output_tokens": 0
@@ -1816,16 +1837,16 @@
        "data": {
         "args": {},
         "name": "view_cart",
-        "call_id": "f44b347f17eb"
+        "call_id": "8cedb282e015"
        },
        "event": "tool.started"
       },
       {
        "data": {
         "ok": true,
-        "call_id": "f44b347f17eb",
+        "call_id": "8cedb282e015",
         "summary": "2 in the cart, ₹456",
-        "latency_ms": 17
+        "latency_ms": 14
        },
        "event": "tool.finished"
       },
@@ -1840,26 +1861,26 @@
       {
        "data": {
         "args": {
-         "confirmation_id": "conf_eebd1bdf986df009aeb73fd4"
+         "confirmation_id": "conf_4af3c4e562e25825e6f08a5f"
         },
         "name": "place_order",
-        "call_id": "bd9edde2e0cf"
+        "call_id": "440a913b4bdb"
        },
        "event": "tool.started"
       },
       {
        "data": {
         "ok": true,
-        "call_id": "bd9edde2e0cf",
+        "call_id": "440a913b4bdb",
         "summary": "Placed",
-        "latency_ms": 31
+        "latency_ms": 21
        },
        "event": "tool.finished"
       },
       {
        "data": {
         "order": {
-         "id": "ord_48a7bf5c6c040782",
+         "id": "ord_b48222e5cd28cb01",
          "items": [
           {
            "name": "Kadai Paneer (Special)",
@@ -1876,27 +1897,27 @@
          "subtotal": 456,
          "timeline": [
           {
-           "at": "2026-12-24T07:17:48.360946Z",
+           "at": "2026-12-24T08:47:55.656596Z",
            "status": "PLACED"
           },
           {
-           "at": "2026-12-24T07:18:08.360946Z",
+           "at": "2026-12-24T08:48:15.656596Z",
            "status": "ACCEPTED"
           },
           {
-           "at": "2026-12-24T07:19:08.360946Z",
+           "at": "2026-12-24T08:49:15.656596Z",
            "status": "PREPARING"
           },
           {
-           "at": "2026-12-24T07:19:28.360946Z",
+           "at": "2026-12-24T08:49:35.656596Z",
            "status": "OUT_FOR_DELIVERY"
           },
           {
-           "at": "2026-12-24T07:23:18.360946Z",
+           "at": "2026-12-24T08:53:25.656596Z",
            "status": "DELIVERED"
           }
          ],
-         "placed_at": "2026-12-24T07:17:48.360946Z",
+         "placed_at": "2026-12-24T08:47:55.656596Z",
          "can_cancel": true,
          "restaurant": {
           "id": "R017",
@@ -1907,7 +1928,7 @@
          },
          "eta_minutes": 33,
          "payment_note": "Demo: no real payment is taken.",
-         "cancel_before": "2026-12-24T07:19:08.360946Z",
+         "cancel_before": "2026-12-24T08:49:15.656596Z",
          "payment_method": "pay_on_delivery",
          "simulation_note": "Simulated delivery running at 6x speed: 1 real minute = 6 delivery minutes.",
          "delivery_address": {
@@ -1925,29 +1946,18 @@
        "data": {
         "args": {},
         "name": "view_cart",
-        "call_id": "daf815f01f18"
+        "call_id": "dafbd38ff95d"
        },
        "event": "tool.started"
       },
       {
        "data": {
         "ok": true,
-        "call_id": "daf815f01f18",
+        "call_id": "dafbd38ff95d",
         "summary": "The cart is empty",
-        "latency_ms": 5
+        "latency_ms": 3
        },
        "event": "tool.finished"
-      },
-      {
-       "data": {
-        "chips": [
-         {
-          "label": "Where is my order?",
-          "message": "Where is my order?"
-         }
-        ]
-       },
-       "event": "suggestions"
       }
      ]
     }
@@ -1955,19 +1965,19 @@
    {
     "role": "user",
     "content": "Where is my order?",
-    "created_at": "2026-12-24T07:17:48.446210Z",
+    "created_at": "2026-12-24T08:47:55.718543Z",
     "trace": null
    },
    {
     "role": "assistant",
-    "content": "Your order from Masala Kitchen 17 is placed, and the restaurant will accept it soon. About 33 minutes left right now. The delivery is simulated at 6x speed, so that is about 6 minutes for you.",
-    "created_at": "2026-12-24T07:17:48.446210Z",
+    "content": "Your order from Masala Kitchen 17 is placed, and the restaurant will accept it soon.",
+    "created_at": "2026-12-24T08:47:55.718543Z",
     "trace": {
      "usage": {
       "model": "gemini-3.5-flash-lite",
       "cost_usd": 8e-05,
       "llm_calls": 1,
-      "latency_ms": 41,
+      "latency_ms": 32,
       "tool_calls": 2,
       "input_tokens": 100,
       "output_tokens": 20
@@ -1977,16 +1987,16 @@
        "data": {
         "args": {},
         "name": "view_cart",
-        "call_id": "9edd896fd349"
+        "call_id": "504c5238fe99"
        },
        "event": "tool.started"
       },
       {
        "data": {
         "ok": true,
-        "call_id": "9edd896fd349",
+        "call_id": "504c5238fe99",
         "summary": "The cart is empty",
-        "latency_ms": 15
+        "latency_ms": 12
        },
        "event": "tool.finished"
       },
@@ -1994,23 +2004,23 @@
        "data": {
         "args": {},
         "name": "track_order",
-        "call_id": "b2d5e1d4a60b"
+        "call_id": "492fa55ad80f"
        },
        "event": "tool.started"
       },
       {
        "data": {
         "ok": true,
-        "call_id": "b2d5e1d4a60b",
+        "call_id": "492fa55ad80f",
         "summary": "PLACED",
-        "latency_ms": 14
+        "latency_ms": 11
        },
        "event": "tool.finished"
       },
       {
        "data": {
         "order": {
-         "id": "ord_48a7bf5c6c040782",
+         "id": "ord_b48222e5cd28cb01",
          "items": [
           {
            "name": "Kadai Paneer (Special)",
@@ -2027,27 +2037,27 @@
          "subtotal": 456,
          "timeline": [
           {
-           "at": "2026-12-24T07:17:48.360946Z",
+           "at": "2026-12-24T08:47:55.656596Z",
            "status": "PLACED"
           },
           {
-           "at": "2026-12-24T07:18:08.360946Z",
+           "at": "2026-12-24T08:48:15.656596Z",
            "status": "ACCEPTED"
           },
           {
-           "at": "2026-12-24T07:19:08.360946Z",
+           "at": "2026-12-24T08:49:15.656596Z",
            "status": "PREPARING"
           },
           {
-           "at": "2026-12-24T07:19:28.360946Z",
+           "at": "2026-12-24T08:49:35.656596Z",
            "status": "OUT_FOR_DELIVERY"
           },
           {
-           "at": "2026-12-24T07:23:18.360946Z",
+           "at": "2026-12-24T08:53:25.656596Z",
            "status": "DELIVERED"
           }
          ],
-         "placed_at": "2026-12-24T07:17:48.360946Z",
+         "placed_at": "2026-12-24T08:47:55.656596Z",
          "can_cancel": true,
          "restaurant": {
           "id": "R017",
@@ -2058,7 +2068,7 @@
          },
          "eta_minutes": 33,
          "payment_note": "Demo: no real payment is taken.",
-         "cancel_before": "2026-12-24T07:19:08.360946Z",
+         "cancel_before": "2026-12-24T08:49:15.656596Z",
          "payment_method": "pay_on_delivery",
          "simulation_note": "Simulated delivery running at 6x speed: 1 real minute = 6 delivery minutes.",
          "delivery_address": {
@@ -2078,19 +2088,19 @@
    {
     "role": "user",
     "content": "any paneer from there under 100?",
-    "created_at": "2026-12-24T07:17:48.504465Z",
+    "created_at": "2026-12-24T08:47:55.762146Z",
     "trace": null
    },
    {
     "role": "assistant",
-    "content": "There is paneer in Pune, but not within your limits. How about Kadai Paneer (Special) from Masala Kitchen 17 (₹228) or Paneer Butter Masala (Combo) from Masala Kitchen 17 (₹286)?",
-    "created_at": "2026-12-24T07:17:48.504465Z",
+    "content": "There is paneer in Pune, but not within your limits. How about one of these?",
+    "created_at": "2026-12-24T08:47:55.762146Z",
     "trace": {
      "usage": {
       "model": "gemini-3.5-flash-lite",
       "cost_usd": 8e-05,
       "llm_calls": 1,
-      "latency_ms": 49,
+      "latency_ms": 37,
       "tool_calls": 3,
       "input_tokens": 100,
       "output_tokens": 20
@@ -2100,16 +2110,16 @@
        "data": {
         "args": {},
         "name": "view_cart",
-        "call_id": "c4dc5a41c493"
+        "call_id": "47300a51fa2a"
        },
        "event": "tool.started"
       },
       {
        "data": {
         "ok": true,
-        "call_id": "c4dc5a41c493",
+        "call_id": "47300a51fa2a",
         "summary": "The cart is empty",
-        "latency_ms": 14
+        "latency_ms": 12
        },
        "event": "tool.finished"
       },
@@ -2120,16 +2130,16 @@
          "restaurant_id": "R017"
         },
         "name": "get_menu",
-        "call_id": "3be7fc904fcb"
+        "call_id": "ec0edc5f2874"
        },
        "event": "tool.started"
       },
       {
        "data": {
         "ok": true,
-        "call_id": "3be7fc904fcb",
+        "call_id": "ec0edc5f2874",
         "summary": "5 of 5 dishes can be ordered",
-        "latency_ms": 14
+        "latency_ms": 11
        },
        "event": "tool.finished"
       },
@@ -2140,16 +2150,16 @@
          "restaurant_id": "R017"
         },
         "name": "get_menu",
-        "call_id": "e3d0f42dd419"
+        "call_id": "1b4815ed2508"
        },
        "event": "tool.started"
       },
       {
        "data": {
         "ok": true,
-        "call_id": "e3d0f42dd419",
+        "call_id": "1b4815ed2508",
         "summary": "5 of 5 dishes can be ordered",
-        "latency_ms": 5
+        "latency_ms": 4
        },
        "event": "tool.finished"
       },

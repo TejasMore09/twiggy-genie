@@ -12,8 +12,9 @@ from typing import Any
 from langgraph.graph import END, START, StateGraph
 
 from app.agent import cards, texts
-from app.agent.approval import begins_with_yes, is_no, is_yes, wants_checkout
-from app.agent.cart_steps import edit, kind_of_edit, shop, take
+from app.agent.about_step import about, dishes_meant
+from app.agent.approval import begins_with_yes, is_no, is_thanks, is_yes, wants_checkout
+from app.agent.cart_steps import edit, kind_of_edit, possible_swaps, shop, take
 from app.agent.chat_step import chat
 from app.agent.intent import (
     Action,
@@ -21,6 +22,7 @@ from app.agent.intent import (
     Line,
     Situation,
     TurnIntent,
+    asks_how_long,
     interpret,
     is_adding,
 )
@@ -87,6 +89,12 @@ async def fast_path(state: Turn, runtime: Run) -> Turn:
     has_cart = bool(state["situation"].cart)
     if pending is None and chat.about_order and not has_cart and is_yes(message):
         return LATE_YES
+    if is_thanks(message):
+        if pending and pending.waiting is Waiting.ORDER:
+            # "Okay, thanks" could mean yes. So Genie asks for a clear one.
+            return {"next": "preview", "note": texts.SAY_YES}
+        memory = remember(state, about_order=chat.about_order)
+        return {"next": "respond", "text": texts.WELCOME, "memory": memory}
     if wants_checkout(message) and has_cart:
         return {"next": "preview"}
     return {"next": "interpret"}
@@ -137,6 +145,8 @@ async def read(state: Turn, runtime: Run) -> Turn:
 async def decide(state: Turn, runtime: Run) -> Turn:
     intent, situation, chat = state["intent"], state["situation"], state["chat"]
     pending = chat.pending
+    if _spoils_the_cart(state):
+        return {"next": "preview"}
     match intent.action:
         case Action.AGREE:
             if pending and pending.waiting is not Waiting.ANSWER:
@@ -148,16 +158,27 @@ async def decide(state: Turn, runtime: Run) -> Turn:
             return {"next": "preview" if situation.cart else "chat"}
         case Action.DECLINE:
             return await _decline(runtime, pending)
+        case Action.ABOUT:
+            meant = dishes_meant(state["cart"], chat, intent)
+            return {"next": "about" if meant else "chat"}
+        case Action.VIEW_CART if not situation.cart:
+            # An empty cart is a good moment for a few ideas.
+            nothing = TurnIntent(action=Action.ORDER)
+            fresh = replace(situation, already_asked=False)
+            ideas = await consider(runtime.context.shop, nothing, fresh)
+            ideas = replace(ideas, text=f"Your cart is empty. {ideas.text}")
+            return {"next": "ask", "decision": ideas, "intent": nothing}
         case Action.VIEW_CART:
             return {"next": "respond", "text": texts.cart(state["cart"])}
         case Action.CANCEL if pending and pending.waiting is Waiting.ORDER:
             return await _decline(runtime, pending)
+        case Action.TRACK | Action.CHAT if _asks_about_the_preview(state):
+            note = texts.HOW_LONG.format(state["cart"]["eta_minutes"])
+            return {"next": "preview", "note": note}
         case Action.TRACK | Action.CANCEL:
             return {"next": "order_ops"}
         case Action.CHAT:
-            # "I'm allergic to soy" can make the cart unsafe.
-            unsafe = intent.avoid and unsafe_dishes(state["cart"], situation.avoid)
-            return {"next": "preview" if unsafe else "chat"}
+            return {"next": "chat"}
 
     offered = pending is not None and pending.waiting in (Waiting.CHOICE, Waiting.NEW_CART)
     if pending and offered and intent.action is Action.EDIT and not intent.target:
@@ -187,6 +208,32 @@ async def decide(state: Turn, runtime: Run) -> Turn:
         choice = shown[decision.target.dish_id]
         return {"next": "take", "choice": choice, "note": decision.assumption}
     return {"next": "edit", "decision": decision, "note": decision.assumption}
+
+
+def _spoils_the_cart(state: Turn) -> bool:
+    """ "Wait, I'm allergic to dairy" can make the cart unsafe, whatever a model takes it for. Then
+    Genie first asks to take the dish out. A message that says what to do instead is followed, and
+    `preview` checks the cart again."""
+    intent = state["intent"]
+    if not intent.avoid or intent.action in SAYS_WHAT_TO_DO:
+        return False
+    unsafe = [
+        Line(dish_id, name)
+        for dish_id, name, _ in unsafe_dishes(state["cart"], state["situation"].avoid)
+    ]
+    wants_other = intent.action is Action.ORDER and intent.dish is not None
+    return bool(unsafe) and not (wants_other and not matching_lines(intent.dish, unsafe))
+
+
+SAYS_WHAT_TO_DO = (Action.EDIT, Action.DECLINE, Action.TRACK, Action.CANCEL)
+
+
+def _asks_about_the_preview(state: Turn) -> bool:
+    """ "How long will it take?" is about the order that is still open, unless there is an earlier
+    one that it could be about."""
+    chat = state["chat"]
+    is_open = chat.pending is not None and chat.pending.waiting is Waiting.ORDER
+    return is_open and chat.placed is None and asks_how_long(state["message"])
 
 
 def _is_instead(state: Turn) -> bool:
@@ -240,17 +287,29 @@ async def ask(state: Turn, runtime: Run) -> Turn:
 
 
 async def respond(state: Turn, runtime: Run) -> Turn:
-    emit, text = runtime.context.emit, state["text"]
-    shown = texts.with_address(text, state["address"]) if "address" in state else text
-    await emit("text.delta", {"text": shown})
-    if chips := cards.chips(state["chat"], state["memory"], state["cart"]):
+    emit = runtime.context.emit
+    await emit("text.delta", {"text": state["text"]})
+    swaps = await possible_swaps(state, runtime)
+    if chips := cards.chips(state["memory"], state["cart"], swaps):
         await emit("suggestions", {"chips": [chip.model_dump() for chip in chips]})
-    return {"shown": shown}
+    return {}
 
 
 NEXT = {
     "fast_path": ["confirm", "take", "edit", "order_ops", "preview", "interpret", "respond"],
-    "policy": ["ask", "offer", "shop", "take", "edit", "preview", "order_ops", "chat", "respond"],
+    "policy": [
+        "ask",
+        "offer",
+        "shop",
+        "take",
+        "edit",
+        "preview",
+        "order_ops",
+        "about",
+        "chat",
+        "respond",
+    ],
+    "about": ["preview", "respond"],
     "shop": ["preview", "respond"],
     "take": ["preview", "respond"],
     "edit": ["preview", "ask", "offer", "respond"],
@@ -272,6 +331,7 @@ def build_graph() -> Any:
     graph.add_node("preview", preview)
     graph.add_node("confirm", confirm)
     graph.add_node("order_ops", order_ops)
+    graph.add_node("about", about)
     graph.add_node("chat", chat)
     graph.add_node("respond", respond)
 

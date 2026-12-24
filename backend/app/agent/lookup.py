@@ -6,13 +6,15 @@ The user's saved food rules are applied by the tools. What only the message says
 
 import math
 from collections.abc import Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import Any, Protocol
 
-from app.agent.intent import Situation, TurnIntent
+from app.agent.intent import VAGUE, Situation, TurnIntent
+from app.domain.guardrails import main_reasons
 from app.domain.menu_search import base_name, words
 from app.domain.profile_words import parse_allergens
+from app.domain.similar_dishes import similar_to
 from app.services.catalog import RestaurantMatch
 
 SPICY = 3
@@ -22,7 +24,7 @@ MAX_CHOICES = 3
 # The menu data does not say what is sweet or heavy, so these are words of its dish names.
 SWEET = frozenset("brownie chikki custard jamun rasmalai".split())
 HEAVY = frozenset("bhature biryani butter fried fry makhani manchurian mutton puri vada".split())
-MAX_SHORTER_NAMES = 5
+MAX_SHORTER_NAMES = 4
 DIET_WORDS = {"veg": "vegetarian", "jain": "Jain", "eggetarian": "free of meat and fish"}
 
 
@@ -75,6 +77,8 @@ class Findings:
     reasons: Sequence[str] = ()
     # Something close that is safe, if there is a problem.
     alternatives: Sequence[Option] = ()
+    # Nothing at all fits the price, spice or time, so the alternatives do not either.
+    beyond_limits: bool = False
     # For UNKNOWN_RESTAURANT.
     similar_names: Sequence[str] = ()
     # False if a search was cut off and could not be narrowed enough. Then nobody may say
@@ -109,8 +113,9 @@ class _Lookup:
                 )
             restaurant_id = match.restaurant.id
             if not match.restaurant.is_open:
-                return Findings(
-                    problem=Problem.CLOSED, alternatives=await self._alternatives(intent)
+                same_kind = intent.model_copy(update={"cuisine": match.restaurant.cuisine})
+                return await self._with_alternatives(
+                    Findings(problem=Problem.CLOSED), intent if intent.names_food else same_kind
                 )
         elif self._situation.cart_restaurant and not self._situation.may_replace_cart:
             # A cart holds dishes of one restaurant, so that one comes first.
@@ -130,7 +135,7 @@ class _Lookup:
             if closest:
                 return Findings(
                     problem=Problem.LIMITS,
-                    alternatives=_choices(closest, intent),
+                    alternatives=_choices(suited(closest, intent), intent),
                     complete=complete,
                 )
         if intent.diet and not reasons:
@@ -139,13 +144,12 @@ class _Lookup:
             if (await self._find(restaurant_id, any_diet))[0]:
                 reasons = [f"None of the matches is {DIET_WORDS[intent.diet]}."]
         # Before the alternatives, whose searches say nothing about the wish itself.
-        complete = self._complete
-        return Findings(
+        findings = Findings(
             problem=Problem.BLOCKED if reasons else Problem.MISSING,
             reasons=reasons,
-            alternatives=await self._alternatives(intent),
-            complete=complete,
+            complete=self._complete,
         )
+        return await self._with_alternatives(findings, intent)
 
     async def _find(
         self, restaurant_id: str | None, intent: TurnIntent
@@ -204,27 +208,41 @@ class _Lookup:
             for dish in result["dishes"]
             if fits(dish, intent, self._situation)
         ]
-        reasons = {
-            notice["message"]
+        reasons = main_reasons(
+            [
+                notice["message"]
+                for notice in dish["blocked_reasons"]
+                if notice["code"] in ("ALLERGEN_CONFLICT", "DIET_CONFLICT")
+            ]
             for dish in result["dishes"]
-            for notice in dish["blocked_reasons"]
-            if notice["code"] in ("ALLERGEN_CONFLICT", "DIET_CONFLICT")
-        }
+        )
         wanted = words(query or "")
 
         def rank(option: Option) -> tuple[int, int]:
             # "masala dosa" means Masala Dosa before Mysore Masala Dosa.
             return len(words(base_name(option.dish)) - wanted), option.price
 
-        return sorted(options, key=rank), sorted(reasons)
+        return sorted(options, key=rank), reasons
 
-    async def _alternatives(self, intent: TurnIntent) -> list[Option]:
-        """The closest safe thing in the whole city: "egg fried rice" becomes "fried rice"."""
-        for simpler in _simpler(intent):
-            options, _ = await self._search(simpler)
-            if options:
-                return _choices(options, intent)
-        return []
+    async def _with_alternatives(self, findings: Findings, intent: TurnIntent) -> Findings:
+        """Adds the closest safe thing in the whole city: "egg fried rice" becomes "fried rice".
+
+        If nothing in the city costs so little, the cheapest dishes are better than nothing."""
+        wishes = [intent]
+        if intent.has_limits:
+            wishes.append(
+                _without_limits(intent).model_copy(update={"cheaper": bool(intent.max_total)})
+            )
+        for wish in wishes:
+            for simpler in _simpler(wish):
+                options, _ = await self._search(simpler)
+                if options:
+                    return replace(
+                        findings,
+                        alternatives=_choices(suited(options, simpler), intent),
+                        beyond_limits=wish is not intent,
+                    )
+        return findings
 
 
 def _cut_off(result: Mapping[str, Any]) -> bool:
@@ -279,19 +297,33 @@ def _without_limits(intent: TurnIntent) -> TurnIntent:
 
 
 def _simpler(intent: TurnIntent) -> Iterator[TurnIntent]:
-    """The same wish with fewer words, then without the dish. Safety is never left out."""
+    """The same wish with fewer words, then something similar, then anything. What is not safe
+    for the user stays out of all of them."""
+    dish, cuisine = intent.dish, intent.cuisine
+
+    def wish(dish: str | None = None, cuisine: str | None = None) -> TurnIntent:
+        return intent.model_copy(update={"dish": dish, "cuisine": cuisine})
+
     if intent.restaurant and intent.names_food:
         yield intent
-    names = (intent.dish or "").split()
+    names = (dish or "").split()
     shorter = [
         " ".join(names[start : start + length])
         for length in range(len(names) - 1, 0, -1)
         # The last words say what a dish is, the first ones what is special about it.
         for start in range(len(names) - length, -1, -1)
     ]
-    for name in shorter[:MAX_SHORTER_NAMES]:
-        yield intent.model_copy(update={"dish": name})
-    yield intent.model_copy(update={"dish": None, "cuisine": None})
+    # The "veg" of a veg burger says nothing about the food.
+    telling = [name for name in shorter if words(name) - VAGUE]
+    for name in telling[:MAX_SHORTER_NAMES]:
+        yield wish(name, cuisine)
+    if dish and cuisine:
+        # A vegetarian who wants "something Chinese with chicken" gets something Chinese.
+        yield wish(cuisine=cuisine)
+        yield wish(dish)
+    for idea in similar_to(f"{cuisine or ''} {dish or ''}"):
+        yield wish(idea)
+    yield wish()
 
 
 def _choices(options: Iterable[Option], intent: TurnIntent) -> list[Option]:
@@ -309,6 +341,14 @@ def different_dishes(options: Iterable[Option]) -> list[Option]:
     for option in options:
         different.setdefault(base_name(option.dish), option)
     return list(different.values())[:MAX_CHOICES]
+
+
+def varied(options: Sequence[Option]) -> list[Option]:
+    """Ideas for someone who has none: other cuisines first, then other dishes."""
+    cuisines: dict[str, Option] = {}
+    for option in options:
+        cuisines.setdefault(option.cuisine, option)
+    return different_dishes([*cuisines.values(), *options])
 
 
 def suited(options: Sequence[Option], intent: TurnIntent) -> Sequence[Option]:

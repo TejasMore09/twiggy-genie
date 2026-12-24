@@ -1,6 +1,5 @@
 """What Genie says about money, orders and safety. No model writes these sentences."""
 
-import math
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
@@ -14,10 +13,15 @@ WHAT_INSTEAD = "Okay. What would you like instead?"
 SAY_YES = 'To place the order, reply "yes" or press Confirm.'
 ALREADY_PLACED = "That order is already placed, so nothing was ordered twice."
 NOTHING_ORDERED = 'Nothing in your cart is ordered yet. Say "checkout" to see the order.'
-# Texts with the address are saved like this, because a model reads them later as part of the
-# conversation. Only the user sees the real one, see `with_address`.
-ADDRESS = "your saved address"
 SPICE = ("not spicy", "mild", "medium", "spicy", "very spicy", "extremely spicy")
+# The card next to it has the dishes, the total, the time, the address and the warnings.
+SHALL_I = "Shall I place this order?"
+HOW_LONG = "It takes about {} min from the moment you order."
+PLACED = "Your order is placed. You can cancel it until the kitchen starts."
+ASK_AGAIN = "Nothing is ordered yet. Do you still want to order?"
+WELCOME = "You're welcome!"
+VEG_TYPE = {"veg": "vegetarian", "egg": "made with egg", "nonveg": "not vegetarian"}
+NO_INGREDIENTS = "The menu does not list the other ingredients."
 OLD_PREVIEW = "That preview is out of date, so nothing was ordered."
 STATUS = {
     "PLACED": "is placed, and the restaurant will accept it soon",
@@ -50,93 +54,51 @@ def cart(view: Mapping[str, Any]) -> str:
     )
 
 
-def with_address(text: str, address: Mapping[str, str]) -> str:
-    where = f"{address['address_line']}, {address['locality']}, {address['city']}"
-    return text.replace(ADDRESS, where)
-
-
 def spice_change(old: int, new: int) -> str:
     return f", which is {SPICE[new]} instead of {SPICE[old]}"
 
 
 def picked(choices: Sequence[Option]) -> str:
-    """Why this one, in numbers from the menu: what another restaurant would do better."""
+    """Why this one. The card next to it has the numbers of all of them."""
     if not choices:
         return ""
     pick, *others = choices
+    best = all(pick.place_rating >= other.place_rating for other in others)
+    distances = [option.distance_km for option in choices if option.distance_km is not None]
+    is_closest = len(distances) == len(choices) and pick.distance_km == min(distances)
+    why = [name for name, is_true in (("best rated", best), ("closest", is_closest)) if is_true]
     text = f"I picked {pick.dish} from {pick.restaurant}"
-    if pick.distance_km is None or not all(other.distance_km for other in others):
-        return f"{text}."
-    text += f", rated {pick.place_rating} and {pick.distance_km} km away."
-    for other in others:
-        better = other.place_rating - pick.place_rating
-        further = (other.distance_km or 0) - pick.distance_km
-        facts = f"{other.place_rating}, {other.distance_km} km"
-        if better > 0 and further > 0:
-            return f"{text} {other.restaurant} is rated higher but further away ({facts})."
-        if better < 0 and further < 0:
-            return f"{text} {other.restaurant} is closer but rated lower ({facts})."
-    return text
-
-
-def preview(view: Mapping[str, Any]) -> str:
-    text = (
-        f"Here is your order from {view['cart']['restaurant']['name']}: "
-        f"{dishes(view['cart']['items'])}. Total {rupees(view['total'])}, about "
-        f"{view['eta_minutes']} minutes, to {ADDRESS}."
-    )
-    warning = reasons(view["reasons"])
-    if warning:
-        warning += " So I will ask once more before I order."
-    return sentences(text, warning, "Shall I place it?")
-
-
-def reasons(notices: Iterable[Mapping[str, Any]]) -> str:
-    return " ".join(to_you(notice["message"]) for notice in notices)
-
-
-def ask_again(result: Mapping[str, Any]) -> str:
-    return f"Nothing is ordered yet. {reasons(result['reasons'])} Do you still want to order?"
+    if len({option.restaurant_id for option in choices}) > 1 and why:
+        text += f", the {' and '.join(why)} of these"
+    return f"{text}."
 
 
 def placed(result: Mapping[str, Any]) -> str:
-    order = result["order"]
-    if result["idempotent_replay"]:
-        return already_placed(order)
-    return sentences(
-        f"Your order from {order['restaurant']['name']} is placed: {dishes(order['items'])} for "
-        f"{rupees(order['total'])}, to {ADDRESS}.",
-        minutes_left(order),
-        "You can cancel until the kitchen starts.",
-    )
+    return already_placed(result["order"]) if result["idempotent_replay"] else PLACED
 
 
 def already_placed(order: Mapping[str, Any]) -> str:
     """For a "yes" or a press of the button that comes after the order."""
-    if order["status"] == "CANCELLED":
-        return order_status(order)
-    return sentences(ALREADY_PLACED, order_status(order))
-
-
-def minutes_left(order: Mapping[str, Any]) -> str:
-    """The same number as on the tracking card at this moment. The card goes on counting."""
-    minutes, speed = order["minutes_remaining"], order["simulation_speed"]
-    if not minutes:
-        return ""
-    text = f"About {_minutes(minutes)} left right now."
-    if speed > 1:
-        real = _minutes(math.ceil(minutes / speed))
-        text += f" The delivery is simulated at {speed}x speed, so that is about {real} for you."
-    return text
-
-
-def _minutes(number: int) -> str:
-    return "1 minute" if number == 1 else f"{number} minutes"
+    return order_status(order) if order["status"] == "CANCELLED" else ALREADY_PLACED
 
 
 def order_status(order: Mapping[str, Any]) -> str:
-    text = f"Your order from {order['restaurant']['name']} {STATUS[order['status']]}."
-    return sentences(text, minutes_left(order))
+    """The minutes are on the card, which goes on counting."""
+    return f"Your order from {order['restaurant']['name']} {STATUS[order['status']]}."
+
+
+def dish_facts(dish: Mapping[str, Any]) -> str:
+    kind = VEG_TYPE[dish["veg_type"]]
+    if dish["jain_friendly"]:
+        kind += " and Jain-friendly"
+    names = sorted(name.replace("_", " ") for name in dish["allergens"])
+    contains = f"contains {_and(names)}" if names else "with no allergen on its label"
+    return f"{dish['name']} is {kind}, spice {dish['spice_level']} of 5, {contains}."
+
+
+def _and(names: Sequence[str]) -> str:
+    *first, last = names
+    return f"{', '.join(first)} and {last}" if first else last
 
 
 def cannot_track_what(asked_for: Iterable[str]) -> str:

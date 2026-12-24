@@ -138,6 +138,12 @@ async def test_zero_means_no_limit_but_zero_dishes_means_none() -> None:
         ("not too spicy, fish curry", []),
         # In doubt the allergen is avoided. The other mistake could make someone ill.
         ("why is there no egg fried rice?", ["egg"]),
+        ("mujhe mungfali se allergy hai", ["mungfali"]),
+        ("jain khana bina doodh ke", ["doodh"]),
+        ("doodh ke bina, please", ["doodh"]),
+        ("anda nahi chahiye, ek biryani bhejo", ["anda"]),
+        ("anda biryani chahiye", []),
+        ("doodh wali mithai", []),
     ],
 )
 async def test_allergens_are_read_without_a_model(message: str, avoid: list[str]) -> None:
@@ -156,8 +162,8 @@ async def test_a_model_that_misses_an_allergen_does_no_harm() -> None:
 async def test_the_schema_is_small_and_plain() -> None:
     text = json.dumps(UNDERSTOOD.parameters)
     assert "$ref" not in text and "$defs" not in text and '"title"' not in text
-    # About 600 tokens. The whole call should stay well below 2,500.
-    assert len(text) < 2800
+    # About 650 tokens. The whole call should stay well below 2,500.
+    assert len(text) < 2900
     assert UNDERSTOOD.parameters["required"] == ["action"]
     assert set(UNDERSTOOD.parameters["properties"]) == set(TurnIntent.model_fields)
 
@@ -171,6 +177,8 @@ async def test_the_schema_is_small_and_plain() -> None:
         ("max 250 rupees", 250),
         ("up to 400, but less than 350 is better", 350),
         ("200 ke andar", 200),
+        ("jain khana, 400 tak", 400),
+        ("raat 8 tak bhej do", None),
         ("300 rs se kam", 300),
         ("within 30 minutes", None),
         ("within 30-40 min", None),
@@ -184,6 +192,30 @@ async def test_the_schema_is_small_and_plain() -> None:
 )
 def test_a_price_limit_is_found_without_a_model(message: str, limit: int | None) -> None:
     assert price_limit_in(message) == limit
+
+
+@pytest.mark.parametrize(
+    ("message", "said", "quantity"),
+    [
+        ("do chicken biryani bhej do", None, 2),
+        ("Do plate chicken biryani", 1, 2),
+        ("teen chicken biryani", None, 3),
+        ("ek chicken biryani", None, 1),
+        # The last "do" is "please send", and no number.
+        ("chicken biryani bhej do", None, None),
+        ("two chicken biryani", 2, 2),
+        ("what do you have, chicken biryani?", None, None),
+    ],
+)
+async def test_the_hindi_two_is_not_the_english_do(
+    message: str, said: int | None, quantity: int | None
+) -> None:
+    world = World()
+    fields = {"quantity": said} if said else {}
+    world.answers[FIRST] = [
+        says("", [understood(action="order", dish="chicken biryani", **fields)])
+    ]
+    assert (await read(world, message)).quantity == quantity
 
 
 def test_a_model_cannot_break_the_searches_with_a_sentence() -> None:
@@ -235,6 +267,10 @@ async def test_the_number_in_a_restaurants_name_is_kept(
         ("zyada spicy", {}, {"spice": "more_spicy"}),
         ("something spicy too", {"spice": "spicy"}, None),
         ("cheaper, less spicy", {}, {"cheaper": True, "spice": "less_spicy"}),
+        ("aur sasta kuch hai?", {}, {"cheaper": True}),
+        ("aur kam teekha", {}, {"spice": "less_spicy"}),
+        ("aur kuch sasta add karo", {}, None),
+        ("aur ek dosa", {"dish": "dosa"}, None),
         ("add something cheaper", {"cheaper": True}, None),
         ("and something less spicy", {"spice": "mild"}, None),
         ("something cheap", {"cheaper": True}, None),

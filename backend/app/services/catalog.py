@@ -18,7 +18,7 @@ from sqlalchemy import select
 from app.db.engine import Database
 from app.db.models import Dish, Profile, Restaurant
 from app.domain.eta import distance_km, eta_minutes, travel_minutes
-from app.domain.guardrails import EatingRules, blocks, unverified_message
+from app.domain.guardrails import EatingRules, blocks, main_reasons, unverified_message
 from app.domain.menu_search import base_name, correct_spelling, same_name, words
 from app.domain.places import Place
 from app.domain.vocabulary import City, Diet, VegType
@@ -306,12 +306,11 @@ def _within_limits(offer: Offer, data: SearchInput) -> bool:
 def _blocked_matches(blocked: list[Offer]) -> BlockedMatches | None:
     if not blocked:
         return None
-    reasons = Counter(notice.message for offer in blocked for notice in offer.not_allowed)
     names = Counter(base_name(offer.dish.name) for offer in blocked)
     return BlockedMatches(
         count=len(blocked),
         examples=[name for name, _ in names.most_common(3)],
-        reasons=[reason for reason, _ in reasons.most_common(3)],
+        reasons=main_reasons([n.message for n in offer.not_allowed] for offer in blocked)[:3],
     )
 
 

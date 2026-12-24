@@ -75,6 +75,8 @@
 :root {
   --covered: 0px;
   --bottom-edge: calc(var(--bottom-bar) + var(--covered));
+  /* Something that gets the focus scrolls to above the cart bar, and not behind it. */
+  scroll-padding-bottom: calc(var(--bottom-edge) + 5rem);
 }
 
 @theme inline {

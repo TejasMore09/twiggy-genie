@@ -51,8 +51,6 @@ class Turn(TypedDict, total=False):
     replace_cart: bool
     # A "yes" that comes after the order was placed.
     is_late_yes: bool
-    # If `text` names the address: where the order goes.
-    address: Mapping[str, str]
     # Said before the main text, such as what Genie assumed.
     note: str
     # The most the cart may cost after this request.
@@ -60,8 +58,6 @@ class Turn(TypedDict, total=False):
     next: str
     # What comes out.
     text: str
-    # What the user sees, if that is not the same: the text with the address in it.
-    shown: str
     memory: ChatState
 
 

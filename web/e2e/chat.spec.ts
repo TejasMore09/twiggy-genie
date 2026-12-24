@@ -768,6 +768,60 @@ test.describe("the cart", () => {
       await expect(page.getByRole("dialog", { name: "Your cart" })).toBeVisible();
     });
 
+    test("the bar never lies on top of the account page", async ({ page }) => {
+      await openHome(page, [], { "GET /api/cart": { body: CART } });
+      await page.getByRole("link", { name: "Account" }).tap();
+      const bar = page.getByRole("button", { name: "View cart" });
+      await expect(bar).toBeInViewport({ ratio: 1 });
+      // Next to and around the bar there is the page's own colour, and never half a heading.
+      const around = () =>
+        bar.evaluate((button) => {
+          const { top, bottom, left, right } = button.getBoundingClientRect();
+          const strip = button.closest(".sticky")!;
+          const points = [[left - 6, top + 9], [right + 6, bottom - 9], [left + 9, top - 4], [left + 9, bottom + 6]];
+          return points.every(([x, y]) => strip.contains(document.elementFromPoint(x!, y!)));
+        });
+      const color = await bar.evaluate(
+        (button) => getComputedStyle(button.closest(".sticky")!).backgroundColor,
+      );
+      expect(color).not.toBe("rgba(0, 0, 0, 0)");
+      for (const share of [0, 0.5, 1]) {
+        await page.evaluate((part) => {
+          const { scrollHeight, clientHeight } = document.documentElement;
+          window.scrollTo(0, (scrollHeight - clientHeight) * part);
+        }, share);
+        expect(await around()).toBe(true);
+      }
+      // At the end of the page, the last button stands above the bar.
+      const last = (await page.getByRole("button", { name: "Sign out" }).boundingBox())!;
+      expect(last.y + last.height).toBeLessThan((await bar.boundingBox())!.y);
+    });
+
+    test("an emptied cart suggests something, and a tap asks Genie", async ({ page }) => {
+      const { sent } = await openHome(page, ["comparison"], {
+        "GET /api/cart": { body: withQuantity(1) },
+        "POST /api/cart/items": { body: EMPTY_CART },
+      });
+      await page.getByRole("link", { name: "Account" }).tap();
+      await page.getByRole("button", { name: "View cart" }).tap();
+      const sheet = page.getByRole("dialog", { name: "Your cart" });
+      await sheet.getByRole("button", { name: `Remove ${LINE.name}` }).tap();
+      await sheet.getByRole("button", { name: "Something light under ₹300" }).tap();
+      await expect(sheet).toHaveCount(0);
+      await expect(page).toHaveURL("/");
+      await expect(bubble(page, "Something light under ₹300")).toBeVisible();
+      expect(sent()).toMatchObject([{ message: "Something light under ₹300" }]);
+    });
+
+    test("the message field asks for no passwords, cards or addresses", async ({ page }) => {
+      await openHome(page);
+      const field = page.getByLabel("Message to Genie");
+      await expect(field).toHaveAttribute("autocomplete", "off");
+      await expect(field).toHaveAttribute("inputmode", "text");
+      await expect(field).toHaveAttribute("enterkeyhint", "send");
+      await expect(field).not.toHaveAttribute("name");
+    });
+
     test("a change is said for a moment, and not again on the next page", async ({ page }) => {
       const { handlers } = await openHome(page);
       const lookAgain = () =>

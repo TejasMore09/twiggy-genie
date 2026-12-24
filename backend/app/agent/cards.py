@@ -1,6 +1,7 @@
 """What the chat shows next to Genie's text. Everything here comes from the tools."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
+from enum import StrEnum
 from typing import Any
 
 from pydantic import BaseModel
@@ -15,6 +16,11 @@ class Chip(BaseModel):
 
     label: str
     message: str
+
+
+class Swap(StrEnum):
+    CHEAPER = "cheaper"
+    LESS_SPICY = "less_spicy"
 
 
 YES, NO = "yes", "no"
@@ -53,10 +59,9 @@ async def show_options(emit: Emit, options: Sequence[Option], has_pick: bool = F
         await emit("dishes", {"restaurant": rows[0]["restaurant"], "dishes": dishes})
 
 
-def chips(before: ChatState, now: ChatState, cart: Mapping[str, Any]) -> list[Chip]:
-    """At most three. Each one is something that Genie can do next."""
-    if now.placed != before.placed:
-        return [Chip(label="Where is my order?", message="Where is my order?")]
+def chips(now: ChatState, cart: Mapping[str, Any], swaps: Collection[Swap]) -> list[Chip]:
+    """At most three. Each one is something that Genie can do next, so `swaps` are the wishes
+    that another dish of the same menu would meet."""
     if now.pending is None:
         return []
     match now.pending.waiting:
@@ -64,7 +69,7 @@ def chips(before: ChatState, now: ChatState, cart: Mapping[str, Any]) -> list[Ch
             # The card has the two buttons that matter now.
             return []
         case Waiting.ORDER:
-            return _changes(cart)
+            return _changes(cart, swaps)
         case Waiting.NEW_CART:
             return _yes_or_no("Start a new cart", "Keep my cart")
         case Waiting.REMOVE:
@@ -81,14 +86,14 @@ def _yes_or_no(yes: str, no: str) -> list[Chip]:
     return [Chip(label=yes, message=YES), Chip(label=no, message=NO)]
 
 
-def _changes(cart: Mapping[str, Any]) -> list[Chip]:
+def _changes(cart: Mapping[str, Any], swaps: Collection[Swap]) -> list[Chip]:
     """Only for a single dish. With several, Genie would have to ask which one is meant."""
     if len(cart["items"]) != 1:
         return []
     [line] = cart["items"]
-    found = [Chip(label="Something cheaper", message="Swap it for something cheaper")]
-    if line["quantity"] == 1:
-        found.insert(0, Chip(label="Make it two", message="Make it two"))
-    if line["spice_level"] > 0:
+    found = [Chip(label="Make it two", message="Make it two")] if line["quantity"] == 1 else []
+    if Swap.CHEAPER in swaps:
+        found.append(Chip(label="Something cheaper", message="Swap it for something cheaper"))
+    if Swap.LESS_SPICY in swaps:
         found.append(Chip(label="Less spicy", message="Swap it for something less spicy"))
     return found

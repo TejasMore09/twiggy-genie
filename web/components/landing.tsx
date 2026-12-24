@@ -65,7 +65,7 @@ function ExampleChat() {
         Something spicy under 300 that arrives in 30 minutes. No peanuts, I am vegetarian.
       </p>
       <div className="flex max-w-[90%] flex-col gap-3 rounded-lg rounded-bl-sm bg-muted px-4 py-3">
-        <p>Here is your order from Sweet Corner 85. Shall I place it?</p>
+        <p>I picked this from Sweet Corner 85. Shall I place this order?</p>
         <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 border-t border-foreground/15 pt-3">
           <dt>1 x Mysore Masala Dosa (Regular)</dt>
           <dd className="text-right">₹272</dd>

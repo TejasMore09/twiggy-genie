@@ -34,6 +34,7 @@ class Action(StrEnum):
     CANCEL = "cancel"
     AGREE = "agree"
     DECLINE = "decline"
+    ABOUT = "about"
     CHAT = "chat"
 
 
@@ -68,7 +69,8 @@ class TurnIntent(BaseModel):
             "'something nice'. edit: changes a dish that is in the "
             "cart or was just shown, such as 'make it two', 'remove the naan' or 'swap it'. "
             "track or cancel: an order that was already placed. agree: accepts what Genie just "
-            "asked, and changes nothing. decline: rejects it. chat: anything else."
+            "asked, and changes nothing. decline: rejects it. about: asks what is in a dish that "
+            "is in the cart or was just shown, or how spicy it is. chat: anything else."
         ),
     ]
     dish: Annotated[
@@ -119,7 +121,7 @@ class TurnIntent(BaseModel):
     target: Annotated[
         str | None,
         Field(
-            description="Only for the action edit: the words for the dish that changes, such as "
+            description="Only for edit and about: the words for the dish that is meant, such as "
             "'paneer'. Leave out if the user says only 'it' or 'that'."
         ),
     ] = None
@@ -302,10 +304,12 @@ async def interpret(turn: LlmTurn, message: str, situation: Situation) -> TurnIn
     limits = [limit for limit in (intent.max_total, price_limit_in(message)) if limit]
     if situation.cart:
         intent = compared_with_cart(intent, message)
+    intent = asking_about_food(intent, message)
     return intent.model_copy(
         update={
             "avoid": sorted(avoid),
             "max_total": min(limits, default=None),
+            "quantity": count_in_hindi(intent.dish, message) or intent.quantity,
             "restaurant": full_name(intent.restaurant, message),
         }
     )
@@ -313,7 +317,7 @@ async def interpret(turn: LlmTurn, message: str, situation: Situation) -> TurnIn
 
 _HOT = r"(?:spic(?:y|e|ed)|hot|teekh\w*|tikh\w*|mirchi?)"
 _COMPARISONS: list[tuple[str, dict[str, Any]]] = [
-    (r"\b(?:cheaper|less expensive|sasta)\b", {"cheaper": True}),
+    (r"\b(?:cheaper|less expensive|sast[aei])\b", {"cheaper": True}),
     (rf"\b(?:more|zyada|jyada) {_HOT}\b|\b(?:spicier|hotter)\b", {"spice": "more_spicy"}),
     # Last, because in "too spicy, not more spicy" the milder wish is the safe one.
     (
@@ -327,6 +331,9 @@ _ADDING = re.compile(r"\b(?:add|also|and|plus|too|with|aur|bhi)\b", re.IGNORECAS
 def is_adding(message: str) -> bool:
     """ "Add the second one" keeps what is there. "The second one" is instead of it."""
     return bool(_ADDING.search(message))
+
+
+_COMPARING = re.compile(rf"\btoo {_HOT}|\baur (?:kuch )?(?:sast[aei]|kam)\b", re.IGNORECASE)
 
 
 def compared_with_cart(intent: TurnIntent, message: str) -> TurnIntent:
@@ -346,10 +353,46 @@ def compared_with_cart(intent: TurnIntent, message: str) -> TurnIntent:
             asked["edit"] = Edit.SWAP
         return intent.model_copy(update=asked)
     is_new = intent.action is Action.ORDER and not (intent.names_food or intent.restaurant)
-    # "Too spicy" is not "a dosa too".
-    if not is_new or is_adding(re.sub(rf"\btoo {_HOT}", "", message, flags=re.IGNORECASE)):
+    # "Too spicy" is not "a dosa too", and "aur sasta" is "even cheaper".
+    if not is_new or is_adding(_COMPARING.sub("", message)):
         return intent
     return intent.model_copy(update={"action": Action.EDIT, "edit": Edit.SWAP} | asked)
+
+
+_CONTENTS = re.compile(
+    r"\bwhat(?:['\u2019]?s| is| are)? (?:all )?(?:in|inside) (?:it|this|that|these|them)\b"
+    r"|\bingredients?\b"
+    r"|\b(?:isme|ismein|is mein|usme|usmein) kya\b"
+    r"|\bkya (?:kya )?(?:hai )?(?:isme|ismein|is mein)\b",
+    re.IGNORECASE,
+)
+_RECOMMEND = re.compile(
+    r"\bwhat(?:['\u2019]?s| is| are| do you have)?\b.{0,20}\b(?:good|nice|best|popular|famous)\b"
+    r"|\b(?:recommend|suggest)\b|\bkya (?:acch?a|khau|khaun|khaye|khayein)\b"
+    r"|\bkuch (?:acch?a|batao|bata do)\b",
+    re.IGNORECASE,
+)
+
+
+_HOW_LONG = re.compile(
+    r"\bhow (?:long|fast|soon|many min\w*)\b|\bwhen (?:will|can|would)\b"
+    r"|\b(?:kitn[aie] (?:der|time|samay|min\w*)|kab tak|kab aa\w+)\b",
+    re.IGNORECASE,
+)
+
+
+def asks_how_long(message: str) -> bool:
+    return bool(_HOW_LONG.search(message))
+
+
+def asking_about_food(intent: TurnIntent, message: str) -> TurnIntent:
+    """Two questions that a model takes for something else. "What is in it?" is not about the
+    cart, and "what is good near me?" is best answered with dishes to choose from."""
+    if intent.action in (Action.VIEW_CART, Action.CHAT) and _CONTENTS.search(message):
+        return intent.model_copy(update={"action": Action.ABOUT})
+    if intent.action is Action.CHAT and not intent.has_signal and _RECOMMEND.search(message):
+        return TurnIntent(action=Action.ORDER)
+    return intent
 
 
 def full_name(restaurant: str | None, message: str) -> str | None:
@@ -358,6 +401,19 @@ def full_name(restaurant: str | None, message: str) -> str | None:
         return None
     match = re.search(rf"\b{re.escape(restaurant)}\s+\d+\b", message, re.IGNORECASE)
     return match[0] if match else restaurant
+
+
+_HINDI_NUMBERS = {"ek": 1, "do": 2, "teen": 3, "char": 4, "chaar": 4, "paanch": 5, "panch": 5}
+
+
+def count_in_hindi(dish: str | None, message: str) -> int | None:
+    """The 2 of "do chicken biryani". A model can take this "do" for the English word."""
+    if not dish:
+        return None
+    first = re.escape(dish.split()[0])
+    numbers = "|".join(_HINDI_NUMBERS)
+    match = re.search(rf"\b({numbers})\s+(?:plate\s+)?{first}\b", message, re.IGNORECASE)
+    return _HINDI_NUMBERS[match[1].casefold()] if match else None
 
 
 _ALLERGEN = "|".join(
@@ -373,6 +429,8 @@ _AVOIDED = re.compile(
     rf"\b(?:no|not?\s+any|without(?:\s+any)?|avoid(?:ing)?|allergic\s+to|allergy\s+to|skip|"
     rf"free\s+of|free\s+from)\s+({_LIST})\b"
     rf"|\b({_LIST})(?:\s+|-)(?:free|allergy|allergies|intolerant|intolerance)\b"
+    # "Doodh se allergy hai", "anda nahi", "bina doodh ke".
+    rf"|\b({_LIST})\s+(?:se\s+allergy|ke\s+bina|nahi|nahin|mat)\b|\bbina\s+({_LIST})\b"
 )
 
 
@@ -382,12 +440,15 @@ _PRICE_LIMIT = re.compile(
     # "Within 30 minutes" and "up to 4 people" are not about money.
     r"(\d[\d,]*)\b(?!\s*(?:-\s*)?(?:min|hour|hr|km|people|person|friend|dish|item|\d))"
     rf"|\b(\d[\d,]*)\s*{_RUPEES}(?:ke\s+andar|se\s+kam)\b"
+    # "400 tak" is a price, and "8 tak" is a time.
+    rf"|\b(\d[\d,]{{2,}})\s*{_RUPEES}tak\b"
 )
 
 
 def price_limit_in(message: str) -> int | None:
     """The price in "under 300" or "300 ke andar"."""
-    found = [match[1] or match[2] for match in _PRICE_LIMIT.finditer(message.casefold())]
+    matches = _PRICE_LIMIT.finditer(message.casefold())
+    found = [next(number for number in match.groups() if number) for match in matches]
     limits = [int(number.replace(",", "")) for number in found]
     return min((limit for limit in limits if limit), default=None)
 
@@ -396,5 +457,6 @@ def allergens_in(message: str) -> list[str]:
     """The allergens a message clearly says to leave out: "no peanuts", "soy allergy"."""
     found: list[str] = []
     for match in _AVOIDED.finditer(message.casefold()):
-        found += re.findall(rf"\b(?:{_ALLERGEN})\b", match[1] or match[2])
+        named = next(group for group in match.groups() if group)
+        found += re.findall(rf"\b(?:{_ALLERGEN})\b", named)
     return found

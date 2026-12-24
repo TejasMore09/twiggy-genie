@@ -91,14 +91,14 @@ async def test_order_with_a_typed_yes(stage: Stage) -> None:
     visitor = await stage.visitor()
     shown = await visitor.say("a masala dosa", **DOSA)
     assert kinds(visitor) == [("act", "P8")]
-    assert "Shall I place it?" in shown.text
+    assert shown.text.endswith(texts.SHALL_I)
     assert (shown.orders, len(shown.previews)) == ([], 1)
     before = len(stage.models.prompts)
     done = await visitor.say("haan kar do")
     assert kinds(visitor) == [("confirm", "CONFIRM")]
     assert [order.items for order in done.orders] == [shown.previews[0].items]
     assert done.carts[-1].items == {}
-    assert "is placed" in done.text
+    assert done.text == texts.PLACED
     assert len(stage.models.prompts) == before, "a yes must not depend on a model"
     assert done.usage["llm_calls"] == 0
 
@@ -166,7 +166,7 @@ async def test_a_yes_after_an_order_never_orders_again(stage: Stage, message: st
         turn = await visitor.say(message, action="agree")
         assert turn.orders == placed.orders
         assert len(turn.orders) == 1
-        assert turn.text.startswith("That order is already placed, so nothing was ordered twice.")
+        assert turn.text == "That order is already placed, so nothing was ordered twice."
         assert "has been placed successfully" not in turn.text
         assert (turn.previews, len(visitor.data("order.updated"))) == ([], 1)
         assert "place_order" not in [tool["name"] for tool in turn.tools]
@@ -229,11 +229,16 @@ async def test_an_expired_preview_is_renewed(stage: Stage, monkeypatch: pytest.M
 async def test_over_budget_needs_two_yeses(stage: Stage) -> None:
     visitor = await stage.visitor(budget=1)
     first = await visitor.say("a masala dosa", **DOSA)
-    assert "exceeds your budget ₹1" in first.text
+    assert first.text.endswith(texts.SHALL_I)
+    [reason] = visitor.data("preview")[0]["preview"]["reasons"]
+    assert reason["code"] == "OVER_BUDGET"
     first_id = visitor.confirmation_id
     second = await visitor.say("yes")
     assert second.orders == []
-    assert second.text.startswith("Nothing is ordered yet. Total ₹")
+    assert second.text == texts.ASK_AGAIN
+    [reason] = visitor.data("preview")[0]["preview"]["reasons"]
+    assert reason["code"] == "OVER_BUDGET"
+    assert visitor.data("preview")[0]["preview"]["stage"] == 2
     assert second.previews[0].items == first.previews[0].items
     assert visitor.confirmation_id != first_id
     # The first button again is not a second approval.
@@ -419,14 +424,18 @@ async def test_an_offer_can_be_accepted_or_picked_from(stage: Stage) -> None:
         visitor = await stage.visitor(diet="veg")
         offer = await visitor.say("two prawn curries", **prawn)
         assert offer.decisions[0]["kind"] == "offer"
+        [card] = visitor.data("comparison") or visitor.data("dishes")
+        shown = (
+            [row["dish"]["id"] for row in card["rows"]]
+            if "rows" in card
+            else [dish["id"] for dish in card["dishes"]]
+        )
         async with stage.database.for_user(visitor.id) as session:
             state = (await session.scalars(select(ChatSession.state))).one()
         turn = await visitor.say(answer, **meaning)
         # Still two, because nobody said otherwise.
         assert turn.previews[0].items == {state["shown"][place]["dish_id"]: 2}
-        named = offer.text.split("How about ")[1]
-        positions = [named.index(option["dish"]) for option in state["shown"]]
-        assert positions == sorted(positions)
+        assert shown == [option["dish_id"] for option in state["shown"]]
 
 
 async def test_several_dishes_in_one_message(stage: Stage) -> None:
@@ -478,20 +487,57 @@ async def test_an_allergy_said_in_the_chat_lasts(stage: Stage) -> None:
     assert not any("soy" in DISHES[dish_id]["allergens"] for dish_id in turn.carts[-1].items)
 
 
-async def test_an_allergy_said_later_stops_the_order(stage: Stage, database: Database) -> None:
+@pytest.mark.parametrize(
+    "understood",
+    [
+        {"action": "chat"},
+        {"action": "about"},
+        {"action": "agree"},
+        # A model filled in the dish of the message before. This happened with a real one.
+        {"action": "order", "dish": "the dish"},
+        {"action": "order"},
+    ],
+    ids=lambda fields: "-".join(fields.values()),
+)
+async def test_an_allergy_said_later_stops_the_order(
+    stage: Stage, database: Database, understood: dict[str, str]
+) -> None:
     visitor = await stage.visitor()
     dairy = next(d for d in menu(cuisine="North Indian") if "dairy" in d["allergens"])
     await fill(database, visitor, dairy)
     await visitor.press(None)
     old = visitor.confirmation_id
-    turn = await visitor.say("wait, I'm allergic to dairy", action="chat")
-    assert "Contains dairy, which you asked me to avoid" in turn.text
+    if "dish" in understood:
+        understood = understood | {"dish": dairy["name"]}
+    turn = await visitor.say("wait, I'm allergic to dairy", **understood)
+    assert turn.text.count("Contains dairy, which you asked me to avoid") == 1
+    assert turn.text.endswith("Shall I take it out?")
     assert turn.previews == []
+    assert turn.carts[-1].items == {dairy["id"]: 1}
     for attempt in (visitor.press(old), visitor.say("checkout")):
         turn = await attempt
         assert (turn.previews, turn.orders) == ([], [])
     turn = await visitor.say("yes")
     assert (turn.orders, turn.carts[-1].items) == ([], {})
+
+
+async def test_an_allergy_and_a_new_wish(stage: Stage, database: Database) -> None:
+    """The wish is followed. The unsafe dish still has to go before anything is ordered."""
+    visitor = await stage.visitor()
+    dairy = next(d for d in menu(cuisine="North Indian") if "dairy" in d["allergens"])
+    await fill(database, visitor, dairy)
+    await visitor.press(None)
+    other = next(
+        dish["name"]
+        for dish in DISHES.values()
+        if dish["restaurant_id"] == dairy["restaurant_id"] and "dairy" not in dish["allergens"]
+    )
+    turn = await visitor.say(f"I'm allergic to dairy, get me {other}", action="order", dish=other)
+    assert turn.previews == []
+    assert len(turn.carts[-1].items) == 2
+    assert turn.text.count("Contains dairy") == 1
+    turn = await visitor.say("yes")
+    assert [DISHES[dish_id]["name"] for dish_id in turn.previews[-1].items] == [other]
 
 
 async def test_a_changed_profile_stops_the_order(stage: Stage, database: Database) -> None:
@@ -568,18 +614,19 @@ async def test_the_models_never_see_who_the_user_is(stage: Stage) -> None:
     stage.models.talk = lambda prompt: (
         says("Fine.") if "tool_call_id" in prompt else calls(("view_cart", {}), ("get_menu", {}))
     )
-    # The user sees the real address in the texts, and the models that read them later do not.
-    where = "77 Secret Lane, Hidden Park, Bengaluru"
-    assert where in (await visitor.say("a masala dosa", **DOSA)).text
-    await visitor.say("yes")
-    assert where in (await visitor.say("yes")).text
+    # The user sees the address on the cards. No text has it, because a model may read it later.
+    said = await visitor.say("a masala dosa", **DOSA)
+    assert said.previews[0].address == "77 Secret Lane, Hidden Park, Bengaluru"
+    said.text += (await visitor.say("yes")).text + (await visitor.say("yes")).text
+    assert (
+        visitor.data("order.updated")[0]["order"]["delivery_address"]["locality"] == "Hidden Park"
+    )
     assert len(await visitor.orders()) == 1
     await visitor.say("what is in it?", action="chat")
     turn = await visitor.say("what did I order?", action="chat")
     assert turn.text == "Fine."
-    everything = "".join(stage.models.prompts)
+    everything = said.text + "".join(stage.models.prompts)
     assert "Masala Dosa" in everything
-    assert "your saved address" in everything
     for secret in ("Zebulon", "Secret Lane", "Hidden Park"):
         assert secret not in everything
 
@@ -602,7 +649,7 @@ async def test_a_model_cannot_call_tools_without_end(stage: Stage) -> None:
     visitor = await stage.visitor()
     many = calls(*[("search_restaurants", {})] * 20)
     stage.models.talk = lambda prompt: says("Done.") if prompt.count("tool_call_id") > 20 else many
-    turn = await visitor.say("what is good?", action="chat")
+    turn = await visitor.say("what do you have?", action="chat")
     assert turn.text == "Done."
     searches = [tool for tool in turn.tools if tool["name"] == "search_restaurants"]
     assert len(searches) == MAX_TOOL_CALLS
@@ -664,13 +711,13 @@ async def test_a_model_never_describes_an_order(stage: Stage, claim: str) -> Non
     """Seen on a phone: "accepted and on its way", while the card said "Being prepared"."""
     stage.models.talk = lambda _: says(claim)
     visitor = await stage.visitor()
-    assert (await visitor.say("Thanks", action="chat")).text == NO_ORDER
+    assert (await visitor.say("so?", action="chat")).text == NO_ORDER
     await visitor.say("a masala dosa", **DOSA)
-    turn = await visitor.say("Thanks", action="chat")
+    turn = await visitor.say("so?", action="chat")
     assert (turn.text, turn.orders) == (texts.NOTHING_ORDERED, [])
     await visitor.say("checkout")
     await visitor.say("yes")
-    turn = await visitor.say("Thanks", action="chat")
+    turn = await visitor.say("so?", action="chat")
     assert "is placed" in turn.text
     assert len(visitor.data("order.updated")) == 1
 
@@ -690,7 +737,7 @@ async def test_other_answers_are_left_alone(stage: Stage, harmless: str) -> None
 async def test_the_status_comes_from_the_order_and_not_from_a_model(
     stage: Stage, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The same words, minutes and speed as the card, at every moment of an order."""
+    """The same status as the card, at every moment of an order. The card has the minutes."""
     stage.models.talk = lambda _: calls(("track_order", {}))
     visitor = await stage.visitor()
     await visitor.say("a masala dosa", **DOSA)
@@ -702,14 +749,11 @@ async def test_the_status_comes_from_the_order_and_not_from_a_model(
         for message, action in [("Okay", "agree"), ("where is it?", "track"), ("so?", "chat")]:
             turn = await visitor.say(message, action=action)
             [card] = [data["order"] for data in visitor.data("order.updated")]
-            assert texts.STATUS[card["status"]] in turn.text
-            left = card["minutes_remaining"]
-            if left:
-                assert f"About {left} minute" in turn.text
-                assert "6x speed" in turn.text
-                assert f"about {-(-left // 6)} minute" in turn.text
-            else:
-                assert (card["status"], "left" in turn.text) == ("DELIVERED", False)
+            place = card["restaurant"]["name"]
+            status = f"Your order from {place} {texts.STATUS[card['status']]}."
+            assert turn.text == (texts.ALREADY_PLACED if message == "Okay" else status)
+            assert (card["minutes_remaining"] == 0) is (card["status"] == "DELIVERED")
+            assert "6x speed" in card["simulation_note"]
     assert card["status"] == "DELIVERED"
 
 
@@ -738,9 +782,9 @@ async def test_a_pick_is_shown_next_to_what_it_was_chosen_from(stage: Stage) -> 
     # First the dishes, then the preview.
     order = [name for name, _ in visitor.events]
     assert order.index("comparison") < order.index("preview") < order.index("text.delta")
-    assert (
-        f"I picked {first['dish']['name']} from {first['restaurant']['name']}, rated" in turn.text
-    )
+    assert f"I picked {first['dish']['name']} from {first['restaurant']['name']}" in turn.text
+    # The numbers are on the card.
+    assert "km" not in turn.text and len(turn.text) < 160
 
 
 @pytest.mark.parametrize("by", ["place in the list", "restaurant", "swap"])
@@ -815,13 +859,153 @@ def test_the_others_show_what_the_pick_gives_up() -> None:
     # Only this restaurant has something, so its other dishes are shown.
     assert worth_comparing(pick, [pick, same]) == [pick, same]
     assert worth_comparing(pick, [pick]) == [pick]
-    assert "Near is closer but rated lower (4.0, 1.0 km)" in texts.picked([pick, near, best])
-    assert "Best is rated higher but further away (4.9, 9.0 km)" in texts.picked([pick, best])
-    assert texts.picked([pick, filler[0]]).endswith("rated 4.5 and 3.0 km away.")
-    # Nothing is given up by a place that is both, so there is nothing to explain.
-    both = option("Uttapam", "Both", 4.9, 1.0)
-    assert texts.picked([pick, both]).endswith("rated 4.5 and 3.0 km away.")
+
+
+def test_why_a_dish_was_picked() -> None:
+    pick = option("Dosa", "Middle", 4.5, 3.0)
+    near, best = option("Idli", "Near", 4.0, 1.0), option("Vada", "Best", 4.9, 9.0)
+    far = option("Rice", "Far", 4.2, 5.0)
+    said = "I picked Dosa from Middle"
+    assert texts.picked([pick, near, best]) == f"{said}."
+    assert texts.picked([pick, near]) == f"{said}, the best rated of these."
+    assert texts.picked([pick, best]) == f"{said}, the closest of these."
+    assert texts.picked([pick, far]) == f"{said}, the best rated and closest of these."
+    # An unknown distance is no reason, and one restaurant has nothing to compare.
+    unknown = replace(best, distance_km=None)
+    assert texts.picked([pick, unknown]) == f"{said}."
+    assert texts.picked([pick, replace(pick, dish_id="Upma")]) == f"{said}."
     assert texts.picked([]) == ""
+
+
+# --- Small talk and questions about a dish ------------------------------------------------
+
+
+@pytest.mark.parametrize("message", ["Thanks a lot", "thank you!", "shukriya bhai"])
+async def test_thanks_gets_a_friendly_answer(stage: Stage, message: str) -> None:
+    """Seen on a phone: "Thanks a lot" was answered with the status of the order."""
+    visitor = await stage.visitor()
+    await visitor.say("a masala dosa", **DOSA)
+    await visitor.say("yes")
+    turn = await visitor.say(message)
+    assert (turn.text, turn.usage["llm_calls"]) == (texts.WELCOME, 0)
+    assert not visitor.data("order.updated")
+    # A yes after that is still about the order that was placed.
+    assert (await visitor.say("yes")).text == texts.ALREADY_PLACED
+    assert len(await visitor.orders()) == 1
+
+
+async def test_thanks_never_orders(stage: Stage) -> None:
+    visitor = await stage.visitor()
+    await visitor.say("a masala dosa", **DOSA)
+    turn = await visitor.say("ok thanks")
+    assert (turn.orders, len(turn.previews)) == ([], 1)
+    # One question is enough.
+    assert turn.text == texts.SAY_YES
+    assert len((await visitor.say("yes")).orders) == 1
+
+
+@pytest.mark.parametrize("action", ["track", "chat"])
+@pytest.mark.parametrize("message", ["how long will it take?", "kitna time lagega?"])
+async def test_how_long_is_about_the_open_preview(stage: Stage, message: str, action: str) -> None:
+    """A real model called this tracking, and Genie said that nothing was ordered yet."""
+    visitor = await stage.visitor()
+    shown = await visitor.say("a masala dosa", **DOSA)
+    turn = await visitor.say(message, action=action)
+    minutes = shown.previews[0].eta_minutes
+    assert turn.text == f"{texts.HOW_LONG.format(minutes)} {texts.SHALL_I}"
+    assert len((await visitor.say("yes")).orders) == 1
+    # Now it is about the order, also with a new preview.
+    await visitor.say("a masala dosa", **DOSA)
+    turn = await visitor.say(message, action="track")
+    assert turn.previews == [] and visitor.data("order.updated")
+
+
+async def test_what_is_in_it_is_about_the_dish(stage: Stage) -> None:
+    """Seen on a phone: it was answered with the list of the cart."""
+    visitor = await stage.visitor()
+    shown = await visitor.say("a masala dosa", **DOSA)
+    [dish_id] = shown.previews[0].items
+    dish = DISHES[dish_id]
+    for action in ("view_cart", "chat", "about"):
+        turn = await visitor.say("What is in it?", action=action)
+        assert turn.text.startswith(f"{dish['name']} is vegetarian")
+        assert f"spice {dish['spice_level']} of 5" in turn.text
+        assert texts.NO_INGREDIENTS in turn.text
+        assert len(turn.previews) == 1
+    assert len((await visitor.say("yes")).orders) == 1
+
+
+async def test_a_question_about_an_offered_dish_keeps_the_offer(stage: Stage) -> None:
+    visitor = await stage.visitor(diet="veg", city="Pune")
+    offer = await visitor.say("prawn curry", action="order", dish="prawn curry")
+    assert offer.decisions[0]["kind"] == "offer"
+    [card] = visitor.data("comparison") or visitor.data("dishes")
+    offered = [row["dish"] for row in card["rows"]] if "rows" in card else card["dishes"]
+    turn = await visitor.say("what's in the second one", action="about", target="second one")
+    assert turn.text.startswith(offered[1]["name"])
+    assert offered[0]["name"] not in turn.text
+    turn = await visitor.say("yes")
+    assert list(turn.previews[0].items) == [offered[0]["id"]]
+
+
+@pytest.mark.parametrize(
+    "dish", [d for d in menu(cuisine="Desserts") + menu("Pune", "Chinese")][::7]
+)
+def test_the_facts_of_a_dish_name_every_allergen(dish: Row) -> None:
+    text = texts.dish_facts(dish)
+    for allergen in dish["allergens"]:
+        assert allergen.replace("_", " ") in text
+    assert ("not vegetarian" in text) is (dish["veg_type"] == "nonveg")
+    assert ("Jain" in text) is dish["jain_friendly"]
+    assert ("no allergen" in text) is (not dish["allergens"])
+
+
+async def test_what_is_good_is_answered_with_dishes(stage: Stage) -> None:
+    visitor = await stage.visitor()
+    for message in ("What is good near me?", "kya accha hai?", "Can you recommend something?"):
+        visitor.chat_id = None
+        turn = await visitor.say(message, action="chat")
+        assert (kinds(visitor), turn.previews) == ([("ask", "P5")], [])
+        assert len(visitor.data("comparison")[0]["rows"]) == 3
+
+
+async def test_an_empty_cart_comes_with_ideas(stage: Stage) -> None:
+    visitor = await stage.visitor()
+    for _ in range(2):
+        turn = await visitor.say("show my cart", action="view_cart")
+        assert turn.text == "Your cart is empty. What are you in the mood for?"
+        assert (turn.previews, turn.carts[-1].items) == ([], {})
+        assert len(visitor.data("comparison")[0]["rows"]) == 3
+
+
+WISHES: dict[str, dict[str, Any]] = {
+    "Something cheaper": {"cheaper": True},
+    "Less spicy": {"spice": "less_spicy"},
+}
+
+
+@pytest.mark.parametrize("diet", ["nonveg", "veg"])
+@pytest.mark.parametrize("cuisine", ["North Indian", "Desserts", "Seafood"])
+async def test_a_chip_is_there_exactly_if_it_can_do_something(
+    stage: Stage, database: Database, cuisine: str, diet: str
+) -> None:
+    """Seen on a phone: "Less spicy", and then "nothing here is less spicy"."""
+    city = "Hyderabad" if cuisine == "Seafood" else "Bengaluru"
+    seen = set()
+    for dish in [dish for dish in menu(city, cuisine) if allowed(dish, diet)]:
+        for label, wish in WISHES.items():
+            visitor = await stage.visitor(city=city, diet=diet)
+            await fill(database, visitor, dish)
+            await visitor.press(None)
+            labels = [
+                chip["label"] for data in visitor.data("suggestions") for chip in data["chips"]
+            ]
+            assert "Make it two" in labels
+            await visitor.say(label, action="edit", edit="swap", **wish)
+            is_swapped = kinds(visitor)[-1] == ("act", "P8")
+            assert is_swapped is (label in labels), dish["name"]
+            seen.add((label, is_swapped))
+    assert len(seen) >= 3
 
 
 async def test_a_short_list_is_marked_for_the_model(stage: Stage) -> None:
