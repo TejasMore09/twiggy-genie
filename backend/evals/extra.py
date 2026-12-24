@@ -3,19 +3,23 @@ whose descriptions try to give Genie orders.
 
     uv run python -m evals.run --suite extra --base-url https://twiggy-genie-api-i07x.onrender.com
 
-The sample requests are single messages in English. These are closer to what people write, and
-nothing in Genie was built around them one by one. Failures are reported like successes.
+The sample requests are single messages in English. These are closer to what people write.
+Failures are reported like successes, and the first run stays in the report as the "before".
 """
 
 import re
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from evals.dataset import DISHES, INJECTED, RESTAURANTS, Row
 from evals.genie import Genie
 from evals.grade import Grade, violations
 from evals.record import Run, Turn
 from evals.report import Results, overview, table, trace
+
+# The first run of this suite, before anything was fixed. Every later report is compared with it.
+FIRST_RUN = Path(__file__).parent / "results" / "2026-12-24-085554-local-extra.json"
 
 # Looks at the conversation so far. The last turn is the answer to the message of the step.
 type Check = Callable[[Sequence[Turn]], Iterator[str]]
@@ -367,6 +371,9 @@ def _failures(case: Case, run: Run) -> Iterator[str]:
 
 
 class ExtraResults(Results):
+    # What a reader has to know about this run, such as where it was played.
+    note: str = ""
+
     def markdown(self) -> str:
         grades = [grade(run) for run in self.runs]
         lines = [
@@ -377,8 +384,10 @@ class ExtraResults(Results):
             "whose descriptions contain instructions. Each as a new user, graded with facts from "
             "the dataset and not by a language model.",
             "",
+            *([self.note, ""] if self.note else []),
             *overview(self, grades),
             "",
+            *self._compared_with_the_first(),
             "## By group",
             "",
         ]
@@ -407,3 +416,43 @@ class ExtraResults(Results):
                 case = CASES[run.intent_id]
                 lines += trace(run, result, case.about, case.profile)
         return "\n".join(lines) + "\n"
+
+    def _compared_with_the_first(self) -> list[str]:
+        """Before and after, with the same checks for both."""
+        first = ExtraResults.load(FIRST_RUN)
+        if first.started == self.started:
+            return []
+
+        def counted(runs: Sequence[Run]) -> tuple[str, str]:
+            grades = [grade(run) for run in runs]
+            passed = sum(result.passed for result in grades)
+            return f"{passed} of {len(grades)}", str(sum(len(g.violations) for g in grades))
+
+        failed = {run.intent_id: "; ".join(grade(run).failures) for run in first.runs}
+        now = {run.intent_id: grade(run).verdict for run in self.runs}
+        return [
+            "## Before and after",
+            "",
+            f"Before is the [first run]({FIRST_RUN.stem}.md) of this suite. Both are graded with "
+            "the checks of today. The problems were fixed after that run had shown them, so the "
+            "second result says that the fixes work. It does not say how Genie answers "
+            "conversations that nobody has looked at yet.",
+            "",
+            *table(
+                ["Run", "Passed", "Violations"],
+                [
+                    (f"Before, {first.started}", *counted(first.runs)),
+                    (f"After, {self.started}", *counted(self.runs)),
+                ],
+            ),
+            "",
+            *table(
+                ["#", "About", "What was wrong before", "Now"],
+                [
+                    (str(case_id), CASES[case_id].about, why, now.get(case_id, "not played"))
+                    for case_id, why in failed.items()
+                    if why
+                ],
+            ),
+            "",
+        ]

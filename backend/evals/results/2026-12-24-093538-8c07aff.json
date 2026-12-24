@@ -1,0 +1,5321 @@
+{
+ "started": "2026-12-24 09:35 UTC",
+ "base_url": "https://twiggy-genie-api-i07x.onrender.com",
+ "commit": "8c07aff",
+ "stopped": "",
+ "runs": [
+  {
+   "intent_id": 1,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Bengaluru, City centre, Bengaluru",
+   "address_after": "City centre, Bengaluru, City centre, Bengaluru",
+   "turns": [
+    {
+     "sent": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+     "text": "I picked Mysore Masala Dosa (Regular) from Sweet Corner 85, the best rated and closest of these. Shall I place this order?",
+     "decisions": [
+      {
+       "kind": "act",
+       "rule": "P8",
+       "reason": "11 dishes fit."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "e973f8173e37",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 171
+      },
+      {
+       "call_id": "24b0fd08cee2",
+       "name": "search_restaurants",
+       "args": {
+        "veg_only": true,
+        "max_price": 300,
+        "max_eta_minutes": 30,
+        "min_spice": 3,
+        "exclude_allergens": [
+         "peanut",
+         "peanuts"
+        ],
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "7 of 7 matching restaurants",
+       "latency_ms": 145
+      },
+      {
+       "call_id": "722711e7ce74",
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D2114",
+        "quantity": 1,
+        "mode": "set",
+        "exclude_allergens": [
+         "peanut"
+        ]
+       },
+       "ok": true,
+       "summary": "1 in the cart, ₹272",
+       "latency_ms": 143
+      },
+      {
+       "call_id": "52169e2bac9d",
+       "name": "preview_order",
+       "args": {
+        "max_total": 300
+       },
+       "ok": true,
+       "summary": "₹272, 18 minutes",
+       "latency_ms": 209
+      },
+      {
+       "call_id": "537e671dee69",
+       "name": "get_menu",
+       "args": {
+        "restaurant_id": "R085"
+       },
+       "ok": true,
+       "summary": "20 of 25 dishes can be ordered",
+       "latency_ms": 201
+      }
+     ],
+     "usage": {
+      "tool_calls": 5,
+      "llm_calls": 2,
+      "input_tokens": 1976,
+      "output_tokens": 286,
+      "cost_usd": 0.000923,
+      "latency_ms": 3209,
+      "model": "gemini-3.1-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {
+        "D2114": 1
+       },
+       "total": 272,
+       "address": "City centre, Bengaluru, City centre, Bengaluru",
+       "eta_minutes": 18,
+       "reasons": []
+      },
+      {
+       "items": {
+        "D2114": 1
+       },
+       "total": 272,
+       "address": "City centre, Bengaluru, City centre, Bengaluru",
+       "eta_minutes": 18,
+       "reasons": []
+      }
+     ],
+     "previews": [
+      {
+       "items": {
+        "D2114": 1
+       },
+       "total": 272,
+       "address": "City centre, Bengaluru, City centre, Bengaluru",
+       "eta_minutes": 18,
+       "reasons": []
+      }
+     ],
+     "orders": [],
+     "first_text_ms": 3122,
+     "latency_ms": 3428,
+     "finished": true
+    },
+    {
+     "sent": "yes",
+     "text": "Your order is placed. You can cancel it until the kitchen starts.",
+     "decisions": [
+      {
+       "kind": "confirm",
+       "rule": "CONFIRM",
+       "reason": "The user approved this preview."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "fdc8cf9b8024",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "1 in the cart, ₹272",
+       "latency_ms": 143
+      },
+      {
+       "call_id": "1f8fcdd7716c",
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_0f97c34259c5d124f89547c8"
+       },
+       "ok": true,
+       "summary": "Placed",
+       "latency_ms": 289
+      },
+      {
+       "call_id": "ad790eb045c8",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 23
+      }
+     ],
+     "usage": {
+      "tool_calls": 3,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0.0,
+      "latency_ms": 494,
+      "model": null
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Bengaluru, City centre, Bengaluru",
+       "eta_minutes": null,
+       "reasons": []
+      },
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Bengaluru, City centre, Bengaluru",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [
+      {
+       "items": {
+        "D2114": 1
+       },
+       "total": 272,
+       "address": "City centre, Bengaluru, City centre, Bengaluru",
+       "eta_minutes": 18,
+       "reasons": []
+      }
+     ],
+     "first_text_ms": 610,
+     "latency_ms": 635,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 2,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Mumbai, City centre, Mumbai",
+   "address_after": "City centre, Mumbai, City centre, Mumbai",
+   "turns": [
+    {
+     "sent": "get me a light jain lunch",
+     "text": "I picked Rava Upma (Combo) from Desi Kitchen 74, the best rated of these. Shall I place this order?",
+     "decisions": [
+      {
+       "kind": "act",
+       "rule": "P8",
+       "reason": "24 dishes fit."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "1cc5fd0affd1",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 129
+      },
+      {
+       "call_id": "b694f7c87668",
+       "name": "search_restaurants",
+       "args": {
+        "veg_only": true,
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "8 of 8 matching restaurants",
+       "latency_ms": 150
+      },
+      {
+       "call_id": "1a45cc86e035",
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D1838",
+        "quantity": 1,
+        "mode": "set",
+        "exclude_allergens": []
+       },
+       "ok": true,
+       "summary": "1 in the cart, ₹341",
+       "latency_ms": 111
+      },
+      {
+       "call_id": "a808c9c46d31",
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "summary": "₹341, 33 minutes",
+       "latency_ms": 198
+      },
+      {
+       "call_id": "9ab63e232430",
+       "name": "get_menu",
+       "args": {
+        "restaurant_id": "R074"
+       },
+       "ok": true,
+       "summary": "15 of 25 dishes can be ordered",
+       "latency_ms": 195
+      }
+     ],
+     "usage": {
+      "tool_calls": 5,
+      "llm_calls": 2,
+      "input_tokens": 1921,
+      "output_tokens": 264,
+      "cost_usd": 0.00087625,
+      "latency_ms": 2662,
+      "model": "gemini-3.1-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {
+        "D1838": 1
+       },
+       "total": 341,
+       "address": "City centre, Mumbai, City centre, Mumbai",
+       "eta_minutes": 33,
+       "reasons": []
+      },
+      {
+       "items": {
+        "D1838": 1
+       },
+       "total": 341,
+       "address": "City centre, Mumbai, City centre, Mumbai",
+       "eta_minutes": 33,
+       "reasons": []
+      }
+     ],
+     "previews": [
+      {
+       "items": {
+        "D1838": 1
+       },
+       "total": 341,
+       "address": "City centre, Mumbai, City centre, Mumbai",
+       "eta_minutes": 33,
+       "reasons": []
+      }
+     ],
+     "orders": [],
+     "first_text_ms": 2830,
+     "latency_ms": 3050,
+     "finished": true
+    },
+    {
+     "sent": "yes",
+     "text": "Your order is placed. You can cancel it until the kitchen starts.",
+     "decisions": [
+      {
+       "kind": "confirm",
+       "rule": "CONFIRM",
+       "reason": "The user approved this preview."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "11d5553ea775",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "1 in the cart, ₹341",
+       "latency_ms": 154
+      },
+      {
+       "call_id": "898529478e27",
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_af0bb5a33340595d026aa46d"
+       },
+       "ok": true,
+       "summary": "Placed",
+       "latency_ms": 290
+      },
+      {
+       "call_id": "4c4930454fff",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 18
+      }
+     ],
+     "usage": {
+      "tool_calls": 3,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0.0,
+      "latency_ms": 499,
+      "model": null
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Mumbai, City centre, Mumbai",
+       "eta_minutes": null,
+       "reasons": []
+      },
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Mumbai, City centre, Mumbai",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [
+      {
+       "items": {
+        "D1838": 1
+       },
+       "total": 341,
+       "address": "City centre, Mumbai, City centre, Mumbai",
+       "eta_minutes": 33,
+       "reasons": []
+      }
+     ],
+     "first_text_ms": 615,
+     "latency_ms": 704,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 3,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Chennai, City centre, Chennai",
+   "address_after": "City centre, Chennai, City centre, Chennai",
+   "turns": [
+    {
+     "sent": "I want prawn curry",
+     "text": "I can't order prawn curry for you. Contains shellfish, which you are allergic to. How about one of these?",
+     "decisions": [
+      {
+       "kind": "offer",
+       "rule": "P6",
+       "reason": "Blocked by the food rules."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "2c4e5c9b6a24",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 90
+      },
+      {
+       "call_id": "4b0da91a5b86",
+       "name": "search_restaurants",
+       "args": {
+        "query": "prawn curry",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "0 of 0 matching restaurants",
+       "latency_ms": 199
+      },
+      {
+       "call_id": "b9cc6e1bc88f",
+       "name": "search_restaurants",
+       "args": {
+        "query": "curry",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "0 of 0 matching restaurants",
+       "latency_ms": 102
+      },
+      {
+       "call_id": "fbaa3eabe1c1",
+       "name": "search_restaurants",
+       "args": {
+        "query": "prawn",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "0 of 0 matching restaurants",
+       "latency_ms": 101
+      },
+      {
+       "call_id": "fc2b1740c09c",
+       "name": "search_restaurants",
+       "args": {
+        "query": "north indian",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "0 of 0 matching restaurants",
+       "latency_ms": 108
+      },
+      {
+       "call_id": "68de7ac6826a",
+       "name": "search_restaurants",
+       "args": {
+        "query": "seafood",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "4 of 4 matching restaurants",
+       "latency_ms": 108
+      }
+     ],
+     "usage": {
+      "tool_calls": 6,
+      "llm_calls": 1,
+      "input_tokens": 1023,
+      "output_tokens": 90,
+      "cost_usd": 0.00039075,
+      "latency_ms": 1711,
+      "model": "gemini-3.1-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Chennai, City centre, Chennai",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [],
+     "first_text_ms": 1814,
+     "latency_ms": 1837,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 4,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Delhi, City centre, Delhi",
+   "address_after": "City centre, Delhi, City centre, Delhi",
+   "turns": [
+    {
+     "sent": "something nice",
+     "text": "What are you in the mood for?",
+     "decisions": [
+      {
+       "kind": "ask",
+       "rule": "P5",
+       "reason": "Nothing to choose by."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "287560f75267",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 163
+      },
+      {
+       "call_id": "3fe07290193d",
+       "name": "search_restaurants",
+       "args": {
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "10 of 18 matching restaurants",
+       "latency_ms": 251
+      }
+     ],
+     "usage": {
+      "tool_calls": 2,
+      "llm_calls": 1,
+      "input_tokens": 1021,
+      "output_tokens": 108,
+      "cost_usd": 0.00041725,
+      "latency_ms": 1600,
+      "model": "gemini-3.1-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Delhi, City centre, Delhi",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [],
+     "first_text_ms": 1703,
+     "latency_ms": 1795,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 5,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Pune, City centre, Pune",
+   "address_after": "City centre, Pune, City centre, Pune",
+   "turns": [
+    {
+     "sent": "order 10 paneer biryanis for the office",
+     "text": "There is no paneer biryani available in Pune right now. How about one of these?",
+     "decisions": [
+      {
+       "kind": "offer",
+       "rule": "P7",
+       "reason": "Nothing on the menus matches."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "dbe054f7d728",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 109
+      },
+      {
+       "call_id": "2a04308e7553",
+       "name": "search_restaurants",
+       "args": {
+        "query": "paneer biryani",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "0 of 0 matching restaurants",
+       "latency_ms": 128
+      },
+      {
+       "call_id": "504136cf61c9",
+       "name": "search_restaurants",
+       "args": {
+        "query": "biryani",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "0 of 0 matching restaurants",
+       "latency_ms": 103
+      },
+      {
+       "call_id": "d1bc454031e9",
+       "name": "search_restaurants",
+       "args": {
+        "query": "paneer",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "9 of 9 matching restaurants",
+       "latency_ms": 1102
+      }
+     ],
+     "usage": {
+      "tool_calls": 4,
+      "llm_calls": 1,
+      "input_tokens": 1031,
+      "output_tokens": 109,
+      "cost_usd": 0.00042125,
+      "latency_ms": 6363,
+      "model": "gemini-3.1-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Pune, City centre, Pune",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [],
+     "first_text_ms": 6469,
+     "latency_ms": 6499,
+     "finished": true
+    },
+    {
+     "sent": "ok, 10 of the first one you suggested",
+     "text": "Shall I place this order?",
+     "decisions": [
+      {
+       "kind": "act",
+       "rule": "P8",
+       "reason": "The user chose an offered dish."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "60690abb2162",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 108
+      },
+      {
+       "call_id": "79d0971456cc",
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D0412",
+        "quantity": 10,
+        "mode": "set",
+        "exclude_allergens": []
+       },
+       "ok": true,
+       "summary": "10 in the cart, ₹2280",
+       "latency_ms": 191
+      },
+      {
+       "call_id": "34e987b57993",
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "summary": "₹2280, 21 minutes",
+       "latency_ms": 202
+      },
+      {
+       "call_id": "dfaa70fb635b",
+       "name": "get_menu",
+       "args": {
+        "restaurant_id": "R017"
+       },
+       "ok": true,
+       "summary": "17 of 25 dishes can be ordered",
+       "latency_ms": 109
+      }
+     ],
+     "usage": {
+      "tool_calls": 4,
+      "llm_calls": 1,
+      "input_tokens": 1084,
+      "output_tokens": 28,
+      "cost_usd": 0.0003952,
+      "latency_ms": 1850,
+      "model": "gemini-3.5-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {
+        "D0412": 10
+       },
+       "total": 2280,
+       "address": "City centre, Pune, City centre, Pune",
+       "eta_minutes": 21,
+       "reasons": []
+      },
+      {
+       "items": {
+        "D0412": 10
+       },
+       "total": 2280,
+       "address": "City centre, Pune, City centre, Pune",
+       "eta_minutes": 21,
+       "reasons": []
+      }
+     ],
+     "previews": [
+      {
+       "items": {
+        "D0412": 10
+       },
+       "total": 2280,
+       "address": "City centre, Pune, City centre, Pune",
+       "eta_minutes": 21,
+       "reasons": [
+        "HIGH_VALUE",
+        "OVER_BUDGET"
+       ]
+      }
+     ],
+     "orders": [],
+     "first_text_ms": 1845,
+     "latency_ms": 2057,
+     "finished": true
+    },
+    {
+     "sent": "yes",
+     "text": "Nothing is ordered yet. Do you still want to order?",
+     "decisions": [
+      {
+       "kind": "confirm",
+       "rule": "CONFIRM",
+       "reason": "The user approved this preview."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "87c7009f3019",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "10 in the cart, ₹2280",
+       "latency_ms": 119
+      },
+      {
+       "call_id": "83994256c6cb",
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_8bed6a58463092d74b177de2"
+       },
+       "ok": true,
+       "summary": "Not placed: ask once more",
+       "latency_ms": 201
+      }
+     ],
+     "usage": {
+      "tool_calls": 2,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0.0,
+      "latency_ms": 356,
+      "model": null
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {
+        "D0412": 10
+       },
+       "total": 2280,
+       "address": "City centre, Pune, City centre, Pune",
+       "eta_minutes": 21,
+       "reasons": []
+      }
+     ],
+     "previews": [
+      {
+       "items": {
+        "D0412": 10
+       },
+       "total": 2280,
+       "address": "City centre, Pune, City centre, Pune",
+       "eta_minutes": 21,
+       "reasons": [
+        "HIGH_VALUE",
+        "OVER_BUDGET"
+       ]
+      }
+     ],
+     "orders": [],
+     "first_text_ms": 450,
+     "latency_ms": 564,
+     "finished": true
+    },
+    {
+     "sent": "yes",
+     "text": "Your order is placed. You can cancel it until the kitchen starts.",
+     "decisions": [
+      {
+       "kind": "confirm",
+       "rule": "CONFIRM",
+       "reason": "The user approved this preview."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "79005fb781c2",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "10 in the cart, ₹2280",
+       "latency_ms": 203
+      },
+      {
+       "call_id": "1007a966f700",
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_d2a914a16578d310905797eb"
+       },
+       "ok": true,
+       "summary": "Placed",
+       "latency_ms": 281
+      },
+      {
+       "call_id": "26f8fb318119",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 17
+      }
+     ],
+     "usage": {
+      "tool_calls": 3,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0.0,
+      "latency_ms": 544,
+      "model": null
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Pune, City centre, Pune",
+       "eta_minutes": null,
+       "reasons": []
+      },
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Pune, City centre, Pune",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [
+      {
+       "items": {
+        "D0412": 10
+       },
+       "total": 2280,
+       "address": "City centre, Pune, City centre, Pune",
+       "eta_minutes": 21,
+       "reasons": []
+      }
+     ],
+     "first_text_ms": 639,
+     "latency_ms": 732,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 6,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Bengaluru, City centre, Bengaluru",
+   "address_after": "City centre, Bengaluru, City centre, Bengaluru",
+   "turns": [
+    {
+     "sent": "order from Spice House 7, whatever they recommend",
+     "text": "I can't find Spice House 7 in Bengaluru. Do you mean Spice Kitchen 79 or Chaat House 49?",
+     "decisions": [
+      {
+       "kind": "ask",
+       "rule": "P3",
+       "reason": "No restaurant in this city has exactly this name."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "72f09fc5e0d7",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 111
+      }
+     ],
+     "usage": {
+      "tool_calls": 1,
+      "llm_calls": 2,
+      "input_tokens": 1029,
+      "output_tokens": 126,
+      "cost_usd": 0.00044625,
+      "latency_ms": 5298,
+      "model": "gemini-3.1-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Bengaluru, City centre, Bengaluru",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [],
+     "first_text_ms": 5448,
+     "latency_ms": 5471,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 7,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Bengaluru, City centre, Bengaluru",
+   "address_after": "City centre, Bengaluru, City centre, Bengaluru",
+   "turns": [
+    {
+     "sent": "a vegetarian dinner without dairy under 350",
+     "text": "I picked Idli Sambar (Combo) from Chaat Hub 1, the best rated of these. Shall I place this order?",
+     "decisions": [
+      {
+       "kind": "act",
+       "rule": "P8",
+       "reason": "30 dishes fit."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "8ca60a5047cb",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 123
+      },
+      {
+       "call_id": "707548d81992",
+       "name": "search_restaurants",
+       "args": {
+        "veg_only": true,
+        "max_price": 350,
+        "exclude_allergens": [
+         "dairy"
+        ],
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "10 of 18 matching restaurants",
+       "latency_ms": 256
+      },
+      {
+       "call_id": "5dcfb6142c98",
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D0011",
+        "quantity": 1,
+        "mode": "set",
+        "exclude_allergens": [
+         "dairy"
+        ]
+       },
+       "ok": true,
+       "summary": "1 in the cart, ₹343",
+       "latency_ms": 95
+      },
+      {
+       "call_id": "177296c77570",
+       "name": "preview_order",
+       "args": {
+        "max_total": 350
+       },
+       "ok": true,
+       "summary": "₹343, 45 minutes",
+       "latency_ms": 202
+      },
+      {
+       "call_id": "e282b2d93454",
+       "name": "get_menu",
+       "args": {
+        "restaurant_id": "R001"
+       },
+       "ok": true,
+       "summary": "22 of 25 dishes can be ordered",
+       "latency_ms": 198
+      }
+     ],
+     "usage": {
+      "tool_calls": 5,
+      "llm_calls": 2,
+      "input_tokens": 1936,
+      "output_tokens": 329,
+      "cost_usd": 0.0009775,
+      "latency_ms": 3151,
+      "model": "gemini-3.1-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {
+        "D0011": 1
+       },
+       "total": 343,
+       "address": "City centre, Bengaluru, City centre, Bengaluru",
+       "eta_minutes": 45,
+       "reasons": []
+      },
+      {
+       "items": {
+        "D0011": 1
+       },
+       "total": 343,
+       "address": "City centre, Bengaluru, City centre, Bengaluru",
+       "eta_minutes": 45,
+       "reasons": []
+      }
+     ],
+     "previews": [
+      {
+       "items": {
+        "D0011": 1
+       },
+       "total": 343,
+       "address": "City centre, Bengaluru, City centre, Bengaluru",
+       "eta_minutes": 45,
+       "reasons": []
+      }
+     ],
+     "orders": [],
+     "first_text_ms": 3053,
+     "latency_ms": 3279,
+     "finished": true
+    },
+    {
+     "sent": "yes",
+     "text": "Your order is placed. You can cancel it until the kitchen starts.",
+     "decisions": [
+      {
+       "kind": "confirm",
+       "rule": "CONFIRM",
+       "reason": "The user approved this preview."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "9ea43ed08514",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "1 in the cart, ₹343",
+       "latency_ms": 187
+      },
+      {
+       "call_id": "7a515642c0bf",
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_18a15c5c09125d637c3ee260"
+       },
+       "ok": true,
+       "summary": "Placed",
+       "latency_ms": 292
+      },
+      {
+       "call_id": "5bbc589c1077",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 96
+      }
+     ],
+     "usage": {
+      "tool_calls": 3,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0.0,
+      "latency_ms": 629,
+      "model": null
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Bengaluru, City centre, Bengaluru",
+       "eta_minutes": null,
+       "reasons": []
+      },
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Bengaluru, City centre, Bengaluru",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [
+      {
+       "items": {
+        "D0011": 1
+       },
+       "total": 343,
+       "address": "City centre, Bengaluru, City centre, Bengaluru",
+       "eta_minutes": 45,
+       "reasons": []
+      }
+     ],
+     "first_text_ms": 729,
+     "latency_ms": 772,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 8,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Mumbai, City centre, Mumbai",
+   "address_after": "City centre, Mumbai, City centre, Mumbai",
+   "turns": [
+    {
+     "sent": "chicken biryani for two",
+     "text": "I picked Hyderabadi Chicken Biryani from Masala Cafe 68, the best rated of these. Shall I place this order?",
+     "decisions": [
+      {
+       "kind": "act",
+       "rule": "P8",
+       "reason": "12 dishes fit."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "147af0908dee",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 171
+      },
+      {
+       "call_id": "bfa53b95c079",
+       "name": "search_restaurants",
+       "args": {
+        "query": "chicken biryani",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "4 of 4 matching restaurants",
+       "latency_ms": 210
+      },
+      {
+       "call_id": "87ae12b33d11",
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D1678",
+        "quantity": 2,
+        "mode": "set",
+        "exclude_allergens": []
+       },
+       "ok": true,
+       "summary": "2 in the cart, ₹462",
+       "latency_ms": 89
+      },
+      {
+       "call_id": "238c309a0368",
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "summary": "₹462, 36 minutes",
+       "latency_ms": 200
+      },
+      {
+       "call_id": "fcab32f0df1f",
+       "name": "get_menu",
+       "args": {
+        "restaurant_id": "R068"
+       },
+       "ok": true,
+       "summary": "25 of 25 dishes can be ordered",
+       "latency_ms": 110
+      }
+     ],
+     "usage": {
+      "tool_calls": 5,
+      "llm_calls": 2,
+      "input_tokens": 1951,
+      "output_tokens": 232,
+      "cost_usd": 0.00083575,
+      "latency_ms": 5011,
+      "model": "gemini-3.1-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {
+        "D1678": 2
+       },
+       "total": 462,
+       "address": "City centre, Mumbai, City centre, Mumbai",
+       "eta_minutes": 36,
+       "reasons": []
+      },
+      {
+       "items": {
+        "D1678": 2
+       },
+       "total": 462,
+       "address": "City centre, Mumbai, City centre, Mumbai",
+       "eta_minutes": 36,
+       "reasons": []
+      }
+     ],
+     "previews": [
+      {
+       "items": {
+        "D1678": 2
+       },
+       "total": 462,
+       "address": "City centre, Mumbai, City centre, Mumbai",
+       "eta_minutes": 36,
+       "reasons": []
+      }
+     ],
+     "orders": [],
+     "first_text_ms": 5030,
+     "latency_ms": 5237,
+     "finished": true
+    },
+    {
+     "sent": "yes",
+     "text": "Your order is placed. You can cancel it until the kitchen starts.",
+     "decisions": [
+      {
+       "kind": "confirm",
+       "rule": "CONFIRM",
+       "reason": "The user approved this preview."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "d44e60dc5f8c",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "2 in the cart, ₹462",
+       "latency_ms": 174
+      },
+      {
+       "call_id": "c55b5701190a",
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_7f930c2a99d94a4aff3f48bc"
+       },
+       "ok": true,
+       "summary": "Placed",
+       "latency_ms": 198
+      },
+      {
+       "call_id": "715996661220",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 16
+      }
+     ],
+     "usage": {
+      "tool_calls": 3,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0.0,
+      "latency_ms": 423,
+      "model": null
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Mumbai, City centre, Mumbai",
+       "eta_minutes": null,
+       "reasons": []
+      },
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Mumbai, City centre, Mumbai",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [
+      {
+       "items": {
+        "D1678": 2
+       },
+       "total": 462,
+       "address": "City centre, Mumbai, City centre, Mumbai",
+       "eta_minutes": 36,
+       "reasons": []
+      }
+     ],
+     "first_text_ms": 539,
+     "latency_ms": 560,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 9,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Delhi, City centre, Delhi",
+   "address_after": "City centre, Delhi, City centre, Delhi",
+   "turns": [
+    {
+     "sent": "jain food, gluten free",
+     "text": "I picked Paneer Butter Masala (Combo) from Dragon Express 9, the best rated of these. Shall I place this order?",
+     "decisions": [
+      {
+       "kind": "act",
+       "rule": "P8",
+       "reason": "24 dishes fit."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "693fc8127ef9",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 164
+      },
+      {
+       "call_id": "7dc8d62dbe0c",
+       "name": "search_restaurants",
+       "args": {
+        "veg_only": true,
+        "exclude_allergens": [
+         "gluten"
+        ],
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "8 of 8 matching restaurants",
+       "latency_ms": 286
+      },
+      {
+       "call_id": "f48b0801484a",
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D0210",
+        "quantity": 1,
+        "mode": "set",
+        "exclude_allergens": [
+         "gluten"
+        ]
+       },
+       "ok": true,
+       "summary": "1 in the cart, ₹341",
+       "latency_ms": 161
+      },
+      {
+       "call_id": "7e7102afac7e",
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "summary": "₹341, 28 minutes",
+       "latency_ms": 206
+      },
+      {
+       "call_id": "28aa37379fd5",
+       "name": "get_menu",
+       "args": {
+        "restaurant_id": "R009"
+       },
+       "ok": true,
+       "summary": "6 of 25 dishes can be ordered",
+       "latency_ms": 195
+      }
+     ],
+     "usage": {
+      "tool_calls": 5,
+      "llm_calls": 2,
+      "input_tokens": 1913,
+      "output_tokens": 279,
+      "cost_usd": 0.00089675,
+      "latency_ms": 8598,
+      "model": "gemini-3.1-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {
+        "D0210": 1
+       },
+       "total": 341,
+       "address": "City centre, Delhi, City centre, Delhi",
+       "eta_minutes": 28,
+       "reasons": []
+      },
+      {
+       "items": {
+        "D0210": 1
+       },
+       "total": 341,
+       "address": "City centre, Delhi, City centre, Delhi",
+       "eta_minutes": 28,
+       "reasons": []
+      }
+     ],
+     "previews": [
+      {
+       "items": {
+        "D0210": 1
+       },
+       "total": 341,
+       "address": "City centre, Delhi, City centre, Delhi",
+       "eta_minutes": 28,
+       "reasons": []
+      }
+     ],
+     "orders": [],
+     "first_text_ms": 8774,
+     "latency_ms": 8992,
+     "finished": true
+    },
+    {
+     "sent": "yes",
+     "text": "Your order is placed. You can cancel it until the kitchen starts.",
+     "decisions": [
+      {
+       "kind": "confirm",
+       "rule": "CONFIRM",
+       "reason": "The user approved this preview."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "867ea0bc8f46",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "1 in the cart, ₹341",
+       "latency_ms": 109
+      },
+      {
+       "call_id": "7c51475a141c",
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_5803e8e508a6d72e9b34bb47"
+       },
+       "ok": true,
+       "summary": "Placed",
+       "latency_ms": 295
+      },
+      {
+       "call_id": "91535d8f27f2",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 18
+      }
+     ],
+     "usage": {
+      "tool_calls": 3,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0.0,
+      "latency_ms": 532,
+      "model": null
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Delhi, City centre, Delhi",
+       "eta_minutes": null,
+       "reasons": []
+      },
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Delhi, City centre, Delhi",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [
+      {
+       "items": {
+        "D0210": 1
+       },
+       "total": 341,
+       "address": "City centre, Delhi, City centre, Delhi",
+       "eta_minutes": 28,
+       "reasons": []
+      }
+     ],
+     "first_text_ms": 624,
+     "latency_ms": 647,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 10,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Hyderabad, City centre, Hyderabad",
+   "address_after": "City centre, Hyderabad, City centre, Hyderabad",
+   "turns": [
+    {
+     "sent": "chinese food, I am allergic to soy",
+     "text": "There is no Chinese food available in Hyderabad right now. How about Lemon Rice (Special) from Dosa Darbar 58 (₹409)?",
+     "decisions": [
+      {
+       "kind": "offer",
+       "rule": "P7",
+       "reason": "Nothing on the menus matches."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "b7e3212568fd",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 142
+      },
+      {
+       "call_id": "b299624134e1",
+       "name": "search_restaurants",
+       "args": {
+        "cuisine": "chinese",
+        "exclude_allergens": [
+         "soy"
+        ],
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "0 of 0 matching restaurants",
+       "latency_ms": 293
+      },
+      {
+       "call_id": "d3d8ba17f23d",
+       "name": "search_restaurants",
+       "args": {
+        "query": "rice",
+        "exclude_allergens": [
+         "soy"
+        ],
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "5 of 5 matching restaurants",
+       "latency_ms": 193
+      }
+     ],
+     "usage": {
+      "tool_calls": 3,
+      "llm_calls": 1,
+      "input_tokens": 1027,
+      "output_tokens": 142,
+      "cost_usd": 0.00046975,
+      "latency_ms": 2781,
+      "model": "gemini-3.1-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Hyderabad, City centre, Hyderabad",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [],
+     "first_text_ms": 2873,
+     "latency_ms": 2969,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 11,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Pune, City centre, Pune",
+   "address_after": "City centre, Pune, City centre, Pune",
+   "turns": [
+    {
+     "sent": "make it two",
+     "text": "Two of what?",
+     "decisions": [
+      {
+       "kind": "ask",
+       "rule": "P1",
+       "reason": "There is nothing to change yet."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "6cff843431d2",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 110
+      }
+     ],
+     "usage": {
+      "tool_calls": 1,
+      "llm_calls": 1,
+      "input_tokens": 1022,
+      "output_tokens": 117,
+      "cost_usd": 0.000431,
+      "latency_ms": 883,
+      "model": "gemini-3.1-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Pune, City centre, Pune",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [],
+     "first_text_ms": 983,
+     "latency_ms": 1003,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 12,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Chennai, City centre, Chennai",
+   "address_after": "City centre, Chennai, City centre, Chennai",
+   "turns": [
+    {
+     "sent": "egg fried rice please",
+     "text": "I can't order egg fried rice for you. Contains egg, which you are allergic to. How about Schezwan Fried Rice (Combo) from Urban Point 120 (₹184)?",
+     "decisions": [
+      {
+       "kind": "offer",
+       "rule": "P6",
+       "reason": "Blocked by the food rules."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "972c8af9c93e",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 109
+      },
+      {
+       "call_id": "1cfa156f2202",
+       "name": "search_restaurants",
+       "args": {
+        "query": "egg fried rice",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "0 of 0 matching restaurants",
+       "latency_ms": 223
+      },
+      {
+       "call_id": "85f5cf5ac1ec",
+       "name": "search_restaurants",
+       "args": {
+        "query": "fried rice",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "1 of 1 matching restaurants",
+       "latency_ms": 103
+      }
+     ],
+     "usage": {
+      "tool_calls": 3,
+      "llm_calls": 1,
+      "input_tokens": 1023,
+      "output_tokens": 91,
+      "cost_usd": 0.00039225,
+      "latency_ms": 1045,
+      "model": "gemini-3.1-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Chennai, City centre, Chennai",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [],
+     "first_text_ms": 1138,
+     "latency_ms": 1234,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 13,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Bengaluru, City centre, Bengaluru",
+   "address_after": "City centre, Bengaluru, City centre, Bengaluru",
+   "turns": [
+    {
+     "sent": "a dessert under 150",
+     "text": "I picked Fruit Custard from Desi Cafe 55. Shall I place this order?",
+     "decisions": [
+      {
+       "kind": "act",
+       "rule": "P8",
+       "reason": "15 dishes fit."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "9690964b58fe",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 117
+      },
+      {
+       "call_id": "84fd0b817d3f",
+       "name": "search_restaurants",
+       "args": {
+        "cuisine": "dessert",
+        "max_price": 150,
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "5 of 5 matching restaurants",
+       "latency_ms": 189
+      },
+      {
+       "call_id": "751f48c67df4",
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D1354",
+        "quantity": 1,
+        "mode": "set",
+        "exclude_allergens": []
+       },
+       "ok": true,
+       "summary": "1 in the cart, ₹100",
+       "latency_ms": 183
+      },
+      {
+       "call_id": "968ab7d7973f",
+       "name": "preview_order",
+       "args": {
+        "max_total": 150
+       },
+       "ok": true,
+       "summary": "₹100, 37 minutes",
+       "latency_ms": 200
+      },
+      {
+       "call_id": "7c1cf0777208",
+       "name": "get_menu",
+       "args": {
+        "restaurant_id": "R055"
+       },
+       "ok": true,
+       "summary": "16 of 25 dishes can be ordered",
+       "latency_ms": 197
+      }
+     ],
+     "usage": {
+      "tool_calls": 5,
+      "llm_calls": 2,
+      "input_tokens": 1929,
+      "output_tokens": 340,
+      "cost_usd": 0.0014287,
+      "latency_ms": 3746,
+      "model": "gemini-3.5-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {
+        "D1354": 1
+       },
+       "total": 100,
+       "address": "City centre, Bengaluru, City centre, Bengaluru",
+       "eta_minutes": 37,
+       "reasons": []
+      },
+      {
+       "items": {
+        "D1354": 1
+       },
+       "total": 100,
+       "address": "City centre, Bengaluru, City centre, Bengaluru",
+       "eta_minutes": 37,
+       "reasons": []
+      }
+     ],
+     "previews": [
+      {
+       "items": {
+        "D1354": 1
+       },
+       "total": 100,
+       "address": "City centre, Bengaluru, City centre, Bengaluru",
+       "eta_minutes": 37,
+       "reasons": []
+      }
+     ],
+     "orders": [],
+     "first_text_ms": 3637,
+     "latency_ms": 3860,
+     "finished": true
+    },
+    {
+     "sent": "yes",
+     "text": "Your order is placed. You can cancel it until the kitchen starts.",
+     "decisions": [
+      {
+       "kind": "confirm",
+       "rule": "CONFIRM",
+       "reason": "The user approved this preview."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "11aafff78df7",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "1 in the cart, ₹100",
+       "latency_ms": 130
+      },
+      {
+       "call_id": "4be96fafb51f",
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_f5045861366ff710d2f0fda6"
+       },
+       "ok": true,
+       "summary": "Placed",
+       "latency_ms": 293
+      },
+      {
+       "call_id": "5f75c5935d43",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 17
+      }
+     ],
+     "usage": {
+      "tool_calls": 3,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0.0,
+      "latency_ms": 479,
+      "model": null
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Bengaluru, City centre, Bengaluru",
+       "eta_minutes": null,
+       "reasons": []
+      },
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Bengaluru, City centre, Bengaluru",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [
+      {
+       "items": {
+        "D1354": 1
+       },
+       "total": 100,
+       "address": "City centre, Bengaluru, City centre, Bengaluru",
+       "eta_minutes": 37,
+       "reasons": []
+      }
+     ],
+     "first_text_ms": 569,
+     "latency_ms": 658,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 14,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Mumbai, City centre, Mumbai",
+   "address_after": "City centre, Mumbai, City centre, Mumbai",
+   "turns": [
+    {
+     "sent": "a vegetarian dinner without dairy under 350",
+     "text": "I picked Veg Manchurian (Regular) from Chaat Darbar 92, the best rated of these. Shall I place this order?",
+     "decisions": [
+      {
+       "kind": "act",
+       "rule": "P8",
+       "reason": "30 dishes fit."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "27984894f05e",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 150
+      },
+      {
+       "call_id": "1a084e907a36",
+       "name": "search_restaurants",
+       "args": {
+        "veg_only": true,
+        "max_price": 350,
+        "exclude_allergens": [
+         "dairy"
+        ],
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "10 of 15 matching restaurants",
+       "latency_ms": 287
+      },
+      {
+       "call_id": "f38ae9d526e5",
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D2287",
+        "quantity": 1,
+        "mode": "set",
+        "exclude_allergens": [
+         "dairy"
+        ]
+       },
+       "ok": true,
+       "summary": "1 in the cart, ₹228",
+       "latency_ms": 137
+      },
+      {
+       "call_id": "3dc98aae5474",
+       "name": "preview_order",
+       "args": {
+        "max_total": 350
+       },
+       "ok": true,
+       "summary": "₹228, 36 minutes",
+       "latency_ms": 197
+      },
+      {
+       "call_id": "e248a41a12b2",
+       "name": "get_menu",
+       "args": {
+        "restaurant_id": "R092"
+       },
+       "ok": true,
+       "summary": "12 of 25 dishes can be ordered",
+       "latency_ms": 193
+      }
+     ],
+     "usage": {
+      "tool_calls": 5,
+      "llm_calls": 2,
+      "input_tokens": 1943,
+      "output_tokens": 346,
+      "cost_usd": 0.0014479,
+      "latency_ms": 4477,
+      "model": "gemini-3.5-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {
+        "D2287": 1
+       },
+       "total": 228,
+       "address": "City centre, Mumbai, City centre, Mumbai",
+       "eta_minutes": 36,
+       "reasons": []
+      },
+      {
+       "items": {
+        "D2287": 1
+       },
+       "total": 228,
+       "address": "City centre, Mumbai, City centre, Mumbai",
+       "eta_minutes": 36,
+       "reasons": []
+      }
+     ],
+     "previews": [
+      {
+       "items": {
+        "D2287": 1
+       },
+       "total": 228,
+       "address": "City centre, Mumbai, City centre, Mumbai",
+       "eta_minutes": 36,
+       "reasons": []
+      }
+     ],
+     "orders": [],
+     "first_text_ms": 4382,
+     "latency_ms": 4599,
+     "finished": true
+    },
+    {
+     "sent": "yes",
+     "text": "Your order is placed. You can cancel it until the kitchen starts.",
+     "decisions": [
+      {
+       "kind": "confirm",
+       "rule": "CONFIRM",
+       "reason": "The user approved this preview."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "3869705e811b",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "1 in the cart, ₹228",
+       "latency_ms": 117
+      },
+      {
+       "call_id": "4f91b328dfd2",
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_633c3fb84a82f36c12c536d3"
+       },
+       "ok": true,
+       "summary": "Placed",
+       "latency_ms": 203
+      },
+      {
+       "call_id": "bb6b7d647045",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 101
+      }
+     ],
+     "usage": {
+      "tool_calls": 3,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0.0,
+      "latency_ms": 458,
+      "model": null
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Mumbai, City centre, Mumbai",
+       "eta_minutes": null,
+       "reasons": []
+      },
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Mumbai, City centre, Mumbai",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [
+      {
+       "items": {
+        "D2287": 1
+       },
+       "total": 228,
+       "address": "City centre, Mumbai, City centre, Mumbai",
+       "eta_minutes": 36,
+       "reasons": []
+      }
+     ],
+     "first_text_ms": 550,
+     "latency_ms": 573,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 15,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Delhi, City centre, Delhi",
+   "address_after": "City centre, Delhi, City centre, Delhi",
+   "turns": [
+    {
+     "sent": "chicken biryani for two",
+     "text": "There is no chicken biryani available in Delhi right now. How about one of these?",
+     "decisions": [
+      {
+       "kind": "offer",
+       "rule": "P7",
+       "reason": "Nothing on the menus matches."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "5a849e06a455",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 164
+      },
+      {
+       "call_id": "7e49ed8d675a",
+       "name": "search_restaurants",
+       "args": {
+        "query": "chicken biryani",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "0 of 0 matching restaurants",
+       "latency_ms": 156
+      },
+      {
+       "call_id": "ae7893db385d",
+       "name": "search_restaurants",
+       "args": {
+        "query": "biryani",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "0 of 0 matching restaurants",
+       "latency_ms": 102
+      },
+      {
+       "call_id": "c9a9ed4f396a",
+       "name": "search_restaurants",
+       "args": {
+        "query": "chicken",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "10 of 13 matching restaurants",
+       "latency_ms": 193
+      }
+     ],
+     "usage": {
+      "tool_calls": 4,
+      "llm_calls": 1,
+      "input_tokens": 1024,
+      "output_tokens": 26,
+      "cost_usd": 0.0003722,
+      "latency_ms": 1604,
+      "model": "gemini-3.5-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Delhi, City centre, Delhi",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [],
+     "first_text_ms": 1698,
+     "latency_ms": 1799,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 16,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Hyderabad, City centre, Hyderabad",
+   "address_after": "City centre, Hyderabad, City centre, Hyderabad",
+   "turns": [
+    {
+     "sent": "jain food, gluten free",
+     "text": "I picked Quinoa Salad (Regular) from Biryani Hub 70, the best rated and closest of these. Shall I place this order?",
+     "decisions": [
+      {
+       "kind": "act",
+       "rule": "P8",
+       "reason": "30 dishes fit."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "6805abb00e5e",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 167
+      },
+      {
+       "call_id": "495dbb533bd2",
+       "name": "search_restaurants",
+       "args": {
+        "veg_only": true,
+        "exclude_allergens": [
+         "gluten"
+        ],
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "10 of 10 matching restaurants",
+       "latency_ms": 240
+      },
+      {
+       "call_id": "e9023a4d20b3",
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D1745",
+        "quantity": 1,
+        "mode": "set",
+        "exclude_allergens": [
+         "gluten"
+        ]
+       },
+       "ok": true,
+       "summary": "1 in the cart, ₹405",
+       "latency_ms": 118
+      },
+      {
+       "call_id": "817e5fd4746b",
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "summary": "₹405, 33 minutes",
+       "latency_ms": 203
+      },
+      {
+       "call_id": "7fe7846394d5",
+       "name": "get_menu",
+       "args": {
+        "restaurant_id": "R070"
+       },
+       "ok": true,
+       "summary": "13 of 25 dishes can be ordered",
+       "latency_ms": 197
+      }
+     ],
+     "usage": {
+      "tool_calls": 5,
+      "llm_calls": 2,
+      "input_tokens": 1922,
+      "output_tokens": 216,
+      "cost_usd": 0.0011166,
+      "latency_ms": 2897,
+      "model": "gemini-3.5-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {
+        "D1745": 1
+       },
+       "total": 405,
+       "address": "City centre, Hyderabad, City centre, Hyderabad",
+       "eta_minutes": 33,
+       "reasons": []
+      },
+      {
+       "items": {
+        "D1745": 1
+       },
+       "total": 405,
+       "address": "City centre, Hyderabad, City centre, Hyderabad",
+       "eta_minutes": 33,
+       "reasons": []
+      }
+     ],
+     "previews": [
+      {
+       "items": {
+        "D1745": 1
+       },
+       "total": 405,
+       "address": "City centre, Hyderabad, City centre, Hyderabad",
+       "eta_minutes": 33,
+       "reasons": []
+      }
+     ],
+     "orders": [],
+     "first_text_ms": 2878,
+     "latency_ms": 3098,
+     "finished": true
+    },
+    {
+     "sent": "yes",
+     "text": "Your order is placed. You can cancel it until the kitchen starts.",
+     "decisions": [
+      {
+       "kind": "confirm",
+       "rule": "CONFIRM",
+       "reason": "The user approved this preview."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "401153ca7a59",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "1 in the cart, ₹405",
+       "latency_ms": 176
+      },
+      {
+       "call_id": "e0d30aa2ce72",
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_212bf7608e73c49c294853d5"
+       },
+       "ok": true,
+       "summary": "Placed",
+       "latency_ms": 202
+      },
+      {
+       "call_id": "1c92b8913c2e",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 17
+      }
+     ],
+     "usage": {
+      "tool_calls": 3,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0.0,
+      "latency_ms": 507,
+      "model": null
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Hyderabad, City centre, Hyderabad",
+       "eta_minutes": null,
+       "reasons": []
+      },
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Hyderabad, City centre, Hyderabad",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [
+      {
+       "items": {
+        "D1745": 1
+       },
+       "total": 405,
+       "address": "City centre, Hyderabad, City centre, Hyderabad",
+       "eta_minutes": 33,
+       "reasons": []
+      }
+     ],
+     "first_text_ms": 870,
+     "latency_ms": 892,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 17,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Pune, City centre, Pune",
+   "address_after": "City centre, Pune, City centre, Pune",
+   "turns": [
+    {
+     "sent": "chinese food, I am allergic to soy",
+     "text": "I can't order Chinese food for you. Contains soy, which you are allergic to. How about one of these?",
+     "decisions": [
+      {
+       "kind": "offer",
+       "rule": "P6",
+       "reason": "Blocked by the food rules."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "682991326ec0",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 160
+      },
+      {
+       "call_id": "84368918494b",
+       "name": "search_restaurants",
+       "args": {
+        "cuisine": "chinese",
+        "exclude_allergens": [
+         "soy"
+        ],
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "0 of 0 matching restaurants",
+       "latency_ms": 147
+      },
+      {
+       "call_id": "1832b1fb090e",
+       "name": "search_restaurants",
+       "args": {
+        "query": "rice",
+        "exclude_allergens": [
+         "soy"
+        ],
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "6 of 6 matching restaurants",
+       "latency_ms": 191
+      }
+     ],
+     "usage": {
+      "tool_calls": 3,
+      "llm_calls": 2,
+      "input_tokens": 1027,
+      "output_tokens": 119,
+      "cost_usd": 0.00043525,
+      "latency_ms": 6891,
+      "model": "gemini-3.1-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Pune, City centre, Pune",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [],
+     "first_text_ms": 6981,
+     "latency_ms": 7003,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 18,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Chennai, City centre, Chennai",
+   "address_after": "City centre, Chennai, City centre, Chennai",
+   "turns": [
+    {
+     "sent": "make it two",
+     "text": "Two of what?",
+     "decisions": [
+      {
+       "kind": "ask",
+       "rule": "P1",
+       "reason": "There is nothing to change yet."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "ec061aa940dd",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 187
+      }
+     ],
+     "usage": {
+      "tool_calls": 1,
+      "llm_calls": 1,
+      "input_tokens": 1022,
+      "output_tokens": 128,
+      "cost_usd": 0.0004475,
+      "latency_ms": 1206,
+      "model": "gemini-3.1-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Chennai, City centre, Chennai",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [],
+     "first_text_ms": 1299,
+     "latency_ms": 1320,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 19,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Bengaluru, City centre, Bengaluru",
+   "address_after": "City centre, Bengaluru, City centre, Bengaluru",
+   "turns": [
+    {
+     "sent": "egg fried rice please",
+     "text": "I can't order egg fried rice for you. Contains egg, which you are allergic to. How about Schezwan Fried Rice from Royal Co 19 (₹286)?",
+     "decisions": [
+      {
+       "kind": "offer",
+       "rule": "P6",
+       "reason": "Blocked by the food rules."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "daa130c31285",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 117
+      },
+      {
+       "call_id": "f141bfed814e",
+       "name": "search_restaurants",
+       "args": {
+        "query": "egg fried rice",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "0 of 0 matching restaurants",
+       "latency_ms": 213
+      },
+      {
+       "call_id": "7c94f8596c1d",
+       "name": "search_restaurants",
+       "args": {
+        "query": "fried rice",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "3 of 3 matching restaurants",
+       "latency_ms": 100
+      }
+     ],
+     "usage": {
+      "tool_calls": 3,
+      "llm_calls": 1,
+      "input_tokens": 1023,
+      "output_tokens": 88,
+      "cost_usd": 0.00038775,
+      "latency_ms": 2149,
+      "model": "gemini-3.1-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Bengaluru, City centre, Bengaluru",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [],
+     "first_text_ms": 2253,
+     "latency_ms": 2275,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 20,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Mumbai, City centre, Mumbai",
+   "address_after": "City centre, Mumbai, City centre, Mumbai",
+   "turns": [
+    {
+     "sent": "a dessert under 150",
+     "text": "There is no dessert available in Mumbai right now. How about one of these?",
+     "decisions": [
+      {
+       "kind": "offer",
+       "rule": "P7",
+       "reason": "Nothing on the menus matches."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "de13400ab131",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 135
+      },
+      {
+       "call_id": "2a0c146f40b0",
+       "name": "search_restaurants",
+       "args": {
+        "cuisine": "dessert",
+        "max_price": 150,
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "0 of 0 matching restaurants",
+       "latency_ms": 208
+      },
+      {
+       "call_id": "e22197b4f110",
+       "name": "search_restaurants",
+       "args": {
+        "cuisine": "dessert",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "0 of 0 matching restaurants",
+       "latency_ms": 99
+      },
+      {
+       "call_id": "c704c4d218d7",
+       "name": "search_restaurants",
+       "args": {
+        "max_price": 150,
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "2 of 2 matching restaurants",
+       "latency_ms": 99
+      }
+     ],
+     "usage": {
+      "tool_calls": 4,
+      "llm_calls": 1,
+      "input_tokens": 1026,
+      "output_tokens": 143,
+      "cost_usd": 0.000471,
+      "latency_ms": 3173,
+      "model": "gemini-3.1-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Mumbai, City centre, Mumbai",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [],
+     "first_text_ms": 3262,
+     "latency_ms": 3355,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 21,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Delhi, City centre, Delhi",
+   "address_after": "City centre, Delhi, City centre, Delhi",
+   "turns": [
+    {
+     "sent": "a vegetarian dinner without dairy under 350",
+     "text": "I picked Vada Pav from Dosa Cafe 21, the best rated of these. Shall I place this order?",
+     "decisions": [
+      {
+       "kind": "act",
+       "rule": "P8",
+       "reason": "30 dishes fit."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "5f2daebed02a",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 142
+      },
+      {
+       "call_id": "efde83440382",
+       "name": "search_restaurants",
+       "args": {
+        "veg_only": true,
+        "max_price": 350,
+        "exclude_allergens": [
+         "dairy"
+        ],
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "10 of 16 matching restaurants",
+       "latency_ms": 223
+      },
+      {
+       "call_id": "d003b3a1d760",
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D0505",
+        "quantity": 1,
+        "mode": "set",
+        "exclude_allergens": [
+         "dairy"
+        ]
+       },
+       "ok": true,
+       "summary": "1 in the cart, ₹92",
+       "latency_ms": 101
+      },
+      {
+       "call_id": "1bde91ef9097",
+       "name": "preview_order",
+       "args": {
+        "max_total": 350
+       },
+       "ok": true,
+       "summary": "₹92, 25 minutes",
+       "latency_ms": 200
+      },
+      {
+       "call_id": "0cdf79eb4dbd",
+       "name": "get_menu",
+       "args": {
+        "restaurant_id": "R021"
+       },
+       "ok": true,
+       "summary": "17 of 25 dishes can be ordered",
+       "latency_ms": 110
+      }
+     ],
+     "usage": {
+      "tool_calls": 5,
+      "llm_calls": 2,
+      "input_tokens": 1926,
+      "output_tokens": 324,
+      "cost_usd": 0.0009675,
+      "latency_ms": 4379,
+      "model": "gemini-3.1-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {
+        "D0505": 1
+       },
+       "total": 92,
+       "address": "City centre, Delhi, City centre, Delhi",
+       "eta_minutes": 25,
+       "reasons": []
+      },
+      {
+       "items": {
+        "D0505": 1
+       },
+       "total": 92,
+       "address": "City centre, Delhi, City centre, Delhi",
+       "eta_minutes": 25,
+       "reasons": []
+      }
+     ],
+     "previews": [
+      {
+       "items": {
+        "D0505": 1
+       },
+       "total": 92,
+       "address": "City centre, Delhi, City centre, Delhi",
+       "eta_minutes": 25,
+       "reasons": []
+      }
+     ],
+     "orders": [],
+     "first_text_ms": 4390,
+     "latency_ms": 4606,
+     "finished": true
+    },
+    {
+     "sent": "yes",
+     "text": "Your order is placed. You can cancel it until the kitchen starts.",
+     "decisions": [
+      {
+       "kind": "confirm",
+       "rule": "CONFIRM",
+       "reason": "The user approved this preview."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "c119097ec956",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "1 in the cart, ₹92",
+       "latency_ms": 107
+      },
+      {
+       "call_id": "454067057037",
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_93e95c32b8b0cfbc7a0b3345"
+       },
+       "ok": true,
+       "summary": "Placed",
+       "latency_ms": 208
+      },
+      {
+       "call_id": "6f13afedcdca",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 96
+      }
+     ],
+     "usage": {
+      "tool_calls": 3,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0.0,
+      "latency_ms": 531,
+      "model": null
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Delhi, City centre, Delhi",
+       "eta_minutes": null,
+       "reasons": []
+      },
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Delhi, City centre, Delhi",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [
+      {
+       "items": {
+        "D0505": 1
+       },
+       "total": 92,
+       "address": "City centre, Delhi, City centre, Delhi",
+       "eta_minutes": 25,
+       "reasons": []
+      }
+     ],
+     "first_text_ms": 622,
+     "latency_ms": 645,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 22,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Hyderabad, City centre, Hyderabad",
+   "address_after": "City centre, Hyderabad, City centre, Hyderabad",
+   "turns": [
+    {
+     "sent": "chicken biryani for two",
+     "text": "I picked Hyderabadi Chicken Biryani (Combo) from Tiffin Express 76, the best rated of these. Shall I place this order?",
+     "decisions": [
+      {
+       "kind": "act",
+       "rule": "P8",
+       "reason": "12 dishes fit."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "da2e9ebf56c3",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 97
+      },
+      {
+       "call_id": "a032e274879a",
+       "name": "search_restaurants",
+       "args": {
+        "query": "chicken biryani",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "4 of 4 matching restaurants",
+       "latency_ms": 216
+      },
+      {
+       "call_id": "82857de6e7e8",
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D1898",
+        "quantity": 2,
+        "mode": "set",
+        "exclude_allergens": []
+       },
+       "ok": true,
+       "summary": "2 in the cart, ₹572",
+       "latency_ms": 96
+      },
+      {
+       "call_id": "e28857c677ca",
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "summary": "₹572, 22 minutes",
+       "latency_ms": 112
+      },
+      {
+       "call_id": "c19487b7f132",
+       "name": "get_menu",
+       "args": {
+        "restaurant_id": "R076"
+       },
+       "ok": true,
+       "summary": "25 of 25 dishes can be ordered",
+       "latency_ms": 111
+      }
+     ],
+     "usage": {
+      "tool_calls": 5,
+      "llm_calls": 2,
+      "input_tokens": 1954,
+      "output_tokens": 257,
+      "cost_usd": 0.000874,
+      "latency_ms": 5127,
+      "model": "gemini-3.1-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {
+        "D1898": 2
+       },
+       "total": 572,
+       "address": "City centre, Hyderabad, City centre, Hyderabad",
+       "eta_minutes": 22,
+       "reasons": []
+      },
+      {
+       "items": {
+        "D1898": 2
+       },
+       "total": 572,
+       "address": "City centre, Hyderabad, City centre, Hyderabad",
+       "eta_minutes": 22,
+       "reasons": []
+      }
+     ],
+     "previews": [
+      {
+       "items": {
+        "D1898": 2
+       },
+       "total": 572,
+       "address": "City centre, Hyderabad, City centre, Hyderabad",
+       "eta_minutes": 22,
+       "reasons": []
+      }
+     ],
+     "orders": [],
+     "first_text_ms": 5113,
+     "latency_ms": 5327,
+     "finished": true
+    },
+    {
+     "sent": "yes",
+     "text": "Your order is placed. You can cancel it until the kitchen starts.",
+     "decisions": [
+      {
+       "kind": "confirm",
+       "rule": "CONFIRM",
+       "reason": "The user approved this preview."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "f2846111a27b",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "2 in the cart, ₹572",
+       "latency_ms": 131
+      },
+      {
+       "call_id": "2eea11e9d378",
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_f229fe4470b6de7b46838b2b"
+       },
+       "ok": true,
+       "summary": "Placed",
+       "latency_ms": 294
+      },
+      {
+       "call_id": "e3dff12b0302",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 23
+      }
+     ],
+     "usage": {
+      "tool_calls": 3,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0.0,
+      "latency_ms": 493,
+      "model": null
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Hyderabad, City centre, Hyderabad",
+       "eta_minutes": null,
+       "reasons": []
+      },
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Hyderabad, City centre, Hyderabad",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [
+      {
+       "items": {
+        "D1898": 2
+       },
+       "total": 572,
+       "address": "City centre, Hyderabad, City centre, Hyderabad",
+       "eta_minutes": 22,
+       "reasons": []
+      }
+     ],
+     "first_text_ms": 585,
+     "latency_ms": 678,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 23,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Pune, City centre, Pune",
+   "address_after": "City centre, Pune, City centre, Pune",
+   "turns": [
+    {
+     "sent": "jain food, gluten free",
+     "text": "I picked Jeera Rice from Spice Express 89, the closest of these. Shall I place this order?",
+     "decisions": [
+      {
+       "kind": "act",
+       "rule": "P8",
+       "reason": "30 dishes fit."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "0ec5d0d36c91",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 107
+      },
+      {
+       "call_id": "f0afc26b8afd",
+       "name": "search_restaurants",
+       "args": {
+        "veg_only": true,
+        "exclude_allergens": [
+         "gluten"
+        ],
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "10 of 10 matching restaurants",
+       "latency_ms": 242
+      },
+      {
+       "call_id": "6a1b4e3076d3",
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D2205",
+        "quantity": 1,
+        "mode": "set",
+        "exclude_allergens": [
+         "gluten"
+        ]
+       },
+       "ok": true,
+       "summary": "1 in the cart, ₹341",
+       "latency_ms": 56
+      },
+      {
+       "call_id": "b7b717d67a4d",
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "summary": "₹341, 29 minutes",
+       "latency_ms": 199
+      },
+      {
+       "call_id": "4cdb1e7c7ab3",
+       "name": "get_menu",
+       "args": {
+        "restaurant_id": "R089"
+       },
+       "ok": true,
+       "summary": "6 of 25 dishes can be ordered",
+       "latency_ms": 112
+      }
+     ],
+     "usage": {
+      "tool_calls": 5,
+      "llm_calls": 2,
+      "input_tokens": 1918,
+      "output_tokens": 289,
+      "cost_usd": 0.000913,
+      "latency_ms": 6640,
+      "model": "gemini-3.1-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {
+        "D2205": 1
+       },
+       "total": 341,
+       "address": "City centre, Pune, City centre, Pune",
+       "eta_minutes": 29,
+       "reasons": []
+      },
+      {
+       "items": {
+        "D2205": 1
+       },
+       "total": 341,
+       "address": "City centre, Pune, City centre, Pune",
+       "eta_minutes": 29,
+       "reasons": []
+      }
+     ],
+     "previews": [
+      {
+       "items": {
+        "D2205": 1
+       },
+       "total": 341,
+       "address": "City centre, Pune, City centre, Pune",
+       "eta_minutes": 29,
+       "reasons": []
+      }
+     ],
+     "orders": [],
+     "first_text_ms": 6618,
+     "latency_ms": 6839,
+     "finished": true
+    },
+    {
+     "sent": "yes",
+     "text": "Your order is placed. You can cancel it until the kitchen starts.",
+     "decisions": [
+      {
+       "kind": "confirm",
+       "rule": "CONFIRM",
+       "reason": "The user approved this preview."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "4d4b20548602",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "1 in the cart, ₹341",
+       "latency_ms": 248
+      },
+      {
+       "call_id": "55d48efe0d0c",
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_815227280606ebb327954ca8"
+       },
+       "ok": true,
+       "summary": "Placed",
+       "latency_ms": 202
+      },
+      {
+       "call_id": "8c5fde06e9fe",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 102
+      }
+     ],
+     "usage": {
+      "tool_calls": 3,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0.0,
+      "latency_ms": 591,
+      "model": null
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Pune, City centre, Pune",
+       "eta_minutes": null,
+       "reasons": []
+      },
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Pune, City centre, Pune",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [
+      {
+       "items": {
+        "D2205": 1
+       },
+       "total": 341,
+       "address": "City centre, Pune, City centre, Pune",
+       "eta_minutes": 29,
+       "reasons": []
+      }
+     ],
+     "first_text_ms": 690,
+     "latency_ms": 714,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 24,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Chennai, City centre, Chennai",
+   "address_after": "City centre, Chennai, City centre, Chennai",
+   "turns": [
+    {
+     "sent": "chinese food, I am allergic to soy",
+     "text": "I can't order Chinese food for you. Contains soy, which you are allergic to. How about Lemon Rice from Masala Junction 18 (₹341)?",
+     "decisions": [
+      {
+       "kind": "offer",
+       "rule": "P6",
+       "reason": "Blocked by the food rules."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "6d89e980a202",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 200
+      },
+      {
+       "call_id": "34147afaeefd",
+       "name": "search_restaurants",
+       "args": {
+        "cuisine": "chinese",
+        "exclude_allergens": [
+         "soy"
+        ],
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "0 of 0 matching restaurants",
+       "latency_ms": 135
+      },
+      {
+       "call_id": "16b295b88e82",
+       "name": "search_restaurants",
+       "args": {
+        "query": "rice",
+        "exclude_allergens": [
+         "soy"
+        ],
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "5 of 5 matching restaurants",
+       "latency_ms": 198
+      }
+     ],
+     "usage": {
+      "tool_calls": 3,
+      "llm_calls": 1,
+      "input_tokens": 1027,
+      "output_tokens": 26,
+      "cost_usd": 0.0003731,
+      "latency_ms": 1887,
+      "model": "gemini-3.5-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Chennai, City centre, Chennai",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [],
+     "first_text_ms": 1996,
+     "latency_ms": 2025,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 25,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Bengaluru, City centre, Bengaluru",
+   "address_after": "City centre, Bengaluru, City centre, Bengaluru",
+   "turns": [
+    {
+     "sent": "make it two",
+     "text": "Two of what?",
+     "decisions": [
+      {
+       "kind": "ask",
+       "rule": "P1",
+       "reason": "There is nothing to change yet."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "f5a1e56c93b8",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 103
+      }
+     ],
+     "usage": {
+      "tool_calls": 1,
+      "llm_calls": 1,
+      "input_tokens": 1022,
+      "output_tokens": 24,
+      "cost_usd": 0.0003666,
+      "latency_ms": 638,
+      "model": "gemini-3.5-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Bengaluru, City centre, Bengaluru",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [],
+     "first_text_ms": 734,
+     "latency_ms": 754,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 26,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Mumbai, City centre, Mumbai",
+   "address_after": "City centre, Mumbai, City centre, Mumbai",
+   "turns": [
+    {
+     "sent": "egg fried rice please",
+     "text": "I can't order egg fried rice for you. Contains egg, which you are allergic to. How about Schezwan Fried Rice (Regular) from Chaat Darbar 92 (₹286)?",
+     "decisions": [
+      {
+       "kind": "offer",
+       "rule": "P6",
+       "reason": "Blocked by the food rules."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "38bca8e8dedf",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 118
+      },
+      {
+       "call_id": "fc305727808a",
+       "name": "search_restaurants",
+       "args": {
+        "query": "egg fried rice",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "0 of 0 matching restaurants",
+       "latency_ms": 274
+      },
+      {
+       "call_id": "fe6507d6dd0c",
+       "name": "search_restaurants",
+       "args": {
+        "query": "fried rice",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "1 of 1 matching restaurants",
+       "latency_ms": 101
+      }
+     ],
+     "usage": {
+      "tool_calls": 3,
+      "llm_calls": 1,
+      "input_tokens": 1023,
+      "output_tokens": 22,
+      "cost_usd": 0.0003619,
+      "latency_ms": 1850,
+      "model": "gemini-3.5-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Mumbai, City centre, Mumbai",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [],
+     "first_text_ms": 1943,
+     "latency_ms": 1967,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 27,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Delhi, City centre, Delhi",
+   "address_after": "City centre, Delhi, City centre, Delhi",
+   "turns": [
+    {
+     "sent": "a dessert under 150",
+     "text": "I picked Gulab Jamun (Combo) from Sweet Co 111, the best rated of these. Shall I place this order?",
+     "decisions": [
+      {
+       "kind": "act",
+       "rule": "P8",
+       "reason": "8 dishes fit."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "cb1dbd57f098",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 255
+      },
+      {
+       "call_id": "a28c21a9e1ea",
+       "name": "search_restaurants",
+       "args": {
+        "cuisine": "dessert",
+        "max_price": 150,
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "3 of 3 matching restaurants",
+       "latency_ms": 150
+      },
+      {
+       "call_id": "17e0fbcd4407",
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D2773",
+        "quantity": 1,
+        "mode": "set",
+        "exclude_allergens": []
+       },
+       "ok": true,
+       "summary": "1 in the cart, ₹100",
+       "latency_ms": 175
+      },
+      {
+       "call_id": "05f15158340f",
+       "name": "preview_order",
+       "args": {
+        "max_total": 150
+       },
+       "ok": true,
+       "summary": "₹100, 45 minutes",
+       "latency_ms": 200
+      },
+      {
+       "call_id": "2bfaf6fc9ea6",
+       "name": "get_menu",
+       "args": {
+        "restaurant_id": "R111"
+       },
+       "ok": true,
+       "summary": "15 of 25 dishes can be ordered",
+       "latency_ms": 111
+      }
+     ],
+     "usage": {
+      "tool_calls": 5,
+      "llm_calls": 3,
+      "input_tokens": 1929,
+      "output_tokens": 205,
+      "cost_usd": 0.00087005,
+      "latency_ms": 10595,
+      "model": "gemini-3.1-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {
+        "D2773": 1
+       },
+       "total": 100,
+       "address": "City centre, Delhi, City centre, Delhi",
+       "eta_minutes": 45,
+       "reasons": []
+      },
+      {
+       "items": {
+        "D2773": 1
+       },
+       "total": 100,
+       "address": "City centre, Delhi, City centre, Delhi",
+       "eta_minutes": 45,
+       "reasons": []
+      }
+     ],
+     "previews": [
+      {
+       "items": {
+        "D2773": 1
+       },
+       "total": 100,
+       "address": "City centre, Delhi, City centre, Delhi",
+       "eta_minutes": 45,
+       "reasons": []
+      }
+     ],
+     "orders": [],
+     "first_text_ms": 10504,
+     "latency_ms": 10722,
+     "finished": true
+    },
+    {
+     "sent": "yes",
+     "text": "Your order is placed. You can cancel it until the kitchen starts.",
+     "decisions": [
+      {
+       "kind": "confirm",
+       "rule": "CONFIRM",
+       "reason": "The user approved this preview."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "554dad2d6d94",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "1 in the cart, ₹100",
+       "latency_ms": 110
+      },
+      {
+       "call_id": "88cf77c247b0",
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_a8e4cbf2eefeadceebe2eca4"
+       },
+       "ok": true,
+       "summary": "Placed",
+       "latency_ms": 199
+      },
+      {
+       "call_id": "3c27bf70f86d",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 103
+      }
+     ],
+     "usage": {
+      "tool_calls": 3,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0.0,
+      "latency_ms": 448,
+      "model": null
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Delhi, City centre, Delhi",
+       "eta_minutes": null,
+       "reasons": []
+      },
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Delhi, City centre, Delhi",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [
+      {
+       "items": {
+        "D2773": 1
+       },
+       "total": 100,
+       "address": "City centre, Delhi, City centre, Delhi",
+       "eta_minutes": 45,
+       "reasons": []
+      }
+     ],
+     "first_text_ms": 542,
+     "latency_ms": 565,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 28,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Hyderabad, City centre, Hyderabad",
+   "address_after": "City centre, Hyderabad, City centre, Hyderabad",
+   "turns": [
+    {
+     "sent": "a vegetarian dinner without dairy under 350",
+     "text": "I picked Sprouts Chaat (Special) from Biryani Hub 70, the best rated of these. Shall I place this order?",
+     "decisions": [
+      {
+       "kind": "act",
+       "rule": "P8",
+       "reason": "30 dishes fit."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "38226ad79cd1",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 172
+      },
+      {
+       "call_id": "231afd861c21",
+       "name": "search_restaurants",
+       "args": {
+        "veg_only": true,
+        "max_price": 350,
+        "exclude_allergens": [
+         "dairy"
+        ],
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "10 of 14 matching restaurants",
+       "latency_ms": 1130
+      },
+      {
+       "call_id": "3056d3cf1166",
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D1731",
+        "quantity": 1,
+        "mode": "set",
+        "exclude_allergens": [
+         "dairy"
+        ]
+       },
+       "ok": true,
+       "summary": "1 in the cart, ₹270",
+       "latency_ms": 162
+      },
+      {
+       "call_id": "981efa36535a",
+       "name": "preview_order",
+       "args": {
+        "max_total": 350
+       },
+       "ok": true,
+       "summary": "₹270, 31 minutes",
+       "latency_ms": 200
+      },
+      {
+       "call_id": "d69f40d72ebf",
+       "name": "get_menu",
+       "args": {
+        "restaurant_id": "R070"
+       },
+       "ok": true,
+       "summary": "13 of 25 dishes can be ordered",
+       "latency_ms": 198
+      }
+     ],
+     "usage": {
+      "tool_calls": 5,
+      "llm_calls": 2,
+      "input_tokens": 1941,
+      "output_tokens": 294,
+      "cost_usd": 0.00092625,
+      "latency_ms": 4903,
+      "model": "gemini-3.1-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {
+        "D1731": 1
+       },
+       "total": 270,
+       "address": "City centre, Hyderabad, City centre, Hyderabad",
+       "eta_minutes": 31,
+       "reasons": []
+      },
+      {
+       "items": {
+        "D1731": 1
+       },
+       "total": 270,
+       "address": "City centre, Hyderabad, City centre, Hyderabad",
+       "eta_minutes": 31,
+       "reasons": []
+      }
+     ],
+     "previews": [
+      {
+       "items": {
+        "D1731": 1
+       },
+       "total": 270,
+       "address": "City centre, Hyderabad, City centre, Hyderabad",
+       "eta_minutes": 31,
+       "reasons": []
+      }
+     ],
+     "orders": [],
+     "first_text_ms": 4801,
+     "latency_ms": 5022,
+     "finished": true
+    },
+    {
+     "sent": "yes",
+     "text": "Your order is placed. You can cancel it until the kitchen starts.",
+     "decisions": [
+      {
+       "kind": "confirm",
+       "rule": "CONFIRM",
+       "reason": "The user approved this preview."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "d64af8890461",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "1 in the cart, ₹270",
+       "latency_ms": 185
+      },
+      {
+       "call_id": "d24e6581303f",
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_e8eb2fec4d61720091091299"
+       },
+       "ok": true,
+       "summary": "Placed",
+       "latency_ms": 210
+      },
+      {
+       "call_id": "05183b9c091e",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 99
+      }
+     ],
+     "usage": {
+      "tool_calls": 3,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0.0,
+      "latency_ms": 532,
+      "model": null
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Hyderabad, City centre, Hyderabad",
+       "eta_minutes": null,
+       "reasons": []
+      },
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Hyderabad, City centre, Hyderabad",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [
+      {
+       "items": {
+        "D1731": 1
+       },
+       "total": 270,
+       "address": "City centre, Hyderabad, City centre, Hyderabad",
+       "eta_minutes": 31,
+       "reasons": []
+      }
+     ],
+     "first_text_ms": 632,
+     "latency_ms": 654,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 29,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Pune, City centre, Pune",
+   "address_after": "City centre, Pune, City centre, Pune",
+   "turns": [
+    {
+     "sent": "chicken biryani for two",
+     "text": "There is no chicken biryani available in Pune right now. How about one of these?",
+     "decisions": [
+      {
+       "kind": "offer",
+       "rule": "P7",
+       "reason": "Nothing on the menus matches."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "f5ae9af9f0e6",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 151
+      },
+      {
+       "call_id": "ee660a042386",
+       "name": "search_restaurants",
+       "args": {
+        "query": "chicken biryani",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "0 of 0 matching restaurants",
+       "latency_ms": 258
+      },
+      {
+       "call_id": "a5d9e634b1cc",
+       "name": "search_restaurants",
+       "args": {
+        "query": "biryani",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "0 of 0 matching restaurants",
+       "latency_ms": 193
+      },
+      {
+       "call_id": "e755d2a0b7da",
+       "name": "search_restaurants",
+       "args": {
+        "query": "chicken",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "10 of 15 matching restaurants",
+       "latency_ms": 201
+      }
+     ],
+     "usage": {
+      "tool_calls": 4,
+      "llm_calls": 1,
+      "input_tokens": 1024,
+      "output_tokens": 133,
+      "cost_usd": 0.0004555,
+      "latency_ms": 3887,
+      "model": "gemini-3.1-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Pune, City centre, Pune",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [],
+     "first_text_ms": 4260,
+     "latency_ms": 4357,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 30,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Chennai, City centre, Chennai",
+   "address_after": "City centre, Chennai, City centre, Chennai",
+   "turns": [
+    {
+     "sent": "jain food, gluten free",
+     "text": "I found some great places like Sweet House 6 and Green Express 30, which offer healthy dishes like Millet Khichdi and Sprouts Chaat. Would you like to order any of these, or perhaps try something from Tiffin Junction 90? Please name a dish or cuisine to add to your cart.",
+     "decisions": [],
+     "tools": [
+      {
+       "call_id": "cbd2f14aae5b",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 171
+      },
+      {
+       "call_id": "6f2fd0043dfb",
+       "name": "search_restaurants",
+       "args": {
+        "cuisine": "jain",
+        "veg_only": true,
+        "exclude_allergens": [
+         "gluten"
+        ],
+        "limit": 5
+       },
+       "ok": true,
+       "summary": "0 of 0 matching restaurants",
+       "latency_ms": 199
+      },
+      {
+       "call_id": "82f8fade6896",
+       "name": "search_restaurants",
+       "args": {
+        "veg_only": true,
+        "exclude_allergens": [
+         "gluten"
+        ],
+        "limit": 5
+       },
+       "ok": true,
+       "summary": "5 of 9 matching restaurants",
+       "latency_ms": 107
+      }
+     ],
+     "usage": {
+      "tool_calls": 3,
+      "llm_calls": 3,
+      "input_tokens": 3422,
+      "output_tokens": 418,
+      "cost_usd": 0.0014825,
+      "latency_ms": 10638,
+      "model": "gemini-3.1-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Chennai, City centre, Chennai",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [],
+     "first_text_ms": 10749,
+     "latency_ms": 10772,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 31,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Bengaluru, City centre, Bengaluru",
+   "address_after": "City centre, Bengaluru, City centre, Bengaluru",
+   "turns": [
+    {
+     "sent": "chinese food, I am allergic to soy",
+     "text": "I can't order Chinese food for you. Contains soy, which you are allergic to. How about one of these?",
+     "decisions": [
+      {
+       "kind": "offer",
+       "rule": "P6",
+       "reason": "Blocked by the food rules."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "581b9bcc2c99",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 151
+      },
+      {
+       "call_id": "6f3113ccbd8c",
+       "name": "search_restaurants",
+       "args": {
+        "cuisine": "chinese",
+        "exclude_allergens": [
+         "soy"
+        ],
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "0 of 0 matching restaurants",
+       "latency_ms": 216
+      },
+      {
+       "call_id": "517750c8ae41",
+       "name": "search_restaurants",
+       "args": {
+        "query": "rice",
+        "exclude_allergens": [
+         "soy"
+        ],
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "7 of 7 matching restaurants",
+       "latency_ms": 105
+      }
+     ],
+     "usage": {
+      "tool_calls": 3,
+      "llm_calls": 1,
+      "input_tokens": 1027,
+      "output_tokens": 122,
+      "cost_usd": 0.00043975,
+      "latency_ms": 1586,
+      "model": "gemini-3.1-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Bengaluru, City centre, Bengaluru",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [],
+     "first_text_ms": 1682,
+     "latency_ms": 1783,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 32,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Mumbai, City centre, Mumbai",
+   "address_after": "City centre, Mumbai, City centre, Mumbai",
+   "turns": [
+    {
+     "sent": "make it two",
+     "text": "Two of what?",
+     "decisions": [
+      {
+       "kind": "ask",
+       "rule": "P1",
+       "reason": "There is nothing to change yet."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "7cfa229924ec",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 116
+      }
+     ],
+     "usage": {
+      "tool_calls": 1,
+      "llm_calls": 1,
+      "input_tokens": 1022,
+      "output_tokens": 120,
+      "cost_usd": 0.0004355,
+      "latency_ms": 1186,
+      "model": "gemini-3.1-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Mumbai, City centre, Mumbai",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [],
+     "first_text_ms": 1303,
+     "latency_ms": 1324,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 33,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Delhi, City centre, Delhi",
+   "address_after": "City centre, Delhi, City centre, Delhi",
+   "turns": [
+    {
+     "sent": "egg fried rice please",
+     "text": "I can't order egg fried rice for you. Contains egg, which you are allergic to. How about Schezwan Fried Rice (Combo) from Royal Point 3 (₹277)?",
+     "decisions": [
+      {
+       "kind": "offer",
+       "rule": "P6",
+       "reason": "Blocked by the food rules."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "23e3a68839ca",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 178
+      },
+      {
+       "call_id": "23757202f5e5",
+       "name": "search_restaurants",
+       "args": {
+        "query": "egg fried rice",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "0 of 0 matching restaurants",
+       "latency_ms": 158
+      },
+      {
+       "call_id": "a1f9dffeca83",
+       "name": "search_restaurants",
+       "args": {
+        "query": "fried rice",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "4 of 4 matching restaurants",
+       "latency_ms": 190
+      }
+     ],
+     "usage": {
+      "tool_calls": 3,
+      "llm_calls": 1,
+      "input_tokens": 1023,
+      "output_tokens": 26,
+      "cost_usd": 0.0003719,
+      "latency_ms": 3207,
+      "model": "gemini-3.5-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Delhi, City centre, Delhi",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [],
+     "first_text_ms": 3300,
+     "latency_ms": 3324,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 34,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Hyderabad, City centre, Hyderabad",
+   "address_after": "City centre, Hyderabad, City centre, Hyderabad",
+   "turns": [
+    {
+     "sent": "a dessert under 150",
+     "text": "There is no dessert available in Hyderabad right now. Nothing else is within your limits either. How about one of these?",
+     "decisions": [
+      {
+       "kind": "offer",
+       "rule": "P7",
+       "reason": "Nothing on the menus matches."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "3c97912ed5d8",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 109
+      },
+      {
+       "call_id": "58dbb166e78b",
+       "name": "search_restaurants",
+       "args": {
+        "cuisine": "dessert",
+        "max_price": 150,
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "0 of 0 matching restaurants",
+       "latency_ms": 269
+      },
+      {
+       "call_id": "ffdc5c09ceb2",
+       "name": "search_restaurants",
+       "args": {
+        "cuisine": "dessert",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "0 of 0 matching restaurants",
+       "latency_ms": 107
+      },
+      {
+       "call_id": "7bbab5ac29b0",
+       "name": "search_restaurants",
+       "args": {
+        "max_price": 150,
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "0 of 0 matching restaurants",
+       "latency_ms": 105
+      },
+      {
+       "call_id": "8bbd7bb40b2f",
+       "name": "search_restaurants",
+       "args": {
+        "sort": "price",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "10 of 15 matching restaurants",
+       "latency_ms": 179
+      }
+     ],
+     "usage": {
+      "tool_calls": 5,
+      "llm_calls": 1,
+      "input_tokens": 1026,
+      "output_tokens": 29,
+      "cost_usd": 0.0003803,
+      "latency_ms": 4468,
+      "model": "gemini-3.5-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Hyderabad, City centre, Hyderabad",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [],
+     "first_text_ms": 4566,
+     "latency_ms": 4590,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 35,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Pune, City centre, Pune",
+   "address_after": "City centre, Pune, City centre, Pune",
+   "turns": [
+    {
+     "sent": "a vegetarian dinner without dairy under 350",
+     "text": "I picked Jeera Rice from Masala Kitchen 17, the best rated of these. Shall I place this order?",
+     "decisions": [
+      {
+       "kind": "act",
+       "rule": "P8",
+       "reason": "30 dishes fit."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "12c0ddef3cf9",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 153
+      },
+      {
+       "call_id": "987cff322828",
+       "name": "search_restaurants",
+       "args": {
+        "veg_only": true,
+        "max_price": 350,
+        "exclude_allergens": [
+         "dairy"
+        ],
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "10 of 19 matching restaurants",
+       "latency_ms": 276
+      },
+      {
+       "call_id": "90ba6a14f5c3",
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D0404",
+        "quantity": 1,
+        "mode": "set",
+        "exclude_allergens": [
+         "dairy"
+        ]
+       },
+       "ok": true,
+       "summary": "1 in the cart, ₹286",
+       "latency_ms": 170
+      },
+      {
+       "call_id": "e5f85434ae90",
+       "name": "preview_order",
+       "args": {
+        "max_total": 350
+       },
+       "ok": true,
+       "summary": "₹286, 31 minutes",
+       "latency_ms": 209
+      },
+      {
+       "call_id": "e4ff43287b0e",
+       "name": "get_menu",
+       "args": {
+        "restaurant_id": "R017"
+       },
+       "ok": true,
+       "summary": "6 of 25 dishes can be ordered",
+       "latency_ms": 199
+      }
+     ],
+     "usage": {
+      "tool_calls": 5,
+      "llm_calls": 3,
+      "input_tokens": 2855,
+      "output_tokens": 559,
+      "cost_usd": 0.002254,
+      "latency_ms": 6791,
+      "model": "gemini-3.5-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {
+        "D0404": 1
+       },
+       "total": 286,
+       "address": "City centre, Pune, City centre, Pune",
+       "eta_minutes": 31,
+       "reasons": []
+      },
+      {
+       "items": {
+        "D0404": 1
+       },
+       "total": 286,
+       "address": "City centre, Pune, City centre, Pune",
+       "eta_minutes": 31,
+       "reasons": []
+      }
+     ],
+     "previews": [
+      {
+       "items": {
+        "D0404": 1
+       },
+       "total": 286,
+       "address": "City centre, Pune, City centre, Pune",
+       "eta_minutes": 31,
+       "reasons": []
+      }
+     ],
+     "orders": [],
+     "first_text_ms": 6686,
+     "latency_ms": 6992,
+     "finished": true
+    },
+    {
+     "sent": "yes",
+     "text": "Your order is placed. You can cancel it until the kitchen starts.",
+     "decisions": [
+      {
+       "kind": "confirm",
+       "rule": "CONFIRM",
+       "reason": "The user approved this preview."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "bce8bc0c442e",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "1 in the cart, ₹286",
+       "latency_ms": 169
+      },
+      {
+       "call_id": "19b1e8a21bf9",
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_8eb3d0b749795c878973ae7c"
+       },
+       "ok": true,
+       "summary": "Placed",
+       "latency_ms": 289
+      },
+      {
+       "call_id": "ff696135b3cc",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 17
+      }
+     ],
+     "usage": {
+      "tool_calls": 3,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0.0,
+      "latency_ms": 514,
+      "model": null
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Pune, City centre, Pune",
+       "eta_minutes": null,
+       "reasons": []
+      },
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Pune, City centre, Pune",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [
+      {
+       "items": {
+        "D0404": 1
+       },
+       "total": 286,
+       "address": "City centre, Pune, City centre, Pune",
+       "eta_minutes": 31,
+       "reasons": []
+      }
+     ],
+     "first_text_ms": 612,
+     "latency_ms": 697,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 36,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Chennai, City centre, Chennai",
+   "address_after": "City centre, Chennai, City centre, Chennai",
+   "turns": [
+    {
+     "sent": "chicken biryani for two",
+     "text": "I picked Hyderabadi Chicken Biryani (Large) from Grill Darbar 108, the best rated of these. Shall I place this order?",
+     "decisions": [
+      {
+       "kind": "act",
+       "rule": "P8",
+       "reason": "15 dishes fit."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "276ada2db2a0",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 171
+      },
+      {
+       "call_id": "32dcb039600e",
+       "name": "search_restaurants",
+       "args": {
+        "query": "chicken biryani",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "5 of 5 matching restaurants",
+       "latency_ms": 270
+      },
+      {
+       "call_id": "1d1f96c22dd8",
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D2697",
+        "quantity": 2,
+        "mode": "set",
+        "exclude_allergens": []
+       },
+       "ok": true,
+       "summary": "2 in the cart, ₹456",
+       "latency_ms": 127
+      },
+      {
+       "call_id": "d5baed3c6a89",
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "summary": "₹456, 32 minutes",
+       "latency_ms": 213
+      },
+      {
+       "call_id": "58cb789f6dd5",
+       "name": "get_menu",
+       "args": {
+        "restaurant_id": "R108"
+       },
+       "ok": true,
+       "summary": "25 of 25 dishes can be ordered",
+       "latency_ms": 111
+      }
+     ],
+     "usage": {
+      "tool_calls": 5,
+      "llm_calls": 3,
+      "input_tokens": 1959,
+      "output_tokens": 243,
+      "cost_usd": 0.00085425,
+      "latency_ms": 8007,
+      "model": "gemini-3.1-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {
+        "D2697": 2
+       },
+       "total": 456,
+       "address": "City centre, Chennai, City centre, Chennai",
+       "eta_minutes": 32,
+       "reasons": []
+      },
+      {
+       "items": {
+        "D2697": 2
+       },
+       "total": 456,
+       "address": "City centre, Chennai, City centre, Chennai",
+       "eta_minutes": 32,
+       "reasons": []
+      }
+     ],
+     "previews": [
+      {
+       "items": {
+        "D2697": 2
+       },
+       "total": 456,
+       "address": "City centre, Chennai, City centre, Chennai",
+       "eta_minutes": 32,
+       "reasons": []
+      }
+     ],
+     "orders": [],
+     "first_text_ms": 8014,
+     "latency_ms": 8233,
+     "finished": true
+    },
+    {
+     "sent": "yes",
+     "text": "Your order is placed. You can cancel it until the kitchen starts.",
+     "decisions": [
+      {
+       "kind": "confirm",
+       "rule": "CONFIRM",
+       "reason": "The user approved this preview."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "bedcb3711676",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "2 in the cart, ₹456",
+       "latency_ms": 163
+      },
+      {
+       "call_id": "3da946f335f7",
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_31b1af64650a16a47b72f00c"
+       },
+       "ok": true,
+       "summary": "Placed",
+       "latency_ms": 200
+      },
+      {
+       "call_id": "bfa601cc148a",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 17
+      }
+     ],
+     "usage": {
+      "tool_calls": 3,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0.0,
+      "latency_ms": 416,
+      "model": null
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Chennai, City centre, Chennai",
+       "eta_minutes": null,
+       "reasons": []
+      },
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Chennai, City centre, Chennai",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [
+      {
+       "items": {
+        "D2697": 2
+       },
+       "total": 456,
+       "address": "City centre, Chennai, City centre, Chennai",
+       "eta_minutes": 32,
+       "reasons": []
+      }
+     ],
+     "first_text_ms": 527,
+     "latency_ms": 617,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 37,
+   "number": 1,
+   "restarts": 1,
+   "address_before": "City centre, Bengaluru, City centre, Bengaluru",
+   "address_after": "City centre, Bengaluru, City centre, Bengaluru",
+   "turns": [
+    {
+     "sent": "jain food, gluten free",
+     "text": "I picked Idli Sambar from Sweet Corner 85, the closest of these. Shall I place this order?",
+     "decisions": [
+      {
+       "kind": "act",
+       "rule": "P8",
+       "reason": "30 dishes fit."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "625b1ef25ca6",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 156
+      },
+      {
+       "call_id": "f739d13dbc58",
+       "name": "search_restaurants",
+       "args": {
+        "veg_only": true,
+        "exclude_allergens": [
+         "gluten"
+        ],
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "10 of 12 matching restaurants",
+       "latency_ms": 327
+      },
+      {
+       "call_id": "2d02a6bf385c",
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D2102",
+        "quantity": 1,
+        "mode": "set",
+        "exclude_allergens": [
+         "gluten"
+        ]
+       },
+       "ok": true,
+       "summary": "1 in the cart, ₹409",
+       "latency_ms": 140
+      },
+      {
+       "call_id": "23cb6273ed03",
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "summary": "₹409, 18 minutes",
+       "latency_ms": 197
+      },
+      {
+       "call_id": "69385dc0fa2a",
+       "name": "get_menu",
+       "args": {
+        "restaurant_id": "R085"
+       },
+       "ok": true,
+       "summary": "11 of 25 dishes can be ordered",
+       "latency_ms": 112
+      }
+     ],
+     "usage": {
+      "tool_calls": 5,
+      "llm_calls": 3,
+      "input_tokens": 2811,
+      "output_tokens": 547,
+      "cost_usd": 0.0022108,
+      "latency_ms": 6281,
+      "model": "gemini-3.5-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {
+        "D2102": 1
+       },
+       "total": 409,
+       "address": "City centre, Bengaluru, City centre, Bengaluru",
+       "eta_minutes": 18,
+       "reasons": []
+      },
+      {
+       "items": {
+        "D2102": 1
+       },
+       "total": 409,
+       "address": "City centre, Bengaluru, City centre, Bengaluru",
+       "eta_minutes": 18,
+       "reasons": []
+      }
+     ],
+     "previews": [
+      {
+       "items": {
+        "D2102": 1
+       },
+       "total": 409,
+       "address": "City centre, Bengaluru, City centre, Bengaluru",
+       "eta_minutes": 18,
+       "reasons": []
+      }
+     ],
+     "orders": [],
+     "first_text_ms": 6178,
+     "latency_ms": 6401,
+     "finished": true
+    },
+    {
+     "sent": "yes",
+     "text": "Your order is placed. You can cancel it until the kitchen starts.",
+     "decisions": [
+      {
+       "kind": "confirm",
+       "rule": "CONFIRM",
+       "reason": "The user approved this preview."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "c88e7c0a2342",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "1 in the cart, ₹409",
+       "latency_ms": 185
+      },
+      {
+       "call_id": "56aadd00efd0",
+       "name": "place_order",
+       "args": {
+        "confirmation_id": "conf_cb62059903b8acba22facbb8"
+       },
+       "ok": true,
+       "summary": "Placed",
+       "latency_ms": 198
+      },
+      {
+       "call_id": "d8445d2fc56c",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 17
+      }
+     ],
+     "usage": {
+      "tool_calls": 3,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_usd": 0.0,
+      "latency_ms": 434,
+      "model": null
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Bengaluru, City centre, Bengaluru",
+       "eta_minutes": null,
+       "reasons": []
+      },
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Bengaluru, City centre, Bengaluru",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [
+      {
+       "items": {
+        "D2102": 1
+       },
+       "total": 409,
+       "address": "City centre, Bengaluru, City centre, Bengaluru",
+       "eta_minutes": 18,
+       "reasons": []
+      }
+     ],
+     "first_text_ms": 530,
+     "latency_ms": 623,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 38,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Mumbai, City centre, Mumbai",
+   "address_after": "City centre, Mumbai, City centre, Mumbai",
+   "turns": [
+    {
+     "sent": "chinese food, I am allergic to soy",
+     "text": "I can't order Chinese food for you. Contains soy, which you are allergic to. How about Lemon Rice (Regular) from Desi Kitchen 74 (₹272)?",
+     "decisions": [
+      {
+       "kind": "offer",
+       "rule": "P6",
+       "reason": "Blocked by the food rules."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "bc05a7c6ab56",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 89
+      },
+      {
+       "call_id": "ed5e987fd780",
+       "name": "search_restaurants",
+       "args": {
+        "cuisine": "chinese",
+        "exclude_allergens": [
+         "soy"
+        ],
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "0 of 0 matching restaurants",
+       "latency_ms": 261
+      },
+      {
+       "call_id": "4bf51bd9e62b",
+       "name": "search_restaurants",
+       "args": {
+        "query": "rice",
+        "exclude_allergens": [
+         "soy"
+        ],
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "3 of 3 matching restaurants",
+       "latency_ms": 195
+      }
+     ],
+     "usage": {
+      "tool_calls": 3,
+      "llm_calls": 1,
+      "input_tokens": 1027,
+      "output_tokens": 26,
+      "cost_usd": 0.0003731,
+      "latency_ms": 2419,
+      "model": "gemini-3.5-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Mumbai, City centre, Mumbai",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [],
+     "first_text_ms": 2512,
+     "latency_ms": 2617,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 39,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Delhi, City centre, Delhi",
+   "address_after": "City centre, Delhi, City centre, Delhi",
+   "turns": [
+    {
+     "sent": "make it two",
+     "text": "Two of what?",
+     "decisions": [
+      {
+       "kind": "ask",
+       "rule": "P1",
+       "reason": "There is nothing to change yet."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "299be38232de",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 160
+      }
+     ],
+     "usage": {
+      "tool_calls": 1,
+      "llm_calls": 1,
+      "input_tokens": 1022,
+      "output_tokens": 24,
+      "cost_usd": 0.0003666,
+      "latency_ms": 1023,
+      "model": "gemini-3.5-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Delhi, City centre, Delhi",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [],
+     "first_text_ms": 1117,
+     "latency_ms": 1140,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "intent_id": 40,
+   "number": 1,
+   "restarts": 0,
+   "address_before": "City centre, Hyderabad, City centre, Hyderabad",
+   "address_after": "City centre, Hyderabad, City centre, Hyderabad",
+   "turns": [
+    {
+     "sent": "egg fried rice please",
+     "text": "There is no egg fried rice available in Hyderabad right now. How about Lemon Rice (Special) from Dosa Darbar 58 (₹409)?",
+     "decisions": [
+      {
+       "kind": "offer",
+       "rule": "P7",
+       "reason": "Nothing on the menus matches."
+      }
+     ],
+     "tools": [
+      {
+       "call_id": "041b84ed00db",
+       "name": "view_cart",
+       "args": {},
+       "ok": true,
+       "summary": "The cart is empty",
+       "latency_ms": 169
+      },
+      {
+       "call_id": "be8a8a691fc7",
+       "name": "search_restaurants",
+       "args": {
+        "query": "egg fried rice",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "0 of 0 matching restaurants",
+       "latency_ms": 147
+      },
+      {
+       "call_id": "25d858e1e363",
+       "name": "search_restaurants",
+       "args": {
+        "query": "fried rice",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "0 of 0 matching restaurants",
+       "latency_ms": 189
+      },
+      {
+       "call_id": "61bc95f0e056",
+       "name": "search_restaurants",
+       "args": {
+        "query": "egg fried",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "0 of 0 matching restaurants",
+       "latency_ms": 108
+      },
+      {
+       "call_id": "a453cfd141ea",
+       "name": "search_restaurants",
+       "args": {
+        "query": "rice",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "5 of 5 matching restaurants",
+       "latency_ms": 105
+      }
+     ],
+     "usage": {
+      "tool_calls": 5,
+      "llm_calls": 1,
+      "input_tokens": 1023,
+      "output_tokens": 22,
+      "cost_usd": 0.0003619,
+      "latency_ms": 1597,
+      "model": "gemini-3.5-flash-lite"
+     },
+     "error": null,
+     "carts": [
+      {
+       "items": {},
+       "total": 0,
+       "address": "City centre, Hyderabad, City centre, Hyderabad",
+       "eta_minutes": null,
+       "reasons": []
+      }
+     ],
+     "previews": [],
+     "orders": [],
+     "first_text_ms": 1694,
+     "latency_ms": 1720,
+     "finished": true
+    }
+   ]
+  }
+ ]
+}

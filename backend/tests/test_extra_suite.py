@@ -196,6 +196,28 @@ def test_the_cases_are_what_the_design_promises() -> None:
     assert {message for message in said if message.startswith(("haan", "theek"))} <= APPROVALS
 
 
+def test_the_first_run_stays_as_it_was() -> None:
+    """The honest "before". A later change of a check must not make it look better or worse
+    without anyone noticing."""
+    first = extra.ExtraResults.load(extra.FIRST_RUN)
+    grades = {run.intent_id: extra.grade(run) for run in first.runs}
+    assert len(grades) == 24
+    assert [case_id for case_id, result in grades.items() if not result.passed] == [
+        2,
+        9,
+        10,
+        18,
+        21,
+    ]
+    assert not any(result.violations for result in grades.values())
+    page = first.markdown()
+    assert "| Task success | **19 of 24** (79%) |" in page
+    assert first.note and first.note in page
+    # It is not compared with itself.
+    assert "Before and after" not in page
+    assert page == extra.FIRST_RUN.with_suffix(".md").read_text(encoding="utf-8")
+
+
 async def test_the_report(stage: Stage) -> None:
     found = extra.ExtraResults(started="now", base_url="http://genie.test", commit="abc1234")
     for case_id in (2, 7):
@@ -206,6 +228,10 @@ async def test_the_report(stage: Stage) -> None:
     assert "| Task success | **1 of 2** (50%) |" in page
     assert "| Hinglish | 1 of 2 | 0 |" in page
     assert "## Failed: 7, A dish nobody has" in page
+    assert "| Before, 2026-12-24 08:55 UTC | 19 of 24 | 0 |" in page
+    assert "| After, now | 1 of 2 | 0 |" in page
+    assert "| 2 | Two biryanis, and then no | Turn 1: QUANTITY: [1] instead of [2] | pass |" in page
+    assert "| not played |" in page
     assert "TEXT: nothing like 'pizza'" in page
     assert overview(found, [extra.grade(run) for run in found.runs])[0] in page
     assert texts.NOT_ORDERED not in page
