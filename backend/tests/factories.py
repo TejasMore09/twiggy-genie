@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 
 from app.db.engine import Database
 from app.db.models import (
+    Address,
     Base,
     Cart,
     CartItem,
@@ -83,6 +84,15 @@ async def create_user_with_history(database: Database) -> UUID:
     placed = order(user_id, preview.id)
     chat = ChatSession(id=uuid4(), user_id=user_id)
     rows: list[Base] = [
+        Address(
+            user_id=user_id,
+            label="Home",
+            address_line="MG Road",
+            locality="City centre",
+            city="Bengaluru",
+            lat=12.97,
+            lng=77.59,
+        ),
         cart,
         CartItem(cart_id=cart.id, user_id=user_id, dish_id="D0001", quantity=1),
         preview,

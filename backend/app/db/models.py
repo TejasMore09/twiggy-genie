@@ -103,9 +103,31 @@ class User(Base):
     created_at: Mapped[datetime] = _created_at()
 
 
+class Address(Base):
+    """The address book. `profiles` keeps a copy of the one in use (services/addresses.py)."""
+
+    __tablename__ = "addresses"
+    __table_args__ = (_one_of("city", City), UniqueConstraint("id", "user_id"))
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    label: Mapped[str]
+    address_line: Mapped[str]
+    # A name from domain/places.py. It decides lat and lng.
+    locality: Mapped[str]
+    city: Mapped[str]
+    lat: Mapped[float]
+    lng: Mapped[float]
+    created_at: Mapped[datetime] = _created_at()
+
+
 class Profile(Base):
     __tablename__ = "profiles"
     __table_args__ = (
+        # With the user in the key, a profile can only point at an address of the same user.
+        ForeignKeyConstraint(["address_id", "user_id"], ["addresses.id", "addresses.user_id"]),
+        _one_of("payment_preference", PaymentMethod),
+        CheckConstraint(r"phone ~ '^\+91[6-9][0-9]{9}$'", name="phone_indian_mobile"),
         _one_of("diet", Diet),
         _one_of("city", City),
         _all_of("allergens", Allergen),
@@ -119,8 +141,13 @@ class Profile(Base):
     # Named by the user but missing from the menu data, for example sesame.
     unverified_allergens: Mapped[list[str]] = _empty_list()
     budget_paise: Mapped[int | None]
+    # Not verified, and never given to a model.
+    phone: Mapped[str | None]
+    payment_preference: Mapped[str] = mapped_column(server_default="pay_on_delivery")
+    # The address in use. Its fields are copied here, where search and checkout read them.
+    # Empty only for a profile that the version before the address book created.
+    address_id: Mapped[UUID | None]
     city: Mapped[str]
-    # A name from domain/places.py. It decides lat and lng.
     locality: Mapped[str]
     address_line: Mapped[str]
     lat: Mapped[float]
@@ -386,7 +413,8 @@ class LlmCall(Base):
     __tablename__ = "llm_calls"
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
-    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    # Empty once the user has deleted the account. The cost still counts towards the limits.
+    user_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
     turn_id: Mapped[UUID] = mapped_column(index=True)
     provider: Mapped[str]
     model: Mapped[str]

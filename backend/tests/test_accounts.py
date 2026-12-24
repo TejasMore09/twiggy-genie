@@ -28,7 +28,12 @@ PROFILE = {
     "locality": "Indiranagar",
     "address_line": "12, 100 Feet Road",
 }
+ADDRESS = {"city", "locality", "address_line"}
+# What `PUT /api/profile` takes. The address has its own routes.
+CHANGE = {name: value for name, value in PROFILE.items() if name not in ADDRESS}
 PROFILE_VIEW = PROFILE | {
+    "phone": None,
+    "payment_preference": "pay_on_delivery",
     "allergens": ["peanut"],
     "unverified_allergens": ["sesame"],
     "city": "Bengaluru",
@@ -137,13 +142,38 @@ async def test_expired_session_is_refused(
 
 async def test_profile_can_be_changed(client: httpx2.AsyncClient) -> None:
     await sign_up(client, new_email())
-    change = PROFILE | {"diet": "veg", "allergens": [], "budget": None, "city": "Pune"}
-    reply = await client.put("/api/profile", json=change | {"locality": "Kothrud"})
+    change: dict[str, Any] = {
+        "display_name": "Asha R",
+        "diet": "veg",
+        "allergens": [],
+        "budget": None,
+        "phone": "098765 43210",
+        "payment_preference": "upi_demo",
+    }
+    reply = await client.put("/api/profile", json=change)
     assert reply.status_code == 200
     profile = (await client.get("/api/me")).json()["profile"]
     assert profile == reply.json()
-    assert (profile["diet"], profile["budget"], profile["locality"]) == ("veg", None, "Kothrud")
-    assert profile["allergens"] == profile["unverified_allergens"] == []
+    assert profile == PROFILE_VIEW | change | {"phone": "+919876543210", "unverified_allergens": []}
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        # Ignoring it in silence would look as if food now went there.
+        ({"city": "Pune"}, "city: Extra inputs are not permitted"),
+        ({"phone": "12345"}, "phone: Enter an Indian mobile number with 10 digits"),
+        ({"payment_preference": "credit_card"}, "payment_preference"),
+    ],
+)
+async def test_a_bad_profile_change_is_explained(
+    client: httpx2.AsyncClient, change: dict[str, Any], message: str
+) -> None:
+    await sign_up(client, new_email())
+    reply = await client.put("/api/profile", json=CHANGE | change)
+    assert (reply.status_code, reply.json()["code"]) == (422, "INVALID_ARGUMENT")
+    assert message in reply.json()["message"]
+    assert str(change.get("phone", "-")) not in reply.json()["message"]
 
 
 @pytest.mark.parametrize(
@@ -182,6 +212,11 @@ async def test_error_does_not_repeat_the_password(client: httpx2.AsyncClient) ->
         ("PUT", "/api/profile"),
         ("POST", "/api/tokens"),
         ("DELETE", f"/api/tokens/{uuid4()}"),
+        ("POST", "/api/addresses"),
+        ("PUT", f"/api/addresses/{uuid4()}"),
+        ("DELETE", f"/api/addresses/{uuid4()}"),
+        ("POST", f"/api/addresses/{uuid4()}/use"),
+        ("POST", "/api/account/delete"),
     ],
 )
 async def test_other_websites_cannot_use_the_cookie(
@@ -193,8 +228,9 @@ async def test_other_websites_cannot_use_the_cookie(
     bodies: dict[str, Any] = {
         "/api/auth/signup": {"email": new_email(), "password": PASSWORD, "profile": PROFILE},
         "/api/auth/login": {"email": new_email(), "password": PASSWORD},
-        "/api/profile": PROFILE,
+        "/api/profile": CHANGE,
         "/api/tokens": {"name": "x"},
+        "/api/account/delete": {"password": PASSWORD},
     }
     reply = await client.request(method, path, json=bodies.get(path), headers=headers)
     assert (reply.status_code, reply.json()["code"]) == (403, "FORBIDDEN")

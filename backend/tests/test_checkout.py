@@ -29,6 +29,7 @@ from app.db.models import (
     Profile,
     Restaurant,
 )
+from app.domain.vocabulary import PaymentMethod
 from app.identity import acting_as
 from app.mcp_server.server import create_mcp_server
 from app.services import checkout
@@ -532,3 +533,19 @@ async def test_no_rest_route_places_an_order(client: httpx2.AsyncClient) -> None
 
 def test_the_clock_has_a_time_zone() -> None:
     assert isinstance(utc_now(), datetime) and utc_now().tzinfo is not None
+
+
+async def test_the_preferred_way_to_pay_is_on_the_order(database: Database) -> None:
+    """It is only a label. Nothing is ever charged."""
+    user_id = await user(database, payment_preference="upi_demo")
+    await change(database, user_id, DOSA)
+    preview = await checkout.preview_order(database, user_id)
+    assert preview.payment_method == PaymentMethod.UPI_DEMO
+    # Another choice at checkout wins, and does not change the preference.
+    other = await checkout.preview_order(
+        database, user_id, payment_method=PaymentMethod.PAY_ON_DELIVERY
+    )
+    assert other.payment_method == PaymentMethod.PAY_ON_DELIVERY
+    placed = await checkout.place_order(database, user_id, preview.confirmation_id, sim_speed=1)
+    assert placed.order is not None
+    assert placed.order.payment_method == PaymentMethod.UPI_DEMO

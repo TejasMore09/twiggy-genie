@@ -95,6 +95,17 @@ def parse_city(text: str) -> City:
     return _parse(text, City, CITIES)
 
 
+def parse_phone(text: str) -> str | None:
+    """An Indian mobile number as +91 and ten digits. Empty means no number."""
+    plain = re.sub(r"[\s()-]", "", text)
+    if not plain:
+        return None
+    match = re.fullmatch(r"(?:\+?91|0)?([6-9][0-9]{9})", plain)
+    if match is None:
+        raise ValueError("Enter an Indian mobile number with 10 digits")
+    return f"+91{match[1]}"
+
+
 def parse_allergens(texts: Iterable[str]) -> tuple[list[Allergen], list[str]]:
     """Split into the allergens we can check and the ones we cannot."""
     known: set[Allergen] = set()

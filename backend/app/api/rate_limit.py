@@ -44,6 +44,8 @@ class Limits:
     def __init__(self) -> None:
         # Password guessing against one account, from any number of addresses.
         self.login_per_email = RateLimiter(10)
+        # The same for someone who found an open browser and wants to delete the account.
+        self.password_per_user = RateLimiter(5)
         # Everyone who uses the web app reaches us through a few Vercel addresses, so this
         # one has to be generous.
         self.accounts_per_address = RateLimiter(60)

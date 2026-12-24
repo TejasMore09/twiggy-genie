@@ -35,13 +35,22 @@ def as_secret(url: URL) -> SecretStr:
     return SecretStr(url.render_as_string(hide_password=False))
 
 
-async def recreate() -> None:
+async def _on_server(*statements: str) -> None:
     engine = create_engine(as_secret(SERVER))
     async with engine.connect() as connection:
         connection = await connection.execution_options(isolation_level="AUTOCOMMIT")
-        await connection.execute(text(f"DROP DATABASE IF EXISTS {NAME} WITH (FORCE)"))
-        await connection.execute(text(f"CREATE DATABASE {NAME}"))
+        for statement in statements:
+            await connection.execute(text(statement))
     await engine.dispose()
+
+
+async def drop(name: str) -> None:
+    await _on_server(f"DROP DATABASE IF EXISTS {name} WITH (FORCE)")
+
+
+async def recreate(name: str) -> None:
+    await drop(name)
+    await _on_server(f"CREATE DATABASE {name}")
 
 
 async def fill(owner_url: SecretStr) -> None:
@@ -57,7 +66,7 @@ def test_database() -> Iterator[TestDatabase]:
     if SERVER.host not in ("127.0.0.1", "localhost"):
         pytest.exit("TEST_DATABASE_URL must point at a local database")
     try:
-        asyncio.run(recreate())
+        asyncio.run(recreate(NAME))
     except OSError:
         pytest.fail("No local Postgres. Start one with: docker compose up -d", pytrace=False)
 

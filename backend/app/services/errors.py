@@ -29,6 +29,16 @@ class ForbiddenError(ServiceError):
     code = "FORBIDDEN"
 
 
+class WrongPasswordError(ServiceError):
+    """Not "not logged in": the session is fine, so the web app must not end it."""
+
+    code = "WRONG_PASSWORD"
+
+
+class AddressInUseError(ServiceError):
+    code = "ADDRESS_IN_USE"
+
+
 class NotFoundError(ServiceError):
     """Also used for another user's rows, so that ids cannot be probed."""
 

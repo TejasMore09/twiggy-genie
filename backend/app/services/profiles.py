@@ -1,17 +1,26 @@
-"""A user's diet, allergens, budget and address."""
+"""A user's name, food rules, budget, phone and way to pay.
 
-from typing import Annotated
+The address is changed in services/addresses.py."""
+
+from typing import Annotated, Self
 from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    model_validator,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.engine import Database
 from app.db.models import Profile
 from app.domain.guardrails import EatingRules
 from app.domain.places import CITY_CENTRE, find_place
-from app.domain.profile_words import parse_allergens, parse_city, parse_diet
-from app.domain.vocabulary import Allergen, City, Diet
+from app.domain.profile_words import parse_allergens, parse_city, parse_diet, parse_phone
+from app.domain.vocabulary import Allergen, City, Diet, PaymentMethod
 from app.services.errors import NotFoundError
 
 DietWord = Annotated[
@@ -36,27 +45,52 @@ def _one_line(text: str) -> str:
 
 
 OneLine = Annotated[str, AfterValidator(_one_line)]
+DisplayName = Annotated[OneLine, Field(max_length=60)]
+Phone = Annotated[str | None, Field(max_length=30), AfterValidator(lambda v: v and parse_phone(v))]
 
 
-class FoodRules(BaseModel):
+class Preferences(BaseModel):
     diet: DietWord
     allergens: Annotated[list[AllergenWord], Field(max_length=20)] = []
-    city: CityWord
     budget: Rupees | None = None
 
 
-class ProfileInput(FoodRules):
-    display_name: Annotated[OneLine, Field(max_length=60)]
-    address_line: Annotated[OneLine, Field(max_length=200)]
+class FoodRules(Preferences):
+    """What the token endpoint for automated tests takes."""
+
+    city: CityWord
+
+
+class PlaceInput(BaseModel):
+    city: CityWord
     locality: str = CITY_CENTRE
+    address_line: Annotated[OneLine, Field(max_length=200)]
 
     @model_validator(mode="after")
-    def check_locality(self) -> "ProfileInput":
+    def check_locality(self) -> Self:
         find_place(self.city, self.locality)
         return self
 
 
+class ProfileInput(FoodRules, PlaceInput):
+    """What sign-up asks for."""
+
+    display_name: DisplayName
+
+
+class ProfileChange(Preferences):
+    """Replaces everything except the address. An address sent here is refused, not ignored."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    display_name: DisplayName
+    phone: Phone = None
+    payment_preference: PaymentMethod = PaymentMethod.PAY_ON_DELIVERY
+
+
 class ProfileView(BaseModel):
+    """Genie reads this one, so the phone number must stay out of it."""
+
     display_name: str
     diet: Diet
     allergens: list[str]
@@ -68,17 +102,18 @@ class ProfileView(BaseModel):
     address_line: str
 
 
-def apply_input(profile: Profile, data: ProfileInput) -> None:
-    place = find_place(data.city, data.locality)
-    profile.display_name = data.display_name
+class AccountProfile(ProfileView):
+    """What the user sees on their own account page."""
+
+    phone: str | None
+    payment_preference: PaymentMethod
+
+
+def apply_preferences(profile: Profile, data: Preferences) -> None:
     profile.diet = data.diet
     known, unverified = parse_allergens(data.allergens)
     profile.allergens, profile.unverified_allergens = list(known), unverified
     profile.budget_paise = data.budget * 100 if data.budget else None
-    profile.city = data.city
-    profile.locality = data.locality
-    profile.address_line = data.address_line
-    profile.lat, profile.lng = place.lat, place.lng
 
 
 def to_view(profile: Profile) -> ProfileView:
@@ -94,6 +129,14 @@ def to_view(profile: Profile) -> ProfileView:
     )
 
 
+def to_account_view(profile: Profile) -> AccountProfile:
+    return AccountProfile(
+        **to_view(profile).model_dump(),
+        phone=profile.phone,
+        payment_preference=PaymentMethod(profile.payment_preference),
+    )
+
+
 def eating_rules(profile: Profile) -> EatingRules:
     return EatingRules(
         Diet(profile.diet),
@@ -102,8 +145,8 @@ def eating_rules(profile: Profile) -> EatingRules:
     )
 
 
-async def load_profile(session: AsyncSession, user_id: UUID) -> Profile:
-    profile = await session.get(Profile, user_id)
+async def load_profile(session: AsyncSession, user_id: UUID, lock: bool = False) -> Profile:
+    profile = await session.get(Profile, user_id, with_for_update=lock)
     if profile is None:
         raise NotFoundError("Profile not found.")
     return profile
@@ -114,9 +157,12 @@ async def get_profile(database: Database, user_id: UUID) -> ProfileView:
         return to_view(await load_profile(session, user_id))
 
 
-async def update_profile(database: Database, user_id: UUID, data: ProfileInput) -> ProfileView:
+async def update_profile(database: Database, user_id: UUID, data: ProfileChange) -> AccountProfile:
     async with database.for_user(user_id) as session:
         profile = await load_profile(session, user_id)
-        apply_input(profile, data)
+        apply_preferences(profile, data)
+        profile.display_name = data.display_name
+        profile.phone = data.phone
+        profile.payment_preference = data.payment_preference
         await session.flush()
-        return to_view(profile)
+        return to_account_view(profile)

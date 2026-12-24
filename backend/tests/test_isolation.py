@@ -23,6 +23,7 @@ from app.main import create_app
 from app.mcp_server.server import create_mcp_server
 from app.services.checkout import place_order, preview_order
 from tests.test_accounts import new_email, sign_up
+from tests.test_addresses import OFFICE, add
 from tests.test_cart import change
 from tests.test_catalog import user
 from tests.test_checkout import DOSA
@@ -33,6 +34,10 @@ pytestmark = pytest.mark.anyio
 
 async def token_of_b(client: httpx2.AsyncClient, _: Database) -> str:
     return str((await create_token(client))["id"])
+
+
+async def address_of_b(client: httpx2.AsyncClient, _: Database) -> str:
+    return str((await add(client))["id"])
 
 
 async def order_of_b(client: httpx2.AsyncClient, database: Database) -> str:
@@ -61,6 +66,9 @@ async def chat_of_b(client: httpx2.AsyncClient, _: Database) -> str:
 
 # How user B gets an id of each kind, and the error user A must see.
 ROUTES: dict[str, tuple[Callable[[httpx2.AsyncClient, Database], Awaitable[str]], str]] = {
+    "DELETE /api/addresses/{address_id}": (address_of_b, "NOT_FOUND"),
+    "PUT /api/addresses/{address_id}": (address_of_b, "NOT_FOUND"),
+    "POST /api/addresses/{address_id}/use": (address_of_b, "NOT_FOUND"),
     "DELETE /api/tokens/{token_id}": (token_of_b, "NOT_FOUND"),
     "GET /api/chat/{session_id}": (chat_of_b, "NOT_FOUND"),
     "GET /api/orders/{order_id}": (order_of_b, "ORDER_NOT_FOUND"),
@@ -106,13 +114,14 @@ async def test_another_users_id_is_not_found(
 
     method, path = route.split(" ")
     url = re.sub(r"{\w+}", their_id, path)
-    reply = await client.request(method, url)
+    body = OFFICE if method == "PUT" else None
+    reply = await client.request(method, url, json=body)
     assert (reply.status_code, reply.json()["code"]) == (404, code)
 
     # It was a real id: its owner can still use it.
     client.cookies.clear()
     client.cookies.update(their_cookies)
-    assert (await client.request(method, url)).is_success
+    assert (await client.request(method, url, json=body)).is_success
 
 
 @pytest.mark.parametrize("tool", TOOLS)

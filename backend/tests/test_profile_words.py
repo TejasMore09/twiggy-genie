@@ -1,7 +1,7 @@
 import pytest
 
 from app.domain.places import CITY_CENTRE, LOCALITIES
-from app.domain.profile_words import parse_allergens, parse_city, parse_diet
+from app.domain.profile_words import parse_allergens, parse_city, parse_diet, parse_phone
 from app.domain.vocabulary import Allergen, City, Diet
 
 
@@ -47,6 +47,23 @@ def test_cities(text: str, city: str) -> None:
 )
 def test_allergens(texts: list[str], known: list[str], unverified: list[str]) -> None:
     assert parse_allergens(texts) == (known, unverified)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["9123456789", "+91 91234 56789", "91-9123456789", "09123456789", "(+91) 9123456789"],
+)
+def test_phone(text: str) -> None:
+    assert parse_phone(text) == "+919123456789"
+    assert parse_phone(" ") is None
+
+
+@pytest.mark.parametrize(
+    "text", ["912345678", "5123456789", "+1 9123456789", "9123456789 x", "९१२३४५६७८९"]
+)
+def test_not_an_indian_mobile_number(text: str) -> None:
+    with pytest.raises(ValueError, match="Indian mobile number"):
+        parse_phone(text)
 
 
 @pytest.mark.parametrize("allergen", list(Allergen))

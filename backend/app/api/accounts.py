@@ -1,4 +1,4 @@
-"""Sign-up, login, the profile, API tokens and the test token endpoint."""
+"""Sign-up, login, the profile, addresses, API tokens and the test token endpoint."""
 
 from typing import Annotated
 from uuid import UUID
@@ -20,9 +20,10 @@ from app.api.rate_limit import client_address
 from app.config import Settings
 from app.domain.places import LOCALITIES
 from app.domain.vocabulary import Allergen, City, Diet
-from app.services import accounts, profiles, tokens
-from app.services.accounts import Account, LoginInput, SignUpInput
-from app.services.profiles import FoodRules, OneLine, ProfileInput, ProfileView
+from app.services import accounts, addresses, profiles, tokens
+from app.services.accounts import Account, LoginInput, Password, SignUpInput
+from app.services.addresses import AddressInput, AddressView
+from app.services.profiles import AccountProfile, FoodRules, OneLine, ProfileChange
 from app.services.tokens import NewToken, TokenView
 
 router = APIRouter(prefix="/api", dependencies=[PRIVATE])
@@ -77,6 +78,23 @@ async def log_out(request: Request, response: Response, database: DatabaseDep) -
     response.delete_cookie(SESSION_COOKIE)
 
 
+class DeleteAccount(BaseModel):
+    password: Password
+
+
+@router.post("/account/delete", status_code=204, tags=["profile"])
+async def delete_account(
+    data: DeleteAccount,
+    response: Response,
+    user_id: SessionUser,
+    database: DatabaseDep,
+    limits: LimitsDep,
+) -> None:
+    limits.password_per_user.check(str(user_id))
+    await accounts.delete_account(database, user_id, data.password)
+    response.delete_cookie(SESSION_COOKIE)
+
+
 @router.get("/me", tags=["profile"])
 async def me(user_id: AnyUser, database: DatabaseDep) -> Account:
     return await accounts.get_account(database, user_id)
@@ -84,8 +102,8 @@ async def me(user_id: AnyUser, database: DatabaseDep) -> Account:
 
 @router.put("/profile", tags=["profile"])
 async def update_profile(
-    data: ProfileInput, user_id: SessionUser, database: DatabaseDep
-) -> ProfileView:
+    data: ProfileChange, user_id: SessionUser, database: DatabaseDep
+) -> AccountProfile:
     return await profiles.update_profile(database, user_id, data)
 
 
@@ -103,6 +121,37 @@ async def profile_options() -> ProfileOptions:
         allergens=list(Allergen),
         localities={city: list(places) for city, places in LOCALITIES.items()},
     )
+
+
+# Only for the web app: an assistant's token must not be able to change where food goes.
+@router.get("/addresses", tags=["addresses"])
+async def list_addresses(user_id: SessionUser, database: DatabaseDep) -> list[AddressView]:
+    return await addresses.list_addresses(database, user_id)
+
+
+@router.post("/addresses", status_code=201, tags=["addresses"])
+async def add_address(
+    data: AddressInput, user_id: SessionUser, database: DatabaseDep
+) -> AddressView:
+    return await addresses.add_address(database, user_id, data)
+
+
+@router.put("/addresses/{address_id}", tags=["addresses"])
+async def change_address(
+    address_id: UUID, data: AddressInput, user_id: SessionUser, database: DatabaseDep
+) -> AddressView:
+    return await addresses.change_address(database, user_id, address_id, data)
+
+
+@router.post("/addresses/{address_id}/use", tags=["addresses"])
+async def use_address(address_id: UUID, user_id: SessionUser, database: DatabaseDep) -> AddressView:
+    """Deliver here from now on."""
+    return await addresses.use_address(database, user_id, address_id)
+
+
+@router.delete("/addresses/{address_id}", status_code=204, tags=["addresses"])
+async def delete_address(address_id: UUID, user_id: SessionUser, database: DatabaseDep) -> None:
+    await addresses.delete_address(database, user_id, address_id)
 
 
 class TokenRequest(BaseModel):

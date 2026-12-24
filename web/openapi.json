@@ -15,7 +15,7 @@
             "title": "Email"
           },
           "profile": {
-            "$ref": "#/components/schemas/ProfileView"
+            "$ref": "#/components/schemas/AccountProfile"
           }
         },
         "required": [
@@ -23,6 +23,149 @@
           "profile"
         ],
         "title": "Account",
+        "type": "object"
+      },
+      "AccountProfile": {
+        "description": "What the user sees on their own account page.",
+        "properties": {
+          "address_line": {
+            "title": "Address Line",
+            "type": "string"
+          },
+          "allergens": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allergens",
+            "type": "array"
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget"
+          },
+          "city": {
+            "$ref": "#/components/schemas/City"
+          },
+          "diet": {
+            "$ref": "#/components/schemas/Diet"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "locality": {
+            "title": "Locality",
+            "type": "string"
+          },
+          "payment_preference": {
+            "$ref": "#/components/schemas/PaymentMethod"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "unverified_allergens": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unverified Allergens",
+            "type": "array"
+          }
+        },
+        "required": [
+          "display_name",
+          "diet",
+          "allergens",
+          "unverified_allergens",
+          "budget",
+          "city",
+          "locality",
+          "address_line",
+          "phone",
+          "payment_preference"
+        ],
+        "title": "AccountProfile",
+        "type": "object"
+      },
+      "AddressInput": {
+        "properties": {
+          "address_line": {
+            "maxLength": 200,
+            "title": "Address Line",
+            "type": "string"
+          },
+          "city": {
+            "$ref": "#/components/schemas/City"
+          },
+          "label": {
+            "maxLength": 30,
+            "title": "Label",
+            "type": "string"
+          },
+          "locality": {
+            "default": "City centre",
+            "title": "Locality",
+            "type": "string"
+          }
+        },
+        "required": [
+          "city",
+          "address_line",
+          "label"
+        ],
+        "title": "AddressInput",
+        "type": "object"
+      },
+      "AddressView": {
+        "properties": {
+          "address_line": {
+            "title": "Address Line",
+            "type": "string"
+          },
+          "city": {
+            "$ref": "#/components/schemas/City"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "locality": {
+            "title": "Locality",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "address_line",
+          "locality",
+          "city",
+          "is_default"
+        ],
+        "title": "AddressView",
         "type": "object"
       },
       "Allergen": {
@@ -521,6 +664,22 @@
         "title": "DayPart",
         "type": "string"
       },
+      "DeleteAccount": {
+        "properties": {
+          "password": {
+            "format": "password",
+            "maxLength": 128,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "title": "DeleteAccount",
+        "type": "object"
+      },
       "DeliveryAddress": {
         "properties": {
           "address_line": {
@@ -668,6 +827,7 @@
         "type": "object"
       },
       "FoodRules": {
+        "description": "What the token endpoint for automated tests takes.",
         "properties": {
           "allergens": {
             "default": [],
@@ -1233,7 +1393,68 @@
         "title": "PaymentMethod",
         "type": "string"
       },
+      "ProfileChange": {
+        "additionalProperties": false,
+        "description": "Replaces everything except the address. An address sent here is refused, not ignored.",
+        "properties": {
+          "allergens": {
+            "default": [],
+            "items": {
+              "maxLength": 40,
+              "pattern": "^[\\w \\-]*$",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Allergens",
+            "type": "array"
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget"
+          },
+          "diet": {
+            "$ref": "#/components/schemas/Diet"
+          },
+          "display_name": {
+            "maxLength": 60,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "payment_preference": {
+            "$ref": "#/components/schemas/PaymentMethod",
+            "default": "pay_on_delivery"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "required": [
+          "diet",
+          "display_name"
+        ],
+        "title": "ProfileChange",
+        "type": "object"
+      },
       "ProfileInput": {
+        "description": "What sign-up asks for.",
         "properties": {
           "address_line": {
             "maxLength": 200,
@@ -1282,10 +1503,10 @@
           }
         },
         "required": [
-          "diet",
           "city",
-          "display_name",
-          "address_line"
+          "address_line",
+          "diet",
+          "display_name"
         ],
         "title": "ProfileInput",
         "type": "object"
@@ -1326,65 +1547,6 @@
           "localities"
         ],
         "title": "ProfileOptions",
-        "type": "object"
-      },
-      "ProfileView": {
-        "properties": {
-          "address_line": {
-            "title": "Address Line",
-            "type": "string"
-          },
-          "allergens": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Allergens",
-            "type": "array"
-          },
-          "budget": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Budget"
-          },
-          "city": {
-            "$ref": "#/components/schemas/City"
-          },
-          "diet": {
-            "$ref": "#/components/schemas/Diet"
-          },
-          "display_name": {
-            "title": "Display Name",
-            "type": "string"
-          },
-          "locality": {
-            "title": "Locality",
-            "type": "string"
-          },
-          "unverified_allergens": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Unverified Allergens",
-            "type": "array"
-          }
-        },
-        "required": [
-          "display_name",
-          "diet",
-          "allergens",
-          "unverified_allergens",
-          "budget",
-          "city",
-          "locality",
-          "address_line"
-        ],
-        "title": "ProfileView",
         "type": "object"
       },
       "RestaurantView": {
@@ -1753,6 +1915,235 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/account/delete": {
+      "post": {
+        "operationId": "delete_account_api_account_delete_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccount"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Account",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
+    "/api/addresses": {
+      "get": {
+        "operationId": "list_addresses_api_addresses_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AddressView"
+                  },
+                  "title": "Response List Addresses Api Addresses Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Addresses",
+        "tags": [
+          "addresses"
+        ]
+      },
+      "post": {
+        "operationId": "add_address_api_addresses_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddressInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddressView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Address",
+        "tags": [
+          "addresses"
+        ]
+      }
+    },
+    "/api/addresses/{address_id}": {
+      "delete": {
+        "operationId": "delete_address_api_addresses__address_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "address_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Address Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Address",
+        "tags": [
+          "addresses"
+        ]
+      },
+      "put": {
+        "operationId": "change_address_api_addresses__address_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "address_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Address Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddressInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddressView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Address",
+        "tags": [
+          "addresses"
+        ]
+      }
+    },
+    "/api/addresses/{address_id}/use": {
+      "post": {
+        "description": "Deliver here from now on.",
+        "operationId": "use_address_api_addresses__address_id__use_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "address_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Address Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddressView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Use Address",
+        "tags": [
+          "addresses"
+        ]
+      }
+    },
     "/api/auth/login": {
       "post": {
         "operationId": "log_in_api_auth_login_post",
@@ -2300,7 +2691,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProfileInput"
+                "$ref": "#/components/schemas/ProfileChange"
               }
             }
           },
@@ -2311,7 +2702,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProfileView"
+                  "$ref": "#/components/schemas/AccountProfile"
                 }
               }
             },

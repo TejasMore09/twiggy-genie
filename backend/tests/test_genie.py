@@ -687,7 +687,11 @@ async def test_cancel_with_a_preview_open_means_the_preview(stage: Stage) -> Non
 
 async def test_the_models_never_see_who_the_user_is(stage: Stage) -> None:
     visitor = await stage.visitor(
-        display_name="Zebulon", address_line="77 Secret Lane", locality="Hidden Park", budget=5
+        display_name="Zebulon",
+        address_line="77 Secret Lane",
+        locality="Hidden Park",
+        phone="+919876500000",
+        budget=5,
     )
     stage.models.talk = lambda prompt: (
         says("Fine.") if "tool_call_id" in prompt else calls(("view_cart", {}), ("get_menu", {}))
@@ -705,7 +709,7 @@ async def test_the_models_never_see_who_the_user_is(stage: Stage) -> None:
     assert turn.text == "Fine."
     everything = said.text + "".join(stage.models.prompts)
     assert "Masala Dosa" in everything
-    for secret in ("Zebulon", "Secret Lane", "Hidden Park"):
+    for secret in ("Zebulon", "Secret Lane", "Hidden Park", "98765"):
         assert secret not in everything
 
 

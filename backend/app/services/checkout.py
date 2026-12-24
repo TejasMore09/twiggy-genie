@@ -130,13 +130,16 @@ async def preview_order(
     database: Database,
     user_id: UUID,
     max_total: int | None = None,
-    payment_method: PaymentMethod = PaymentMethod.PAY_ON_DELIVERY,
+    payment_method: PaymentMethod | None = None,
 ) -> PreviewView:
-    """What would be ordered, and the confirmation id that place_order needs."""
+    """What would be ordered, and the confirmation id that place_order needs.
+
+    Without a payment method, the one from the user's profile is used."""
     async with database.for_user(user_id) as session:
         # Locked, so that the preview and its hash describe the same moment.
         cart = await active_cart(session, user_id, lock=True)
         profile = await load_profile(session, user_id)
+        payment_method = payment_method or PaymentMethod(profile.payment_preference)
         contents = await load_contents(session, profile, eating_rules(profile), cart)
         cart, travel = _check_can_be_ordered(contents)
         bill = contents.bill

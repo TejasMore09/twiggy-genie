@@ -1,11 +1,11 @@
-"""Sign-up, login, and the users that automated tests create."""
+"""Sign-up, login, deleting an account, and the users that automated tests create."""
 
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, Field, SecretStr, StringConstraints
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,8 +13,15 @@ from app.db.engine import Database
 from app.db.models import LoginSession, Profile, User
 from app.domain.places import CITY_CENTRE
 from app.services import tokens
-from app.services.errors import EmailTakenError, NotLoggedInError
-from app.services.profiles import FoodRules, ProfileInput, ProfileView, apply_input, to_view
+from app.services.addresses import first_address, put_in_use
+from app.services.errors import EmailTakenError, NotLoggedInError, WrongPasswordError
+from app.services.profiles import (
+    AccountProfile,
+    FoodRules,
+    ProfileInput,
+    apply_preferences,
+    to_account_view,
+)
 from app.services.secrets import hash_password, hash_token, new_token, password_matches
 
 SESSION_LIFETIME = timedelta(days=7)
@@ -30,10 +37,13 @@ Email = Annotated[
 ]
 
 
+# The upper limit stops very long passwords from being used to overload the server.
+Password = Annotated[SecretStr, Field(max_length=128)]
+
+
 class LoginInput(BaseModel):
     email: Email
-    # The upper limit stops very long passwords from being used to overload the server.
-    password: Annotated[SecretStr, Field(max_length=128)]
+    password: Password
 
 
 class SignUpInput(LoginInput):
@@ -43,14 +53,18 @@ class SignUpInput(LoginInput):
 
 class Account(BaseModel):
     email: str | None
-    profile: ProfileView
+    profile: AccountProfile
 
 
 async def _create_user(session: AsyncSession, user: User, data: ProfileInput) -> Profile:
     session.add(user)
     await session.flush()
-    profile = Profile(user_id=user.id)
-    apply_input(profile, data)
+    address = first_address(user.id, data)
+    session.add(address)
+    await session.flush()
+    profile = Profile(user_id=user.id, display_name=data.display_name)
+    apply_preferences(profile, data)
+    put_in_use(profile, address)
     session.add(profile)
     await session.flush()
     return profile
@@ -81,7 +95,7 @@ async def sign_up(database: Database, data: SignUpInput) -> tuple[Account, str]:
         async with database.for_user(user.id) as session:
             profile = await _create_user(session, user, data.profile)
             token = await _start_session(session, user.id)
-            return Account(email=user.email, profile=to_view(profile)), token
+            return Account(email=user.email, profile=to_account_view(profile)), token
     except IntegrityError as error:
         # The unique constraint decides, so two sign-ups at the same moment cannot both win.
         if "uq_users_email" in str(error.orig):
@@ -134,7 +148,18 @@ async def get_account(database: Database, user_id: UUID) -> Account:
     async with database.for_user(user_id) as session:
         user = await session.get_one(User, user_id)
         profile = await session.get_one(Profile, user_id)
-        return Account(email=user.email, profile=to_view(profile))
+        return Account(email=user.email, profile=to_account_view(profile))
+
+
+async def delete_account(database: Database, user_id: UUID, password: SecretStr) -> None:
+    """Delete the user and every row that belongs to them. There is no way back."""
+    async with database.for_user(user_id) as session:
+        user = await session.get_one(User, user_id)
+    if not await password_matches(password.get_secret_value(), user.password_hash):
+        raise WrongPasswordError("This password is not right.", "Nothing was deleted.")
+    async with database.for_user(user_id) as session:
+        # The app itself may not delete orders. See migration 0004.
+        await session.execute(text("SELECT delete_my_account()"))
 
 
 async def create_eval_user(database: Database, rules: FoodRules) -> str:

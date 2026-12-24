@@ -3,8 +3,8 @@
     uv run python -m scripts.check_live --api https://API_HOST --web https://WEB_HOST
 
 It needs no secrets. The tokens come from the public test token endpoint, so every run creates
-four test users, and one account with a made-up email. The conversation with Genie uses about
-six calls of the free models.
+four test users, and one account with a made-up email, which it deletes again. The conversation
+with Genie uses about six calls of the free models.
 """
 
 import argparse
@@ -197,7 +197,7 @@ async def check_genie(http: httpx2.AsyncClient, web: str, api: str) -> bool:
     )
 
 
-async def check_account(web: str) -> bool:
+async def check_account(web: str, api: str) -> bool:
     """Sign up, log out and log in through the web app, with the cookie a browser would keep."""
     login = {"email": f"check-{secrets.token_hex(8)}@example.com", "password": secrets.token_hex()}
     address = {"city": "Pune", "locality": "Kothrud", "address_line": "Check"}
@@ -217,9 +217,41 @@ async def check_account(web: str) -> bool:
         ]
         foreign = {"Origin": "https://evil.example"}
         refused = await browser.post(f"{web}/api/auth/logout", headers=foreign)
+        deleted = await check_key_and_delete(browser, web, api, login)
     passed = found == [status for *_, status in steps] and refused.status_code == 403
     detail = f"{found}, from another website: {refused.status_code}"
-    return report("Sign up, log out, log in through the web app", passed, detail)
+    return report("Sign up, log out, log in through the web app", passed, detail) and deleted
+
+
+async def check_key_and_delete(
+    browser: httpx2.AsyncClient, web: str, api: str, login: dict[str, str]
+) -> bool:
+    """Move, connect an assistant as the guide says, and delete the account with all of it."""
+    address = {"label": "Office", "address_line": "Check", "locality": "Adyar", "city": "Chennai"}
+    office = (await browser.post(f"{web}/api/addresses", json=address)).json()
+    await browser.post(f"{web}/api/addresses/{office.get('id')}/use")
+    guide = await browser.get(f"{web}/account/connect")
+    created = await browser.post(f"{web}/api/tokens", json={"name": "Check"})
+    key = {"Authorization": f"Bearer {created.json().get('token')}"}
+    try:
+        async with Client(f"{api}/mcp", auth=BearerAuth(created.json()["token"])) as client:
+            cart = (await client.call_tool("view_cart")).structured_content or {}
+    except Exception as error:  # the SDK wraps HTTP errors in several exception types
+        return report("Access key and deleting the account", False, type(error).__name__)
+    goes_to = cart.get("delivery_address", {}).get("city")
+
+    delete = f"{web}/api/account/delete"
+    statuses = [
+        (await browser.post(delete, json={"password": "wrong"})).status_code,
+        (await browser.post(delete, json={"password": login["password"]})).status_code,
+        (await browser.post(f"{web}/api/auth/login", json=login)).status_code,
+        (await browser.post(f"{api}/mcp", headers=key)).status_code,
+    ]
+    passed = (
+        f"{api}/mcp" in guide.text and goes_to == "Chennai" and statuses == [403, 204, 401, 401]
+    )
+    detail = f"the assistant delivers to {goes_to}, deleting and trying again: {statuses}"
+    return report("Access key and deleting the account", passed, detail)
 
 
 async def check_home(http: httpx2.AsyncClient, web: str, api: str) -> bool:
@@ -253,7 +285,7 @@ async def main(api: str, web: str) -> bool:
             await check_order(http, api, web),
             await check_status(http, "Web page loads", "GET", web, 200),
             await check_status(http, "Web app reaches the API", "GET", f"{web}/healthz", 200),
-            await check_account(web),
+            await check_account(web, api),
             await check_home(http, web, api),
             await check_genie(http, web, api),
         ]

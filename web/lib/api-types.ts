@@ -4,6 +4,79 @@
  */
 
 export interface paths {
+    "/api/account/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete Account */
+        post: operations["delete_account_api_account_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/addresses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Addresses */
+        get: operations["list_addresses_api_addresses_get"];
+        put?: never;
+        /** Add Address */
+        post: operations["add_address_api_addresses_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/addresses/{address_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Address */
+        put: operations["change_address_api_addresses__address_id__put"];
+        post?: never;
+        /** Delete Address */
+        delete: operations["delete_address_api_addresses__address_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/addresses/{address_id}/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use Address
+         * @description Deliver here from now on.
+         */
+        post: operations["use_address_api_addresses__address_id__use_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -415,7 +488,60 @@ export interface components {
         Account: {
             /** Email */
             email: string | null;
-            profile: components["schemas"]["ProfileView"];
+            profile: components["schemas"]["AccountProfile"];
+        };
+        /**
+         * AccountProfile
+         * @description What the user sees on their own account page.
+         */
+        AccountProfile: {
+            /** Address Line */
+            address_line: string;
+            /** Allergens */
+            allergens: string[];
+            /** Budget */
+            budget: number | null;
+            city: components["schemas"]["City"];
+            diet: components["schemas"]["Diet"];
+            /** Display Name */
+            display_name: string;
+            /** Locality */
+            locality: string;
+            payment_preference: components["schemas"]["PaymentMethod"];
+            /** Phone */
+            phone: string | null;
+            /** Unverified Allergens */
+            unverified_allergens: string[];
+        };
+        /** AddressInput */
+        AddressInput: {
+            /** Address Line */
+            address_line: string;
+            city: components["schemas"]["City"];
+            /** Label */
+            label: string;
+            /**
+             * Locality
+             * @default City centre
+             */
+            locality: string;
+        };
+        /** AddressView */
+        AddressView: {
+            /** Address Line */
+            address_line: string;
+            city: components["schemas"]["City"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Default */
+            is_default: boolean;
+            /** Label */
+            label: string;
+            /** Locality */
+            locality: string;
         };
         /**
          * Allergen
@@ -602,6 +728,14 @@ export interface components {
          * @enum {string}
          */
         DayPart: "morning" | "lunch" | "snack" | "dinner" | "late_night";
+        /** DeleteAccount */
+        DeleteAccount: {
+            /**
+             * Password
+             * Format: password
+             */
+            password: string;
+        };
         /** DeliveryAddress */
         DeliveryAddress: {
             /** Address Line */
@@ -651,7 +785,10 @@ export interface components {
         FilterValues: {
             [key: string]: boolean | number | string;
         };
-        /** FoodRules */
+        /**
+         * FoodRules
+         * @description What the token endpoint for automated tests takes.
+         */
         FoodRules: {
             /**
              * Allergens
@@ -863,7 +1000,30 @@ export interface components {
          * @enum {string}
          */
         PaymentMethod: "pay_on_delivery" | "upi_demo";
-        /** ProfileInput */
+        /**
+         * ProfileChange
+         * @description Replaces everything except the address. An address sent here is refused, not ignored.
+         */
+        ProfileChange: {
+            /**
+             * Allergens
+             * @default []
+             */
+            allergens: string[];
+            /** Budget */
+            budget?: number | null;
+            diet: components["schemas"]["Diet"];
+            /** Display Name */
+            display_name: string;
+            /** @default pay_on_delivery */
+            payment_preference: components["schemas"]["PaymentMethod"];
+            /** Phone */
+            phone?: string | null;
+        };
+        /**
+         * ProfileInput
+         * @description What sign-up asks for.
+         */
         ProfileInput: {
             /** Address Line */
             address_line: string;
@@ -894,23 +1054,6 @@ export interface components {
             localities: {
                 [key: string]: string[];
             };
-        };
-        /** ProfileView */
-        ProfileView: {
-            /** Address Line */
-            address_line: string;
-            /** Allergens */
-            allergens: string[];
-            /** Budget */
-            budget: number | null;
-            city: components["schemas"]["City"];
-            diet: components["schemas"]["Diet"];
-            /** Display Name */
-            display_name: string;
-            /** Locality */
-            locality: string;
-            /** Unverified Allergens */
-            unverified_allergens: string[];
         };
         /** RestaurantView */
         RestaurantView: {
@@ -1055,6 +1198,185 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    delete_account_api_account_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteAccount"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_addresses_api_addresses_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddressView"][];
+                };
+            };
+        };
+    };
+    add_address_api_addresses_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddressInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddressView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_address_api_addresses__address_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                address_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddressInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddressView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_address_api_addresses__address_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                address_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    use_address_api_addresses__address_id__use_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                address_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddressView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     log_in_api_auth_login_post: {
         parameters: {
             query?: never;
@@ -1461,7 +1783,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProfileInput"];
+                "application/json": components["schemas"]["ProfileChange"];
             };
         };
         responses: {
@@ -1471,7 +1793,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProfileView"];
+                    "application/json": components["schemas"]["AccountProfile"];
                 };
             };
             /** @description Validation Error */

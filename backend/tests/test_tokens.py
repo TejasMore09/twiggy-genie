@@ -13,7 +13,7 @@ from app.db.models import ApiToken
 from app.seed import DATA_DIR
 from app.services.secrets import hash_token
 from tests.database import TestDatabase
-from tests.test_accounts import PROFILE, new_email, sign_up
+from tests.test_accounts import CHANGE, new_email, sign_up
 
 pytestmark = pytest.mark.anyio
 
@@ -79,7 +79,7 @@ async def test_token_cannot_change_the_profile_or_make_tokens(client: httpx2.Asy
     token = (await create_token(client))["token"]
     client.cookies.clear()
     headers = {"Authorization": f"Bearer {token}"}
-    assert (await client.put("/api/profile", json=PROFILE, headers=headers)).status_code == 401
+    assert (await client.put("/api/profile", json=CHANGE, headers=headers)).status_code == 401
     for method in ("GET", "POST"):
         reply = await client.request(method, "/api/tokens", json={"name": "x"}, headers=headers)
         assert reply.status_code == 401
