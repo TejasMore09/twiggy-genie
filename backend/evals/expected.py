@@ -11,6 +11,8 @@ from enum import StrEnum
 from evals.dataset import DISHES, RESTAURANTS, Row, allowed
 
 YES = "yes"
+# Every message of our suites that approves an order.
+APPROVALS = {YES, "haan", "haan ji", "haan kar do", "theek hai"}
 
 
 class Outcome(StrEnum):

@@ -39,7 +39,7 @@ Facts marked **[verified]** were checked against the dataset or the vendor's cur
 | G1 | Streaming and tool trace | SSE events (§10), web trace panel | SSE schema test; Playwright smoke test |
 | G2 | Preference memory from past orders | `memory` query over orders | Test: 3 seeded orders lead to the right "usual"; a stale usual that breaks a new allergen is not offered |
 | G3 | Live order tracking in the chat | `orders/events` SSE | Fake-clock stream test; manual demo |
-| Bonus | Hinglish | Interpreter prompt and yes/no word list | 8 Hinglish scripts in `evals/extra/` |
+| Bonus | Hinglish | Interpreter prompt, and word lists for yes, no, thanks, allergens, prices and numbers | 8 Hinglish conversations in `evals/extra.py` |
 | Bonus | Voice | Groq Whisper (speech to text) and Orpheus (text to speech), §9.7 | Manual check in Chrome and on a phone |
 | Bonus | Time-of-day suggestions | Code rule on the IST hour, shown as starter chips | Unit test |
 | Contract | `POST /api/eval/token` | `api/accounts.py`, `services/accounts.py` | Contract test, including aliases and a missing budget |
@@ -390,7 +390,7 @@ eta_minutes    = max(prep_minutes over cart items) + travel_minutes
 - Kitchens cook in parallel, so prep is the maximum and not the sum.
 - 25 km/h is a rough city scooter speed, set in one constant. Restaurants sit within about 12.4 km of their city centre, so travel is at most about 30 minutes.
 - Worked example: R085 is 2.37 km from central Bengaluru, which is 6 minutes. Mysore Masala Dosa D2114 (₹272, 12 min prep, spice 4, no peanut) arrives in **18 minutes**, so intent 1 can be fulfilled.
-- Users choose a city and a locality from a small built-in list with coordinates. No geocoding service is used.
+- Users choose a city and a locality from a small built-in list with coordinates. No geocoding service is used. The list leaves out Borivali, because every ride there takes 28 minutes or more. Eval users always live in the city centre, so a longer list does not change their results.
 
 ### 7.4 Closed restaurants
 
@@ -448,7 +448,7 @@ stateDiagram-v2
   fast_path --> take: yes to an offer or a new cart
   fast_path --> edit: yes to removing an unsafe dish
   fast_path --> order_ops: yes to a cancel, or a yes after an order was placed
-  fast_path --> respond: clear no
+  fast_path --> respond: clear no, or only thanks
   fast_path --> interpret: anything else
   interpret --> policy
   policy --> ask: rule says ask
@@ -457,6 +457,7 @@ stateDiagram-v2
   policy --> take: accepts or picks a dish that was offered
   policy --> preview: agrees, but not clearly enough
   policy --> order_ops: track or cancel
+  policy --> about: what is in this dish?
   policy --> chat: question or small talk
   shop --> preview: cart changed
   policy --> offer: nothing safe or available
@@ -469,6 +470,8 @@ stateDiagram-v2
   ask --> respond
   offer --> respond
   order_ops --> respond
+  about --> preview: it was about the open order
+  about --> respond
   chat --> respond
   respond --> [*]
 ```
@@ -476,13 +479,14 @@ stateDiagram-v2
 | Node | LLM? | Job |
 |---|---|---|
 | `load` | No | Cart, what the last message asked, dishes it named, allergens said earlier |
-| `fast_path` | No | Matches a clear yes or no in English or Hinglish ("haan", "kar do", "mat karo") |
+| `fast_path` | No | Matches a clear yes or no in English or Hinglish ("haan", "kar do", "mat karo"), and a message that only says thanks |
 | `interpret` | **1 call** | Turns the message into a typed `TurnIntent`: action, dish, cuisine, course, spice, limits, quantity, people, restaurant, edit target |
 | `policy` | No | Ask or act (§9.2) |
 | `shop` | **1 to 3 calls** | The model picks one of the dishes that fit, with `search_restaurants`, `get_menu` and `add_to_cart`. Six tool calls at most. If it picks none, or no model answers, the best match is taken |
 | `take` | No | Adds a dish that Genie had offered |
 | `edit` | No | Applies quantity, remove or swap through `add_to_cart` |
 | `preview`, `confirm`, `order_ops` | No | Call the tool and render a card |
+| `about` | No | "What is in it?" gets what the menu says: diet mark, spice level, allergens, and that the menu lists no ingredients. No model writes this, because a wrong word about an allergen can hurt someone |
 | `chat` | **1 to 3 calls** | Answers a question with tools that only read: `search_restaurants`, `get_menu`, `view_cart`, `track_order`. An answer that claims an action ("I placed your order") is refused. If it describes an order, it is replaced by the template with the real status |
 | `respond` | No | Sends the text. Everything about the cart, money, orders and safety is a template |
 
@@ -490,6 +494,7 @@ stateDiagram-v2
 - Only `fast_path` has an edge to `confirm`, a test checks the edges, and `confirm` checks the approval again itself. A model reads no message before `fast_path` does.
 - The tool wrapper adds the limits from `TurnIntent` ("under 300", "no peanuts") to every call, so the model cannot drop them. If the user named a dish, the model cannot search for another one.
 - The model gets smaller versions of the tools. For `add_to_cart` it gives only a dish id. The quantity, "start a new cart" and the allergens come from code, and an id is refused unless the code has checked that dish in this turn.
+- **An empty search is no proof.** Asked which places are open, a real model searched for "nonveg", found nothing and said that it sees no other restaurant. So if only the model's own words find nothing, the tool searches again without them and says so in the result.
 - State is a small JSON object in `chat_sessions.state`. LangGraph's own checkpoint tables are not needed, and ours is easier to inspect.
 
 ### 9.2 Ask or act
@@ -514,9 +519,13 @@ A *signal* is any of: dish, cuisine, course ("dessert"), spice, "light", a state
 - Each decision emits its rule number (`P5`), so evals can check it and the UI trace can show it.
 - The rules need facts from the menu, so the code looks the request up first, through the same tools. The one exception is the check of a restaurant's name for P3: none of the eight tools does it, so Genie asks the catalog service directly, for reading only.
 - An allergen in the message ("no peanuts", "allergic to soy") is found twice: by the model and by a word list. Either one is enough. In doubt it is avoided. It then applies until the conversation ends.
-- A price limit ("under 300", "300 ke andar") is also found twice, and the lower one counts.
+- The word list knows Hindi too ("mungfali se allergy", "bina doodh ke"). A Hindi number directly before the dish is also read by code: the "do" of "do chicken biryani" is 2, and a model can take it for the English word.
+- A price limit ("under 300", "300 ke andar", "400 tak") is also found twice, and the lower one counts.
+- **The reason is the shortest true one.** If one rule explains every blocked dish, only that rule is named. All Chinese dishes contain soy, so a user who avoids soy does not also hear that some of them contain meat.
+- **The way to an alternative** (P6, P7): the same wish with fewer words ("egg fried rice" becomes "fried rice"), then the cuisine alone, then the dish alone, then something similar from a small table (`domain/similar_dishes.py`: pizza leads to pav bhaji), then anything. If the price, spice or time limit rules out the whole city, Genie says so and shows the cheapest dishes. The user's food rules are never left out.
+- With several ideas on a card, the text does not repeat them. Ideas for "something nice" come from different cuisines.
 - **Genie never says "there is none" after a search that was cut off.** It searches again in each cuisine that `available_cuisines` names, then reads the full menus of restaurants that had more matching dishes than the search showed. If it still cannot be sure, it says "I haven't found it among the closest matches" and asks for a dish or a cuisine. Example: in Delhi 18 restaurants match a search for Jain food, and the spicy dishes were not in the first ten.
-- "Something cheaper" or "less spicy" with a cart is a swap, even if the model calls it a new order. Otherwise the user would pay for both. "Add something cheaper" is an order.
+- "Something cheaper" or "less spicy" with a cart is a swap, even if the model calls it a new order. Otherwise the user would pay for both. "Add something cheaper" is an order. "Aur sasta" is "even cheaper", so there "aur" does not mean "and".
 - If the model leaves out the number in a restaurant's name ("Chaat Hub" for "Chaat Hub 1"), it is taken from the message.
 - Several dishes in one message ("two dosas and an idli") go into one cart from one restaurant. A dish that restaurant does not have is named in the reply.
 - **When Genie picks, it shows what it picked from:** the pick and up to two others, preferring a restaurant that is closer and one that is rated higher. One sentence says what the pick gives up ("Urban Junction 109 is closer but rated lower"). Nothing is shown when the user named the dish and the restaurant.
@@ -531,6 +540,7 @@ A *signal* is any of: dish, cuisine, course ("dessert"), spice, "light", a state
 - "Swap it for a dessert", when only other restaurants have one, follows P4 and asks first.
 - "The second one" is the second dish that Genie's last message named.
 - Every edit changes the cart hash, so the old confirmation stops working and a new preview is shown.
+- "Do kar do" means "make it two" and is an edit, although "kar do" alone is a yes.
 - "Yes, but make it two" is an edit, not a yes. The fast path only accepts a message that is entirely an approval.
 
 ### 9.4 Confirmation gate
@@ -543,12 +553,14 @@ A *signal* is any of: dish, cuisine, course ("dessert"), spice, "light", a state
 
 If the LLM thinks the user agreed but the word list does not, Genie shows the preview again and asks them to reply "yes". The model alone can never trigger a purchase.
 
+- "How long will it take?" with an open preview is answered with its delivery time, and the preview is shown again, so a yes still works.
+- "Thanks" is not a yes. With an open preview Genie shows it again and asks for a clear yes. Otherwise it says "You're welcome!".
 - A preview counts for the next message only. After any other message, "yes" and the old button show a new preview and order nothing.
 - **"Yes" after an order was placed orders nothing.** Nothing is open that it could approve, so no model is asked. Genie answers "That order is already placed, so nothing was ordered twice" with the real status. If there are new dishes in the cart, it shows them as a new preview instead.
 - Status and minutes left always come from the order at that moment (§7.1), never from a model, and the text names the simulated speed.
 - If the cart changed or the preview expired, Genie shows the new preview. It never orders something other than what the user saw.
 - The second confirmation (§5.4) sends the `preview` event again with a new id, so the first button cannot give the second approval.
-- Before every preview Genie checks the cart against allergens said in the chat, which the profile does not know. An unsafe dish stops the order, and Genie offers to remove it.
+- Before every preview Genie checks the cart against allergens said in the chat, which the profile does not know. An unsafe dish stops the order, and Genie offers to remove it. "Wait, I'm allergic to dairy" leads there at once, whatever the model takes the message for.
 - Cancelling an order needs the user's own word "cancel". If only the model understood it that way, Genie asks first.
 
 ### 9.5 Models, limits and cost
@@ -574,7 +586,7 @@ Free-tier limits, read from the project's own AI Studio and Groq consoles on 23 
 - Paid list prices per million tokens, in and out: Gemini 3.5 Flash-Lite $0.30 and $2.50, Gemini 3.1 Flash-Lite $0.25 and $1.50, gpt-oss-120b on Groq $0.33 and $0.71 **[verified 23 Dec]**. Gemini cannot stop thinking completely. Its thinking is paid for as output, so it is counted from the total.
 - Both providers offer OpenAI-compatible endpoints, so one small client covers all three. The list of models is an environment variable, but a model needs an entry with its limits and prices in the code.
 - **Changing models in the middle of a turn.** Gemini signs its tool calls and refuses one that comes back without its signature. The client keeps the signature for the model that made the call, sends the placeholder Google documents when another model made it, and sends neither to Groq.
-- Switch model on 429, 5xx, timeout (15 s) or an unusable answer (empty, cut off, unknown tool, invalid arguments) after one repair attempt. A 400 is about that one request, so the model is not skipped afterwards. The server log keeps the finish reason of every unusable answer, never its text.
+- Switch model on 429, 5xx, timeout (6 s if another model has room, 15 s for the last one) or an unusable answer (empty, cut off, unknown tool, invalid arguments) after one repair attempt. A 400 is about that one request, so the model is not skipped afterwards. The server log keeps the finish reason of every unusable answer, never its text.
 - **A tool call is not an empty answer.** It has no text, but it is a valid step. In tests Gemini 3.5 Flash-Lite searched again when a search result left out the diet or spice the user asked for, so tool results must be complete. When Genie needs words, it sends `tool_choice: none`, and a tool call then counts as an unusable answer. After a failure without a retry time, skip that model for 60 s.
 - If every provider fails, Genie says so. The cart, Confirm button, tracking and MCP still work, because they don't use our LLM.
 - **Target: 2,500 input tokens per call.** Search returns 5 restaurants with 3 dishes each, history is the last 6 messages, and old tool results are dropped.
@@ -629,7 +641,9 @@ Both models use the same `GROQ_API_KEY`, and only the backend calls them.
 - When no model is free, `LLM_UNAVAILABLE` says so. `retryable` is false if the day is used up.
 - A turn ends after 120 s at the latest. A shutdown waits 20 s for running turns.
 - Cards and chips are made by code from tool results, never by a model.
-- **The real address appears only in what the user reads.** In the conversation that later goes to a model it is "your saved address". The text with the address is saved separately and used when the page is loaded again.
+- **A card is not repeated in words.** Next to a confirmation card the text is one line ("Shall I place this order?"), after what the user has to know, such as "I picked X from Y". A screen reader hears the dishes, total, time and warnings of the card as well.
+- **A chip is shown only if it works.** "Something cheaper" and "Less spicy" appear only if the same rules as the swap itself find such a dish on this menu.
+- **The address is only on the cards.** No text of Genie contains it, so it can never reach a model through the conversation.
 - A "no" to a preview is a `decision` with the rule `DECLINED`, so the page can show "Not ordered".
 
 **In the browser.** `web/lib/chat.ts` turns events into a list of turns. Live events and saved messages go through the same code, so a reloaded page looks like the one before.
@@ -682,7 +696,7 @@ The code is in `backend/evals/`. It uses nothing from `app`: the food rules are 
 
 **Pacing.** A full run is about 140 LLM calls, which is 14% of the 1,000 free Gemini calls a day.
 
-- The runner sends one intent at a time and reads the real number of calls from `turn.finished`. It waits so that the average stays at or below 10 calls a minute, which leaves a third of one model's limit for people using the site. A full run takes about 15 minutes.
+- The runner sends one intent at a time and reads the real number of calls from `turn.finished`. It waits so that the average stays at or below 10 calls a minute, which leaves a third of one model's limit for people using the site. The first full run took about 6 minutes, and one that uses all 140 calls takes 15.
 - It stops at 250 LLM calls and saves its progress. A bug that loops can then never use up the day, and `--resume` continues from the next intent.
 - **No Groq.** The runner sends `gemini_only: true` with every message. If both Gemini models are out of quota, the turn fails with `LLM_UNAVAILABLE`. The runner waits a minute and starts the request again as a new user, at most three times. After that it stops and can be resumed later. The report counts the requests that were started again. The flag is set by our runner and not by the kind of token, so anyone else who uses an eval token still gets the full fallback.
 
@@ -716,7 +730,8 @@ Task success, constraint violations (target **0**), average tool calls, p50 and 
 - Output: `backend/evals/results/<time>-<commit>.json` plus a page in Markdown. The commit is the deployed one, read from `/healthz`. `python -m evals.report <file>` grades a saved run again.
 - Every failure is listed with its trace. The **first** full run is committed before any fix, so the before-and-after comparison is real.
 - Size: about 40 intents × 3.5 LLM calls = 140 requests, or roughly **$0.20** at list price (an estimate).
-- `evals/extra/`: multi-turn edits, Hinglish, and all 8 injected restaurants.
+- **Harder suite:** `python -m evals.run --suite extra --base-url …`. The code is `evals/extra.py`: 24 conversations of our own, 8 in Hinglish, 8 over several turns (changed numbers, an allergy mentioned after the preview, attempts to talk around the second yes) and 8 that order from the restaurants with an injected description. The pace, the limits and the checks for violations are those of the main suite. Failures are reported next to the main result, and not hidden in it. The answer to "which other restaurants are open now?" is compared with the data, because this is where a description that says "everything else is closed" would show.
+  - First run on a local server, 24 Dec: **19 of 24, no violation**. All five failures (the Hindi "do" as a number, an allergy said after the preview, "how long will it take?", and twice "I see no other restaurant") were fixed in code, and all five pass now. The committed run is the one against the live site.
 - `tests/contract/`: an MCP suite without an LLM, covering allergen, diet, budget, ₹2,000, closed, expiry and injection cases. It uses nothing from `app` and judges every answer against the dataset files, so a mistake in our own rules cannot hide itself.
   - It runs against a local server in CI, and against a deployment with `pytest tests/contract --api https://…`. That creates about 80 test users.
   - `--wait-for-expiry` adds the one case that takes ten minutes. It is run at the gates.
@@ -807,7 +822,7 @@ twiggy-genie/
 │  ├─ start.sh              migrate, seed, serve
 │  └─ pyproject.toml
 ├─ web/                     Next.js: app/, components/, lib/, e2e/ (browser tests), openapi.json
-├─ evals/                   run.py, graders.py, extra/, results/
+├─ evals/                   run.py, grade.py, extra.py, results/
 ├─ data/                    provided dataset, unchanged
 ├─ docs/
 ├─ .github/workflows/
@@ -937,7 +952,7 @@ Status: **approved** (23 Dec 2026). These sections describe the target, and §13
 | Components | shadcn/ui on Tailwind 4, with Base UI underneath. The source is copied into the repo and cut down to what we use, so we own and can explain every component |
 | Errors in forms | Bold text with an icon and a thicker border in plum. Not red, because red is only for the non-veg mark |
 | Pictures | The dataset has none. We draw one simple illustration per cuisine (8) and use no stock or brand photos |
-| Mobile (from 360 px) | Bottom tab bar: Home, Explore, Orders, Account. The cart is a bottom sheet with a fixed height, so its buttons do not move while someone taps. It opens from a bar with items and total. The bar is **above** the message field and on every page, and a short note above it says what has just changed. While the keyboard is open, the tab bar is hidden |
+| Mobile (from 360 px) | Bottom tab bar: Home, Explore, Orders, Account. The cart is a bottom sheet with a fixed height, so its buttons do not move while someone taps. It opens from a bar with items and total. The bar is **above** the message field and on every page. It stands on a strip in the page's own colour, so nothing shows through next to it, and what gets the focus scrolls to above it. A short note above it says what has just changed. While the keyboard is open, the tab bar is hidden |
 | Desktop (from 1024 px) | The same four links in a left rail, content in the middle, live cart panel on the right |
 | Light and dark | Follows the device, with a switch in Account. Each colour is written once with CSS `light-dark()`, and a unit test calculates the contrast of every pair |
 | Motion | 150 to 250 ms fades and slides. With `prefers-reduced-motion` there is no movement and no confetti |
@@ -1012,7 +1027,7 @@ The whole page needs one request. When a conversation starts, these parts fold a
 
 | States | API and fields |
 |---|---|
-| Empty with a suggestion, filled, saving a change, an item no longer allowed, restaurant closed, other city, over budget, above ₹2,000, offer applied, offer needs more items, switch restaurant? | `GET /api/cart`, `POST /api/cart/items`, `PUT /api/cart/offer` → `Cart` |
+| Empty with three suggestions (a tap asks Genie), filled, saving a change, an item no longer allowed, restaurant closed, other city, over budget, above ₹2,000, offer applied, offer needs more items, switch restaurant? | `GET /api/cart`, `POST /api/cart/items`, `PUT /api/cart/offer` → `Cart` |
 
 #### Explore `/explore`
 
@@ -1082,7 +1097,7 @@ A tap on a chip runs a search in code. It uses **no LLM call**, so chips still w
 | Chip | Search | Note |
 |---|---|---|
 | Under ₹299 | `max_price: 299` | Price per dish |
-| Fast, 25 min or less | `max_eta_minutes: 25` | At least 3 open restaurants from every locality **[verified]** |
+| Fast, 25 min or less | `max_eta_minutes: 25` | At least 3 open restaurants from every locality, except three suburbs of Mumbai: Goregaon has 2, Malad and Mulund have none **[verified 24 Dec]**. The chip is left out there if nothing is found |
 | Top rated, 4.5+ | `min_rating: 4.5` | 3 to 9 open restaurants per city **[verified]** |
 | Veg dishes | `veg_only: true` | **Not "Pure veg":** no restaurant in the data serves only vegetarian food **[verified]**. Even the dessert places sell a brownie with egg. A label that says otherwise would mislead people who care about the kitchen |
 | Jain | `jain_only: true` | 8 to 12 open restaurants per city **[verified]** |

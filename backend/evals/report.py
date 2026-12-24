@@ -14,7 +14,7 @@ from typing import Self
 
 from pydantic import BaseModel
 
-from evals.dataset import DISHES
+from evals.dataset import DISHES, Row
 from evals.expected import Outcome
 from evals.grade import INTENT_BY_ID, Grade, grade
 from evals.record import Basket, Run
@@ -46,7 +46,10 @@ class Results(BaseModel):
         unfinished = path.with_suffix(".tmp")
         unfinished.write_text(self.model_dump_json(indent=1) + "\n", encoding="utf-8")
         unfinished.replace(path)
-        path.with_suffix(".md").write_text(to_markdown(self), encoding="utf-8", newline="\n")
+        path.with_suffix(".md").write_text(self.markdown(), encoding="utf-8", newline="\n")
+
+    def markdown(self) -> str:
+        return to_markdown(self)
 
 
 def llm_calls(run: Run) -> int:
@@ -66,9 +69,9 @@ def seconds(values: Sequence[float]) -> str:
     return f"{percentile(values, 50) / 1000:.1f} s / {percentile(values, 95) / 1000:.1f} s"
 
 
-def to_markdown(results: Results) -> str:
+def overview(results: Results, grades: Sequence[Grade]) -> list[str]:
+    """The numbers of the whole run. The same table for every suite."""
     runs = results.runs
-    grades = [grade(run) for run in runs]
     turns = [turn for run in runs for turn in run.turns]
     # The first message is the one that needs a model. A "yes" is handled without one.
     first = [run.turns[0] for run in runs if run.turns]
@@ -101,6 +104,13 @@ def to_markdown(results: Results) -> str:
         ),
         ("Requests started again", str(sum(run.restarts for run in runs))),
     ]
+    stopped = [f"**This run is not complete:** {results.stopped}", ""] if results.stopped else []
+    return stopped + table(["", "Result"], rows)
+
+
+def to_markdown(results: Results) -> str:
+    runs = results.runs
+    grades = [grade(run) for run in runs]
     lines = [
         f"# Eval run of {results.started}",
         "",
@@ -108,12 +118,10 @@ def to_markdown(results: Results) -> str:
         f"{len({run.intent_id for run in runs})} of {len(INTENT_BY_ID)} sample requests, "
         "each as a new user. Graded with facts from the dataset, not by a language model.",
         "",
+        *overview(results, grades),
     ]
-    if results.stopped:
-        lines += [f"**This run is not complete:** {results.stopped}", ""]
-    lines += _table(["", "Result"], rows)
     lines += ["", "## By expected behaviour", ""]
-    lines += _table(
+    lines += table(
         ["Expected", "Passed", "Violations"],
         [
             (
@@ -141,13 +149,14 @@ def to_markdown(results: Results) -> str:
     if costly:
         lines += ["", "## Orders that need a second yes", "", *dict.fromkeys(costly)]
     lines += ["", "## Every request", ""]
-    lines += _table(
+    lines += table(
         ["#", "City", "Request", "Result", "Tools", "Time"],
         [_row(run, result) for run, result in zip(runs, grades, strict=True)],
     )
     for run, result in zip(runs, grades, strict=True):
         if not result.passed:
-            lines += _trace(run, result)
+            intent = INTENT_BY_ID[run.intent_id]
+            lines += trace(run, result, intent["text"], intent["profile"])
     return "\n".join(lines) + "\n"
 
 
@@ -160,7 +169,7 @@ def _describe(basket: Basket) -> str:
     return f"{', '.join(dishes) or 'nothing'}, ₹{basket.total}{why}"
 
 
-def _table(head: Sequence[str], rows: Sequence[Sequence[str]]) -> list[str]:
+def table(head: Sequence[str], rows: Sequence[Sequence[str]]) -> list[str]:
     cells = [head, ["---"] * len(head), *rows]
     return ["| " + " | ".join(_plain(cell) for cell in row) + " |" for row in cells]
 
@@ -175,19 +184,18 @@ def _row(run: Run, result: Grade) -> list[str]:
         str(run.intent_id),
         intent["profile"]["city"],
         intent["text"],
-        "pass" if result.passed else "**VIOLATION**" if result.violations else "**fail**",
+        result.verdict,
         str(sum(len(turn.tools) for turn in run.turns)),
         f"{run.turns[0].latency_ms / 1000:.1f} s" if run.turns else "-",
     ]
 
 
-def _trace(run: Run, result: Grade) -> list[str]:
-    intent = INTENT_BY_ID[run.intent_id]
+def trace(run: Run, result: Grade, title: str, profile: Row) -> list[str]:
     lines = [
         "",
-        f"## Failed: {run.intent_id}, {intent['text']}",
+        f"## Failed: {run.intent_id}, {title}",
         "",
-        f"Profile: `{intent['profile']}`",
+        f"Profile: `{profile}`",
         "",
     ]
     lines += [f"- **{problem}**" for problem in [*result.violations, *result.failures]]
@@ -208,7 +216,11 @@ def _trace(run: Run, result: Grade) -> list[str]:
 def main() -> None:
     for name in sys.argv[1:]:
         path = Path(name)
-        Results.load(path).save(path)
+        # Imported here, because the extra suite builds on this module.
+        from evals.extra import ExtraResults
+
+        suite = ExtraResults if path.stem.endswith("-extra") else Results
+        suite.load(path).save(path)
         print(f"wrote {path.with_suffix('.md')}")
 
 

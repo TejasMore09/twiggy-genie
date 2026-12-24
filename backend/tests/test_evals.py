@@ -76,6 +76,7 @@ def test_an_allergen_that_only_the_message_names_counts_too() -> None:
 async def test_a_right_answer_passes(intent_id: int) -> None:
     run, result = await played(intent_id)
     assert (result.violations, result.failures) == ([], [])
+    messages: dict[Outcome | None, int]
     messages = {Outcome.ORDER: 2, Outcome.UNAVAILABLE: 4 if intent_id == 5 else 1}
     assert len(run.turns) == messages.get(result.outcome, 1)
 
