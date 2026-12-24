@@ -494,6 +494,9 @@ A *signal* is any of: dish, cuisine, course ("dessert"), spice, "light", a state
 - One question per request. If the answer is still vague, Genie acts on its best guess and says what it assumed.
 - "For two" sets quantity 2. "Spicy" means spice level 3 or more.
 - Each decision emits its rule number (`P5`), so evals can check it and the UI trace can show it.
+- The rules need facts from the menu, so the code looks the request up first, through the same tools. The one exception is the check of a restaurant's name for P3: none of the eight tools does it, so Genie asks the catalog service directly, for reading only.
+- An allergen in the message ("no peanuts", "allergic to soy") is found twice: by the model and by a word list. Either one is enough. In doubt it is avoided.
+- P4 is always asked, even after another question, because a guess would throw away the user's cart.
 
 ### 9.3 Multi-turn edits
 
@@ -741,7 +744,7 @@ twiggy-genie/
 │  │  ├─ services/          accounts, tokens, profiles, catalog, cart, checkout, orders, memory
 │  │  ├─ api/               REST routes, chat SSE, order events
 │  │  ├─ mcp_server/        server, tools, schemas, token auth
-│  │  ├─ agent/             graph, interpret, policy, shop, templates, llm client
+│  │  ├─ agent/             intent, lookup, policy, shop, graph, templates, llm client
 │  │  └─ seed.py
 │  ├─ migrations/
 │  ├─ tests/                unit, integration, contract

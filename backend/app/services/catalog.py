@@ -7,6 +7,7 @@ keeps a single version of every rule: the functions in `domain`, not a second co
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
+from difflib import get_close_matches
 from enum import StrEnum
 from typing import Annotated, Any
 from uuid import UUID
@@ -25,6 +26,7 @@ from app.services.errors import RestaurantNotFoundError
 from app.services.profiles import AllergenWord, CityWord, Rupees, eating_rules, load_profile
 
 MAX_DISHES_PER_RESTAURANT = 3
+SIMILAR_NAME = 0.5
 SpiceLevel = Annotated[int, Field(ge=0, le=5)]
 QueryText = Annotated[
     str,
@@ -146,6 +148,13 @@ class SearchResult(BaseModel):
     no_match_reason: str | None = None
     available_cuisines: list[str] | None = None
     blocked_matches: BlockedMatches | None = None
+
+
+class RestaurantMatch(BaseModel):
+    # None if no restaurant in the user's city has exactly this name.
+    restaurant: RestaurantView | None
+    # Names that look similar. Only for asking which one the user means.
+    closest: list[str]
 
 
 class MenuResult(BaseModel):
@@ -466,3 +475,18 @@ async def get_menu(
         constraints_applied=_constraints(profile, rules, City(profile.city)),
         warnings=restaurant_problems(restaurant, profile) + unverified_warnings(rules),
     )
+
+
+async def find_restaurant(database: Database, user_id: UUID, name: str) -> RestaurantMatch:
+    """Restaurants differ only by a number in their names, so nothing is ever guessed here."""
+    async with database.for_user(user_id) as session:
+        profile = await load_profile(session, user_id)
+        in_city = select(Restaurant).where(Restaurant.city == profile.city).order_by(Restaurant.id)
+        restaurants = list(await session.scalars(in_city))
+    for restaurant in restaurants:
+        if same_name(name, restaurant.name):
+            view = RestaurantView(**restaurant_fields(restaurant, profile))
+            return RestaurantMatch(restaurant=view, closest=[])
+    names = {row.name.casefold(): row.name for row in restaurants if row.is_open}
+    close = get_close_matches(name.casefold(), names, 3, SIMILAR_NAME)
+    return RestaurantMatch(restaurant=None, closest=[names[match] for match in close])
