@@ -4,6 +4,7 @@ The user's saved food rules are applied by the tools. What only the message says
 "under 300") is checked here once more for every dish, so nothing can drop it on the way.
 """
 
+import math
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
@@ -16,7 +17,11 @@ from app.services.catalog import RestaurantMatch
 
 SPICY = 3
 MILD = 2
+HOTTEST = 5
 MAX_CHOICES = 3
+# The menu data does not say what is sweet or heavy, so these are words of its dish names.
+SWEET = frozenset("brownie chikki custard jamun rasmalai".split())
+HEAVY = frozenset("bhature biryani butter fried fry makhani manchurian mutton puri vada".split())
 MAX_SHORTER_NAMES = 5
 DIET_WORDS = {"veg": "vegetarian", "jain": "Jain", "eggetarian": "free of meat and fish"}
 
@@ -42,6 +47,8 @@ class Option:
     veg_type: str = ""
     spice_level: int = 0
     rating: float = 0
+    place_rating: float = 0
+    distance_km: float | None = None
 
     def __str__(self) -> str:
         return f"{self.dish} from {self.restaurant} (₹{self.price})"
@@ -226,20 +233,26 @@ def _cut_off(result: Mapping[str, Any]) -> bool:
 
 def search_arguments(intent: TurnIntent, situation: Situation) -> dict[str, Any]:
     """What the message asks for, in the words of the search tool."""
+    least, most = situation.spice_range
+    if intent.spice == "spicy":
+        least = max(least, SPICY)
+    if intent.spice == "mild":
+        most = min(most, MILD)
     arguments = {
         "query": intent.dish,
         "cuisine": intent.cuisine,
         "veg_only": intent.diet in ("veg", "jain"),
         "max_price": intent.max_total // (intent.quantity or 1) if intent.max_total else None,
         "max_eta_minutes": intent.max_minutes,
-        "min_spice": SPICY if intent.spice == "spicy" else None,
-        "max_spice": MILD if intent.spice == "mild" else None,
+        "min_spice": least or None,
         "exclude_allergens": sorted({*intent.avoid, *situation.avoid}),
         "sort": "price" if intent.cheaper else None,
         # The tool shows three dishes of each restaurant, so more restaurants mean more choice.
         "limit": 10,
     }
-    return {name: value for name, value in arguments.items() if value}
+    found = {name: value for name, value in arguments.items() if value}
+    # Zero is a real limit here: "less spicy" than mild means not spicy at all.
+    return found | ({"max_spice": most} if most < HOTTEST else {})
 
 
 def fits(dish: Mapping[str, Any], intent: TurnIntent, situation: Situation) -> bool:
@@ -247,6 +260,7 @@ def fits(dish: Mapping[str, Any], intent: TurnIntent, situation: Situation) -> b
     avoid, _ = parse_allergens([*intent.avoid, *situation.avoid])
     kinds = {"veg": ["veg"], "jain": ["veg"], "eggetarian": ["veg", "egg"]}
     eta = dish["eta_minutes"]
+    least, most = situation.spice_range
     return (
         dish["orderable"]
         and not set(avoid) & set(dish["allergens"])
@@ -254,6 +268,7 @@ def fits(dish: Mapping[str, Any], intent: TurnIntent, situation: Situation) -> b
         and (intent.diet != "jain" or dish["jain_friendly"])
         and (intent.spice != "spicy" or dish["spice_level"] >= SPICY)
         and (intent.spice != "mild" or dish["spice_level"] <= MILD)
+        and least <= dish["spice_level"] <= most
         and (intent.max_total is None or dish["price"] * (intent.quantity or 1) <= intent.max_total)
         and (intent.max_minutes is None or (eta is not None and eta <= intent.max_minutes))
     )
@@ -296,6 +311,52 @@ def different_dishes(options: Iterable[Option]) -> list[Option]:
     return list(different.values())[:MAX_CHOICES]
 
 
+def suited(options: Sequence[Option], intent: TurnIntent) -> Sequence[Option]:
+    """Without what nobody means by "something light" or "dinner", unless there is nothing else.
+    Someone who names a dish or a cuisine gets exactly that."""
+    if intent.names_food:
+        return options
+    unwanted = SWEET | HEAVY if intent.light else SWEET
+    hottest = MILD if intent.light else HOTTEST
+    return [
+        option
+        for option in options
+        if not unwanted & words(option.dish) and option.spice_level <= hottest
+    ] or options
+
+
+def worth_comparing(pick: Option, options: Iterable[Option]) -> list[Option]:
+    """Genie's pick and up to two others, so that the user can see what it was chosen from.
+
+    First what the pick gives up: a closer restaurant, and one with a better rating. Then
+    other restaurants, and last other dishes of the same one."""
+    others = [
+        option
+        for option in options
+        if (option.restaurant_id, base_name(option.dish))
+        != (pick.restaurant_id, base_name(pick.dish))
+    ]
+    elsewhere = [option for option in others if option.restaurant_id != pick.restaurant_id]
+    closer = [o for o in elsewhere if _distance(o) < _distance(pick)]
+    better = [o for o in elsewhere if o.place_rating > pick.place_rating]
+    wanted = [
+        *sorted(closer, key=_distance)[:1],
+        *sorted(better, key=lambda option: -option.place_rating)[:1],
+        *elsewhere,
+        *others,
+    ]
+    chosen = {pick.restaurant_id: pick}
+    for option in wanted:
+        chosen.setdefault(option.restaurant_id, option)
+    if len(chosen) == 1:
+        return [pick, *different_dishes(others)][:MAX_CHOICES]
+    return list(chosen.values())[:MAX_CHOICES]
+
+
+def _distance(option: Option) -> float:
+    return math.inf if option.distance_km is None else option.distance_km
+
+
 def option_of(dish: Mapping[str, Any], restaurant: Mapping[str, Any]) -> Option:
     return Option(
         dish_id=dish["id"],
@@ -308,4 +369,6 @@ def option_of(dish: Mapping[str, Any], restaurant: Mapping[str, Any]) -> Option:
         veg_type=dish["veg_type"],
         spice_level=dish["spice_level"],
         rating=dish["rating"],
+        place_rating=restaurant["rating"],
+        distance_km=restaurant["distance_km"],
     )

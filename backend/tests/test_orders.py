@@ -12,6 +12,7 @@ from sqlalchemy import select, update
 from app.db.engine import Database
 from app.db.models import Order, Profile
 from app.services import orders
+from app.services.catalog import get_menu
 from app.services.checkout import place_order, preview_order
 from app.services.clock import utc_now
 from app.services.errors import ServiceError
@@ -90,6 +91,17 @@ async def test_an_order_moves_with_the_clock(database: Database, at: Any) -> Non
         ("DELIVERED", 180),
     ]
     assert seen.cancel_before == order.placed_at + timedelta(seconds=80)
+
+
+async def test_an_order_shows_the_restaurants_rating_and_distance(database: Database) -> None:
+    known = await user(database, city="Bengaluru", locality="City centre")
+    order = await order_dosa(database, known)
+    place = await get_menu(database, known, order.restaurant.id)
+    assert order.restaurant.rating == place.restaurant.rating
+    assert order.restaurant.distance_km == place.restaurant.distance_km
+    # An area that our list does not have, or no longer has, must not stop an order.
+    unknown = await user(database, city="Bengaluru", locality="Nowhere")
+    assert (await order_dosa(database, unknown)).restaurant.distance_km is None
 
 
 async def test_each_order_keeps_its_own_speed(database: Database, at: Any) -> None:

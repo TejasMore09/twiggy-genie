@@ -634,6 +634,17 @@
             "title": "Cuisine",
             "type": "string"
           },
+          "distance_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Km"
+          },
           "eta_minutes": {
             "anyOf": [
               {
@@ -701,6 +712,7 @@
           "rating",
           "is_open",
           "open_hours",
+          "distance_km",
           "travel_minutes",
           "eta_minutes",
           "matching_dish_count",
@@ -926,6 +938,17 @@
             "title": "Cuisine",
             "type": "string"
           },
+          "distance_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Km"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -933,12 +956,18 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "rating": {
+            "title": "Rating",
+            "type": "number"
           }
         },
         "required": [
           "id",
           "name",
-          "cuisine"
+          "cuisine",
+          "rating",
+          "distance_km"
         ],
         "title": "OrderRestaurant",
         "type": "object"
@@ -1241,6 +1270,17 @@
             "title": "Cuisine",
             "type": "string"
           },
+          "distance_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Km"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -1286,6 +1326,7 @@
           "rating",
           "is_open",
           "open_hours",
+          "distance_km",
           "travel_minutes"
         ],
         "title": "RestaurantView",

@@ -52,6 +52,9 @@ class ChatState(BaseModel):
     max_total: int | None = None
     # The confirmation of the last order, so that a second press of the button is understood.
     placed: str | None = None
+    # Genie's last message was about an order that is already placed. A "yes" or an "okay" to
+    # that is answered with its status, and never with a guess of a model.
+    about_order: bool = False
 
     def also_avoiding(self, words: Iterable[str]) -> list[str]:
         known, unknown = parse_allergens([*self.avoid, *words])

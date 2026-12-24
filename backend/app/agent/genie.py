@@ -109,7 +109,8 @@ class Genie:
             said=message if isinstance(message, str) else _pressed(message),
             answer=result["text"],
             state=result["memory"].model_dump(mode="json"),
-            trace={"events": kept, "usage": usage},
+            # `answer` is what a model may read later, `shown` is what the user saw.
+            trace={"events": kept, "usage": usage, "shown": result["shown"]},
         )
         await emit("turn.finished", usage)
         return chat.id

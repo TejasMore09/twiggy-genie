@@ -355,6 +355,16 @@
             "open_hours": {
               "type": "string"
             },
+            "distance_km": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "travel_minutes": {
               "anyOf": [
                 {
@@ -394,6 +404,7 @@
             "rating",
             "is_open",
             "open_hours",
+            "distance_km",
             "travel_minutes",
             "eta_minutes",
             "matching_dish_count",
@@ -714,6 +725,16 @@
             "open_hours": {
               "type": "string"
             },
+            "distance_km": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "travel_minutes": {
               "anyOf": [
                 {
@@ -734,6 +755,7 @@
             "rating",
             "is_open",
             "open_hours",
+            "distance_km",
             "travel_minutes"
           ],
           "title": "RestaurantView",
@@ -991,6 +1013,16 @@
             "open_hours": {
               "type": "string"
             },
+            "distance_km": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "travel_minutes": {
               "anyOf": [
                 {
@@ -1011,6 +1043,7 @@
             "rating",
             "is_open",
             "open_hours",
+            "distance_km",
             "travel_minutes"
           ],
           "title": "RestaurantView",
@@ -1263,6 +1296,16 @@
             "open_hours": {
               "type": "string"
             },
+            "distance_km": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "travel_minutes": {
               "anyOf": [
                 {
@@ -1283,6 +1326,7 @@
             "rating",
             "is_open",
             "open_hours",
+            "distance_km",
             "travel_minutes"
           ],
           "title": "RestaurantView",
@@ -1645,6 +1689,16 @@
             "open_hours": {
               "type": "string"
             },
+            "distance_km": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "travel_minutes": {
               "anyOf": [
                 {
@@ -1665,6 +1719,7 @@
             "rating",
             "is_open",
             "open_hours",
+            "distance_km",
             "travel_minutes"
           ],
           "title": "RestaurantView",
@@ -1836,12 +1891,27 @@
             },
             "cuisine": {
               "type": "string"
+            },
+            "rating": {
+              "type": "number"
+            },
+            "distance_km": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
             "id",
             "name",
-            "cuisine"
+            "cuisine",
+            "rating",
+            "distance_km"
           ],
           "title": "OrderRestaurant",
           "type": "object"
@@ -2147,12 +2217,27 @@
             },
             "cuisine": {
               "type": "string"
+            },
+            "rating": {
+              "type": "number"
+            },
+            "distance_km": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
             "id",
             "name",
-            "cuisine"
+            "cuisine",
+            "rating",
+            "distance_km"
           ],
           "title": "OrderRestaurant",
           "type": "object"
@@ -2376,12 +2461,27 @@
             },
             "cuisine": {
               "type": "string"
+            },
+            "rating": {
+              "type": "number"
+            },
+            "distance_km": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
             "id",
             "name",
-            "cuisine"
+            "cuisine",
+            "rating",
+            "distance_km"
           ],
           "title": "OrderRestaurant",
           "type": "object"

@@ -20,15 +20,17 @@ class Chip(BaseModel):
 YES, NO = "yes", "no"
 
 
-async def show_options(emit: Emit, options: Sequence[Option]) -> None:
+async def show_options(emit: Emit, options: Sequence[Option], has_pick: bool = False) -> None:
     """The dishes that Genie's text names: side by side if they come from several restaurants,
-    otherwise as the dishes of one."""
+    otherwise as the dishes of one. With `has_pick`, the first one is already in the cart."""
     rows = [
         {
             "restaurant": {
                 "id": option.restaurant_id,
                 "name": option.restaurant,
                 "cuisine": option.cuisine,
+                "rating": option.place_rating,
+                "distance_km": option.distance_km,
             },
             "dish": {
                 "id": option.dish_id,
@@ -39,13 +41,15 @@ async def show_options(emit: Emit, options: Sequence[Option]) -> None:
                 "rating": option.rating,
             },
             "eta_minutes": option.eta_minutes,
+            "is_pick": has_pick and option is options[0],
         }
         for option in options
     ]
     if len({option.restaurant_id for option in options}) > 1:
         await emit("comparison", {"rows": rows})
     elif rows:
-        dishes = [row["dish"] | {"eta_minutes": row["eta_minutes"]} for row in rows]  # type: ignore[operator]
+        more = ("eta_minutes", "is_pick")
+        dishes = [row["dish"] | {name: row[name] for name in more} for row in rows]  # type: ignore[operator]
         await emit("dishes", {"restaurant": rows[0]["restaurant"], "dishes": dishes})
 
 
@@ -57,7 +61,8 @@ def chips(before: ChatState, now: ChatState, cart: Mapping[str, Any]) -> list[Ch
         return []
     match now.pending.waiting:
         case Waiting.ORDER if now.pending.is_second:
-            return [Chip(label="No, don't order", message=NO)]
+            # The card has the two buttons that matter now.
+            return []
         case Waiting.ORDER:
             return _changes(cart)
         case Waiting.NEW_CART:

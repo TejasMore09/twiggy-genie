@@ -15,7 +15,15 @@ from app.agent import cards, texts
 from app.agent.approval import begins_with_yes, is_no, is_yes, wants_checkout
 from app.agent.cart_steps import edit, kind_of_edit, shop, take
 from app.agent.chat_step import chat
-from app.agent.intent import Action, Edit, Line, Situation, TurnIntent, interpret
+from app.agent.intent import (
+    Action,
+    Edit,
+    Line,
+    Situation,
+    TurnIntent,
+    interpret,
+    is_adding,
+)
 from app.agent.lookup import Option
 from app.agent.order_steps import (
     approved_confirmation,
@@ -27,6 +35,7 @@ from app.agent.order_steps import (
 from app.agent.policy import Kind, Rule, consider, matching_lines
 from app.agent.state import Pending, Waiting
 from app.agent.turn import Context, Run, Turn, announce, cart_lines, remember
+from app.domain.menu_search import words
 
 # The longest way through the graph has seven nodes. This stops a mistake in the edges.
 MAX_STEPS = 12
@@ -48,10 +57,14 @@ async def load(state: Turn, runtime: Run) -> Turn:
             already_asked=bool(chat.pending and chat.pending.waiting is Waiting.ANSWER),
         ),
         # What was pending or shown counts for this message only.
-        "memory": chat.model_copy(update={"pending": None, "shown": []}),
+        "memory": chat.model_copy(update={"pending": None, "shown": [], "about_order": False}),
         "note": "",
         "limit": None,
     }
+
+
+# Nothing is open that a yes could approve. This leads to the status of the order, not to the gate.
+LATE_YES: Turn = {"next": "order_ops", "is_late_yes": True}
 
 
 async def fast_path(state: Turn, runtime: Run) -> Turn:
@@ -62,15 +75,19 @@ async def fast_path(state: Turn, runtime: Run) -> Turn:
         if button.confirmation_id is None:
             return {"next": "preview"}
         if button.confirmation_id == chat.placed:
-            return {"next": "respond", "text": texts.ALREADY_PLACED}
+            return LATE_YES
         return {"next": "preview", "note": texts.OLD_PREVIEW}
     pending = chat.pending
     if pending and pending.waiting is not Waiting.ANSWER:
         if is_yes(message):
             return _accept(state, pending)
         if is_no(message):
-            return _decline(pending)
-    if wants_checkout(message) and state["situation"].cart:
+            return await _decline(runtime, pending)
+    # With something new in the cart, a yes means that, and leads to its preview.
+    has_cart = bool(state["situation"].cart)
+    if pending is None and chat.about_order and not has_cart and is_yes(message):
+        return LATE_YES
+    if wants_checkout(message) and has_cart:
         return {"next": "preview"}
     return {"next": "interpret"}
 
@@ -94,8 +111,10 @@ def _accept(state: Turn, pending: Pending) -> Turn:
             return {"next": "preview", "note": texts.SAY_YES}
 
 
-def _decline(pending: Pending | None) -> Turn:
+async def _decline(runtime: Run, pending: Pending | None) -> Turn:
     kept = pending and pending.waiting is Waiting.ORDER
+    if kept:
+        await announce(runtime, "confirm", "DECLINED", "The user said no to this preview.")
     return {"next": "respond", "text": texts.NOT_ORDERED if kept else texts.WHAT_INSTEAD}
 
 
@@ -122,15 +141,17 @@ async def decide(state: Turn, runtime: Run) -> Turn:
         case Action.AGREE:
             if pending and pending.waiting is not Waiting.ANSWER:
                 return _accept(state, pending)
+            if chat.about_order and not situation.cart:
+                return LATE_YES
             if chat.shown:
                 return _accept(state, Pending(waiting=Waiting.CHOICE))
             return {"next": "preview" if situation.cart else "chat"}
         case Action.DECLINE:
-            return _decline(pending)
+            return await _decline(runtime, pending)
         case Action.VIEW_CART:
             return {"next": "respond", "text": texts.cart(state["cart"])}
         case Action.CANCEL if pending and pending.waiting is Waiting.ORDER:
-            return _decline(pending)
+            return await _decline(runtime, pending)
         case Action.TRACK | Action.CANCEL:
             return {"next": "order_ops"}
         case Action.CHAT:
@@ -144,6 +165,11 @@ async def decide(state: Turn, runtime: Run) -> Turn:
             # "Yes, make it two" is about the offer, not about what is in the cart.
             return _accept(state, pending)
     named = _one_of(chat.shown, intent)
+    if named and pending and pending.waiting is Waiting.ORDER and _is_instead(state):
+        # Genie showed its pick next to others, and the user prefers one of those.
+        quantity = intent.quantity or situation.cart[0].quantity
+        chosen = intent.model_copy(update={"quantity": quantity})
+        return {"next": "take", "choice": named, "replace_cart": True, "intent": chosen}
     if named and intent.action is Action.ORDER:
         return {"next": "take", "choice": named}
     if intent.action is Action.EDIT and intent.edit is Edit.SWAP and not situation.cart:
@@ -163,10 +189,27 @@ async def decide(state: Turn, runtime: Run) -> Turn:
     return {"next": "edit", "decision": decision, "note": decision.assumption}
 
 
+def _is_instead(state: Turn) -> bool:
+    """Is a dish that the user names now meant instead of the pick, which is all there is?"""
+    cart, shown = state["situation"].cart, state["chat"].shown
+    is_only_pick = len(cart) == 1 and bool(shown) and cart[0].dish_id == shown[0].dish_id
+    edits = state["intent"].action is Action.EDIT and kind_of_edit(state["intent"]) is Edit.SWAP
+    return is_only_pick and (
+        edits or (state["intent"].action is Action.ORDER and not is_adding(state["message"]))
+    )
+
+
 def _one_of(shown: Sequence[Option], intent: TurnIntent) -> Option | None:
-    """The offered dish that the user names. With a new limit it has to be checked again, so
-    then it is an ordinary request."""
-    if not intent.dish or intent.restaurant or intent.diet or intent.avoid or intent.has_limits:
+    """The offered dish that the user names, by itself or by its restaurant. With a new limit it
+    has to be checked again, so then it is an ordinary request."""
+    if intent.diet or intent.avoid or intent.has_limits or intent.cuisine or intent.light:
+        return None
+    if intent.restaurant:
+        place = words(intent.restaurant)
+        shown = [option for option in shown if words(option.restaurant) == place]
+        if not intent.dish:
+            return shown[0] if len(shown) == 1 else None
+    if not intent.dish:
         return None
     lines = matching_lines(intent.dish, [Line(option.dish_id, option.dish) for option in shown])
     return next((o for o in shown if [o.dish_id] == [line.dish_id for line in lines]), None)
@@ -197,11 +240,12 @@ async def ask(state: Turn, runtime: Run) -> Turn:
 
 
 async def respond(state: Turn, runtime: Run) -> Turn:
-    emit = runtime.context.emit
-    await emit("text.delta", {"text": state["text"]})
+    emit, text = runtime.context.emit, state["text"]
+    shown = texts.with_address(text, state["address"]) if "address" in state else text
+    await emit("text.delta", {"text": shown})
     if chips := cards.chips(state["chat"], state["memory"], state["cart"]):
         await emit("suggestions", {"chips": [chip.model_dump() for chip in chips]})
-    return {}
+    return {"shown": shown}
 
 
 NEXT = {

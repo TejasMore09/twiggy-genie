@@ -422,6 +422,8 @@ Shared rules:
 | `track_order` | `order_id?` (latest if omitted) | `Order` {id, status, items[], total, placed_at, eta_minutes, minutes_remaining, timeline[], can_cancel, `simulation_speed`, `simulation_note`} | `ORDER_NOT_FOUND` | read-only, idempotent |
 | `cancel_order` | `order_id` | `Order` with `CANCELLED` | `ORDER_NOT_FOUND`, `CANNOT_CANCEL` | **destructive**, idempotent |
 
+Every `restaurant` in a result has its `rating` and its `distance_km` from the delivery area. The distance is empty when the restaurant is in another city. For an order it is the distance to the address of that order.
+
 `openWorldHint` is false for all of them.
 
 - **Edits without extra tools.** "Make it two" is `mode="set", quantity=2`. Remove is `set` with 0. A swap is `replace_dish_id`, done in one transaction, so a rejected swap leaves the original dish in place. `quantity` is 1 if left out, or for a swap the quantity of the dish that is replaced.
@@ -445,7 +447,7 @@ stateDiagram-v2
   fast_path --> preview: checkout, or an old button
   fast_path --> take: yes to an offer or a new cart
   fast_path --> edit: yes to removing an unsafe dish
-  fast_path --> order_ops: yes to a cancel
+  fast_path --> order_ops: yes to a cancel, or a yes after an order was placed
   fast_path --> respond: clear no
   fast_path --> interpret: anything else
   interpret --> policy
@@ -481,7 +483,7 @@ stateDiagram-v2
 | `take` | No | Adds a dish that Genie had offered |
 | `edit` | No | Applies quantity, remove or swap through `add_to_cart` |
 | `preview`, `confirm`, `order_ops` | No | Call the tool and render a card |
-| `chat` | **1 to 3 calls** | Answers a question with tools that only read: `search_restaurants`, `get_menu`, `view_cart`, `track_order`. An answer that claims an action ("I placed your order") is refused |
+| `chat` | **1 to 3 calls** | Answers a question with tools that only read: `search_restaurants`, `get_menu`, `view_cart`, `track_order`. An answer that claims an action ("I placed your order") is refused. If it describes an order, it is replaced by the template with the real status |
 | `respond` | No | Sends the text. Everything about the cart, money, orders and safety is a template |
 
 - `preview_order` and `place_order` are called **only by graph edges**. They are not in the model's tool list.
@@ -517,12 +519,14 @@ A *signal* is any of: dish, cuisine, course ("dessert"), spice, "light", a state
 - "Something cheaper" or "less spicy" with a cart is a swap, even if the model calls it a new order. Otherwise the user would pay for both. "Add something cheaper" is an order.
 - If the model leaves out the number in a restaurant's name ("Chaat Hub" for "Chaat Hub 1"), it is taken from the message.
 - Several dishes in one message ("two dosas and an idli") go into one cart from one restaurant. A dish that restaurant does not have is named in the reply.
+- **When Genie picks, it shows what it picked from:** the pick and up to two others, preferring a restaurant that is closer and one that is rated higher. One sentence says what the pick gives up ("Urban Junction 109 is closer but rated lower"). Nothing is shown when the user named the dish and the restaurant.
+- Genie picks no sweets unless the user asks for them, and for "something light" nothing heavy, fried or spicy. If nothing else fits, it takes what there is.
 - P4 is always asked, even after another question, because a guess would throw away the user's cart.
 
 ### 9.3 Multi-turn edits
 
 - **"Make it two"**: with one cart line, set it to 2. With several, P2. With an empty cart, the single dish shown last turn, otherwise P1.
-- **"Swap the paneer for something less spicy"**: find the cart line matching "paneer", then search the **same restaurant** for allowed dishes with a **strictly lower** spice level. Rank by same diet type, closest price, then rating. Swap in one step. "Cheaper" and "spicier" work the same way.
+- **"Swap the paneer for something less spicy"**: find the cart line matching "paneer", then search the **same restaurant** for allowed dishes with a **strictly lower** spice level. Rank by same diet type, closest price, then rating. Swap in one step. "Cheaper" and "spicier" work the same way. The direction is read from the user's own words, so it holds even if the model misses it, and the reply names both levels ("which is mild instead of medium"). "Something mild" never makes a dish hotter.
 - A vegetarian dish is only swapped for another vegetarian one, unless the user names what they want instead ("swap the paneer for chicken").
 - "Swap it for a dessert", when only other restaurants have one, follows P4 and asks first.
 - "The second one" is the second dish that Genie's last message named.
@@ -540,6 +544,8 @@ A *signal* is any of: dish, cuisine, course ("dessert"), spice, "light", a state
 If the LLM thinks the user agreed but the word list does not, Genie shows the preview again and asks them to reply "yes". The model alone can never trigger a purchase.
 
 - A preview counts for the next message only. After any other message, "yes" and the old button show a new preview and order nothing.
+- **"Yes" after an order was placed orders nothing.** Nothing is open that it could approve, so no model is asked. Genie answers "That order is already placed, so nothing was ordered twice" with the real status. If there are new dishes in the cart, it shows them as a new preview instead.
+- Status and minutes left always come from the order at that moment (§7.1), never from a model, and the text names the simulated speed.
 - If the cart changed or the preview expired, Genie shows the new preview. It never orders something other than what the user saw.
 - The second confirmation (§5.4) sends the `preview` event again with a new id, so the first button cannot give the second approval.
 - Before every preview Genie checks the cart against allergens said in the chat, which the profile does not know. An unsafe dish stops the order, and Genie offers to remove it.
@@ -607,7 +613,7 @@ Both models use the same `GROQ_API_KEY`, and only the backend calls them.
 | `tool.finished` | `call_id`, `ok`, `summary`, `latency_ms`, `error_code?` | Trace row result |
 | `text.delta` | `text` | Streaming reply |
 | `cart.updated` | `cart`: full `Cart` | Cart panel |
-| `comparison` | `rows[]`: `restaurant` {`id`, `name`, `cuisine`}, `dish` {`id`, `name`, `veg_type`, `spice_level`, `price`, `rating`}, `eta_minutes` | The dishes that Genie names, if they come from several restaurants |
+| `comparison` | `rows[]`: `restaurant` {`id`, `name`, `cuisine`, `rating`, `distance_km`}, `dish` {`id`, `name`, `veg_type`, `spice_level`, `price`, `rating`}, `eta_minutes`, `is_pick` | The dishes that Genie names, if they come from several restaurants |
 | `dishes` | `restaurant`, `dishes[]` with the same fields | The same, if they come from one restaurant |
 | `preview` | `preview`: full preview output, and `stage` (1, or 2 for the second confirmation) | Confirmation card |
 | `order.updated` | `order`: full `Order` | Tracking card |
@@ -623,11 +629,14 @@ Both models use the same `GROQ_API_KEY`, and only the backend calls them.
 - When no model is free, `LLM_UNAVAILABLE` says so. `retryable` is false if the day is used up.
 - A turn ends after 120 s at the latest. A shutdown waits 20 s for running turns.
 - Cards and chips are made by code from tool results, never by a model.
+- **The real address appears only in what the user reads.** In the conversation that later goes to a model it is "your saved address". The text with the address is saved separately and used when the page is loaded again.
+- A "no" to a preview is a `decision` with the rule `DECLINED`, so the page can show "Not ordered".
 
 **In the browser.** `web/lib/chat.ts` turns events into a list of turns. Live events and saved messages go through the same code, so a reloaded page looks like the one before.
 
 - **A lost connection never sends a message twice.** The connection counts as lost when the stream breaks, or when nothing arrives for 40 s although the server sends a line every 15 s. The page then asks `GET /api/chat/{session_id}` with growing pauses until the answer is there. If the message never arrived, it says so and offers "Try again".
-- **Only the preview named by `confirmation_id` has a button.** The button also goes away when the preview expires (by the server's clock, because a phone's clock can be wrong) and when the cart has changed next to the chat. The server checks all of this again (§5.3).
+- **The newest preview is always the whole card.** Only the preview named by `confirmation_id` can be confirmed. If it has expired (by the server's clock, because a phone's clock can be wrong), if the cart has changed, or after another message, the card says why and offers "Show my order again". Older previews become one line: "An earlier preview", "Ordered" or "Not ordered". The server checks all of this again (§5.3).
+- An answer is over at `turn.finished` or `error`, not when the connection closes.
 - **Changes in the cart are saved one after another as absolute numbers.** Quick taps are combined, an older answer never replaces a newer one, and a message to Genie waits until the cart is saved.
 - The chat id is kept in the browser until "New chat" or sign-out. The server checks that the chat belongs to the user.
 - **One real conversation is recorded** by `backend/tests/test_recorded_chat.py` into `web/e2e/recorded-chat.json`, and the web tests play it back. The events are not part of `openapi.json`, so this test fails if the shape of an event changes.
@@ -928,7 +937,7 @@ Status: **approved** (23 Dec 2026). These sections describe the target, and §13
 | Components | shadcn/ui on Tailwind 4, with Base UI underneath. The source is copied into the repo and cut down to what we use, so we own and can explain every component |
 | Errors in forms | Bold text with an icon and a thicker border in plum. Not red, because red is only for the non-veg mark |
 | Pictures | The dataset has none. We draw one simple illustration per cuisine (8) and use no stock or brand photos |
-| Mobile (from 360 px) | Bottom tab bar: Home, Explore, Orders, Account. The cart is a bottom sheet, opened from a bar that shows items and total |
+| Mobile (from 360 px) | Bottom tab bar: Home, Explore, Orders, Account. The cart is a bottom sheet with a fixed height, so its buttons do not move while someone taps. It opens from a bar with items and total. The bar is **above** the message field and on every page, and a short note above it says what has just changed. While the keyboard is open, the tab bar is hidden |
 | Desktop (from 1024 px) | The same four links in a left rail, content in the middle, live cart panel on the right |
 | Light and dark | Follows the device, with a switch in Account. Each colour is written once with CSS `light-dark()`, and a unit test calculates the contrast of every pair |
 | Motion | 150 to 250 ms fades and slides. With `prefers-reduced-motion` there is no movement and no confetti |
@@ -991,10 +1000,10 @@ The whole page needs one request. When a conversation starts, these parts fold a
 |---|---|---|
 | Message list | New, streaming, finished, connection lost and restored, all models busy, server waking up | Events of §10; `GET /api/chat/{session_id}` |
 | Tool steps | Running, done, failed; one readable line, opened for the details. After the answer they fold into one line ("4 steps in 2.6 s") | `tool.started`, `tool.finished` → `name`, `args`, `summary`, `ok`, `latency_ms`, `error_code` |
-| Restaurant comparison | 2 or 3 restaurants; no offer; one of them closed | **+** `comparison` → `rows[]` {`restaurant`, `dish` {`id`, `name`, `price`}, `eta_minutes`} |
-| Dish cards | Normal, adding, added, blocked with the reason, conflict with the cart's restaurant | **+** `dishes` → `restaurant`, `dishes[]`; the Add button uses `POST /api/cart/items` |
+| Restaurant comparison | 2 or 3 restaurants with rating and distance; Genie's pick marked, the others with "Add instead"; cheapest, fastest, closest and best rated place | `comparison` (§10) |
+| Dish cards | Normal, picked by Genie, adding, added, blocked with the reason, conflict with the cart's restaurant | **+** `dishes` → `restaurant`, `dishes[]`; the Add button uses `POST /api/cart/items` |
 | Follow-up chips | 0 to 3, gone after the next message | **+** `suggestions` → `chips[]` |
-| Confirmation card | Ready with a countdown, placing, expired, cart changed, placed | `preview` → `Preview`; button: `action: "confirm"`; a typed "yes" also works |
+| Confirmation card | Dishes, total, address and delivery time, with Confirm and Cancel; ready with a countdown, placing, expired, cart changed, other message since; one line once ordered, cancelled or replaced | `preview` → `Preview`; button: `action: "confirm"`; a typed "yes" or "no" also works |
 | Second warning (amber) | One reason, or several in one card | `preview` with `stage: 2`, `reasons[]`, `message` |
 | Tracking card | The five steps, cancel window open or closed, cancelled, reconnecting | `order.updated`; `GET /api/orders/{id}/events` |
 | Rating prompt | Shown when tracking reaches Delivered; saved; skipped | `PUT /api/orders/{id}/rating` |

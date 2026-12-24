@@ -217,6 +217,8 @@ class Situation:
     already_asked: bool = False
     # The user agreed to give up the cart they had.
     may_replace_cart: bool = False
+    # For a swap: "less spicy" than the dish that goes, as the lowest and the highest level.
+    spice_range: tuple[int, int] = (0, 5)
 
 
 PROMPT = """\
@@ -309,26 +311,45 @@ async def interpret(turn: LlmTurn, message: str, situation: Situation) -> TurnIn
     )
 
 
+_HOT = r"(?:spic(?:y|e|ed)|hot|teekh\w*|tikh\w*|mirchi?)"
 _COMPARISONS: list[tuple[str, dict[str, Any]]] = [
-    (r"\b(?:cheaper|less expensive)\b", {"cheaper": True}),
-    (r"\b(?:less spicy|milder)\b", {"spice": "less_spicy"}),
-    (r"\b(?:more spicy|spicier)\b", {"spice": "more_spicy"}),
+    (r"\b(?:cheaper|less expensive|sasta)\b", {"cheaper": True}),
+    (rf"\b(?:more|zyada|jyada) {_HOT}\b|\b(?:spicier|hotter)\b", {"spice": "more_spicy"}),
+    # Last, because in "too spicy, not more spicy" the milder wish is the safe one.
+    (
+        rf"\b(?:less|lower|kam|too|not (?:so|as|that|too|more)) {_HOT}\b|\bmilder\b",
+        {"spice": "less_spicy"},
+    ),
 ]
+_ADDING = re.compile(r"\b(?:add|also|and|plus|too|with|aur|bhi)\b", re.IGNORECASE)
+
+
+def is_adding(message: str) -> bool:
+    """ "Add the second one" keeps what is there. "The second one" is instead of it."""
+    return bool(_ADDING.search(message))
 
 
 def compared_with_cart(intent: TurnIntent, message: str) -> TurnIntent:
-    """ "Something cheaper" means instead of what is in the cart. A model sometimes takes it for
-    one more dish, and the user would pay for both."""
-    is_new = intent.action is Action.ORDER and not (intent.names_food or intent.restaurant)
-    if not is_new or re.search(r"\b(?:add|also|and|plus|too|with)\b", message, re.IGNORECASE):
-        return intent
-    asked = [wish for words_, wish in _COMPARISONS if re.search(words_, message, re.IGNORECASE)]
+    """What "cheaper" and "less spicy" compare with is the dish in the cart, and this must not
+    depend on a model. One that drops "less spicy" from a swap would bring something hotter.
+
+    "Something cheaper" also means instead of what is there. A model sometimes takes it for one
+    more dish, and the user would pay for both."""
+    asked: dict[str, Any] = {}
+    for pattern, wish in _COMPARISONS:
+        if re.search(pattern, message, re.IGNORECASE):
+            asked |= wish
     if not asked:
         return intent
-    swap: dict[str, Any] = {"action": Action.EDIT, "edit": Edit.SWAP}
-    for wish in asked:
-        swap |= wish
-    return intent.model_copy(update=swap)
+    if intent.action is Action.EDIT:
+        if intent.edit is not Edit.REMOVE and intent.quantity is None:
+            asked["edit"] = Edit.SWAP
+        return intent.model_copy(update=asked)
+    is_new = intent.action is Action.ORDER and not (intent.names_food or intent.restaurant)
+    # "Too spicy" is not "a dosa too".
+    if not is_new or is_adding(re.sub(rf"\btoo {_HOT}", "", message, flags=re.IGNORECASE)):
+        return intent
+    return intent.model_copy(update={"action": Action.EDIT, "edit": Edit.SWAP} | asked)
 
 
 def full_name(restaurant: str | None, message: str) -> str | None:

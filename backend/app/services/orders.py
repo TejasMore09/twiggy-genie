@@ -15,8 +15,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.engine import Database
 from app.db.models import Order, OrderItem, Restaurant
 from app.domain.lifecycle import Lifecycle, OrderStatus, simulation_note
-from app.domain.vocabulary import PaymentMethod
+from app.domain.places import LOCALITIES
+from app.domain.vocabulary import City, PaymentMethod
 from app.services.cart import DeliveryAddress
+from app.services.catalog import distance_to
 from app.services.clock import utc_now
 from app.services.errors import CannotCancelError, OrderNotFoundError
 
@@ -29,6 +31,10 @@ class OrderRestaurant(BaseModel):
     id: str
     name: str
     cuisine: str
+    rating: float
+    # From the address of this order, which may not be the user's address today. None if it
+    # is in an area that is no longer in our list.
+    distance_km: float | None
 
 
 class OrderLine(BaseModel):
@@ -89,11 +95,17 @@ def _to_view(
     order: Order, items: Iterable[OrderItem], restaurant: Restaurant, now: datetime
 ) -> OrderView:
     lifecycle = lifecycle_of(order)
+    address = DeliveryAddress(**order.address_snapshot)
+    home = LOCALITIES.get(City(address.city), {}).get(address.locality)
     return OrderView(
         id=order.id,
         status=lifecycle.status(now),
         restaurant=OrderRestaurant(
-            id=restaurant.id, name=restaurant.name, cuisine=restaurant.cuisine
+            id=restaurant.id,
+            name=restaurant.name,
+            cuisine=restaurant.cuisine,
+            rating=float(restaurant.rating),
+            distance_km=distance_to(restaurant, home) if home else None,
         ),
         items=[
             OrderLine(
@@ -109,7 +121,7 @@ def _to_view(
         discount=order.discount_paise // 100,
         total=order.total_paise // 100,
         payment_method=PaymentMethod(order.payment_method),
-        delivery_address=DeliveryAddress(**order.address_snapshot),
+        delivery_address=address,
         placed_at=order.placed_at,
         eta_minutes=order.prep_minutes + order.travel_minutes,
         minutes_remaining=lifecycle.minutes_remaining(now),

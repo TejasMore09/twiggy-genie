@@ -1,6 +1,6 @@
 """The nodes that deal with orders. No model takes part in any of them."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from app.agent import texts
@@ -61,6 +61,7 @@ async def preview(state: Turn, runtime: Run) -> Turn:
     waiting = Pending(waiting=Waiting.ORDER, confirmation_id=view["confirmation_id"])
     return {
         "text": texts.sentences(note, unknown, texts.preview(view)),
+        "address": view["delivery_address"],
         "memory": remember(state, pending=waiting),
     }
 
@@ -82,8 +83,14 @@ async def confirm(state: Turn, runtime: Run) -> Turn:
     if result["status"] == "placed":
         await emit("order.updated", {"order": result["order"]})
         await emit("cart.updated", {"cart": await tools.call("view_cart")})
-        memory = remember(state, placed=confirmation_id, diet=None, max_total=None)
-        return {"next": "respond", "text": texts.placed(result), "memory": memory}
+        return {
+            "next": "respond",
+            "text": texts.placed(result),
+            "address": result["order"]["delivery_address"],
+            "memory": remember(
+                state, placed=confirmation_id, about_order=True, diet=None, max_total=None
+            ),
+        }
     # Approved, but this order needs a second yes. The same card is shown with the new id.
     cart = state["cart"]
     again = {name: result[name] for name in ("confirmation_id", "expires_at", "total", "reasons")}
@@ -106,6 +113,8 @@ async def confirm(state: Turn, runtime: Run) -> Turn:
 
 async def order_ops(state: Turn, runtime: Run) -> Turn:
     """Tracking and cancelling an order that was placed."""
+    if state.get("is_late_yes"):
+        return await order_facts(state, runtime, texts.already_placed)
     tools, emit, pending = runtime.context.shop, runtime.context.emit, state["chat"].pending
     agreed = pending.order_id if pending and is_yes(state["message"]) else None
     try:
@@ -123,4 +132,16 @@ async def order_ops(state: Turn, runtime: Run) -> Turn:
     text = texts.order_status(order)
     if wants_to_cancel and order["status"] != "CANCELLED":
         text += " It can't be cancelled any more."
-    return {"text": text}
+    return {"text": text, "memory": remember(state, about_order=True)}
+
+
+async def order_facts(
+    state: Turn, runtime: Run, say: Callable[[Mapping[str, Any]], str] = texts.order_status
+) -> Turn:
+    """The latest order as it is now, in our own words and with its card."""
+    try:
+        order = await runtime.context.shop.call("track_order")
+    except ServiceError as error:
+        return {"text": texts.problem(error)}
+    await runtime.context.emit("order.updated", {"order": order})
+    return {"text": say(order), "memory": remember(state, about_order=True)}

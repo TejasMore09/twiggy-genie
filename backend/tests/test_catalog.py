@@ -206,7 +206,22 @@ async def test_other_city_is_shown_but_cannot_be_ordered(database: Database) -> 
     assert result.warnings[0].code == "OUT_OF_DELIVERY_AREA"
     for found in result.restaurants:
         assert (found.city, found.travel_minutes, found.eta_minutes) == ("Mumbai", None, None)
+        assert found.distance_km is None
         assert not any(dish.orderable for dish in found.matching_dishes)
+
+
+async def test_the_distance_is_the_one_to_the_users_area(database: Database) -> None:
+    """Compared with another formula: on a flat map, which is right within a city."""
+    lat, lng = 18.5074, 73.8077
+    user_id = await user(database, city="Pune", locality="Kothrud", lat=lat, lng=lng)
+    result = await search(database, user_id, limit=10)
+    for found in result.restaurants:
+        place = BY_ID[found.id]
+        north = (place["lat"] - lat) * 111.2
+        east = (place["lng"] - lng) * 111.2 * math.cos(math.radians(lat))
+        assert found.distance_km == pytest.approx(math.hypot(north, east), abs=0.06)
+        assert found.rating == place["rating"]
+    assert len({found.distance_km for found in result.restaurants}) > 5
 
 
 # --- Honest answers when nothing fits -------------------------------------------------------

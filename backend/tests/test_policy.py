@@ -326,6 +326,8 @@ class SmallCity:
             "id": "R1",
             "name": "Dosa Co 25",
             "cuisine": "South Indian",
+            "rating": 4.1,
+            "distance_km": 2.0,
             "matching_dishes": dishes,
             "matching_dish_count": len(dishes),
         }
@@ -567,7 +569,8 @@ class EndlessCity:
         raise NotImplementedError
 
     async def call(self, tool: str, **arguments: Any) -> dict[str, Any]:
-        place = {"id": "R1", "name": "Dosa Co 25", "cuisine": "South Indian"}
+        place: Row = {"id": "R1", "name": "Dosa Co 25", "cuisine": "South Indian"}
+        place |= {"rating": 4.1, "distance_km": 2.0}
         dishes = [DISH | {"id": "D1", "name": "Vada"}]
         if tool == "get_menu":
             return {

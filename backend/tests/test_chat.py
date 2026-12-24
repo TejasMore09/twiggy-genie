@@ -193,7 +193,8 @@ async def test_a_typed_yes_and_the_second_warning(site: Site) -> None:
     assert (warning["stage"], await person.orders()) == (2, [])
     assert warning["reasons"]
     assert warning["confirmation_id"] != card["confirmation_id"]
-    assert one(events, "suggestions")["chips"] == [{"label": "No, don't order", "message": "no"}]
+    # The card has both buttons, so nothing distracts from the warning.
+    assert "suggestions" not in names(events)
     await person.say("yes")
     assert len(await person.orders()) == 1
 
@@ -254,13 +255,19 @@ async def test_dishes_of_one_restaurant_are_a_list() -> None:
     async def emit(name: str, data: dict[str, Any]) -> None:
         events.append((name, data))
 
-    vada = Option("D1", "Vada", "R1", "Dosa Co 25", 100, 30, "South Indian", "veg", 2, 4.5)
+    vada = Option("D1", "Vada", "R1", "Dosa Co 25", 100, 30, "South Indian", "veg", 2, 4.5, 4.1, 2)
     await show_options(emit, [])
     await show_options(emit, [vada, replace(vada, dish_id="D2", dish="Idli")])
     await show_options(emit, [vada, replace(vada, dish_id="D3", restaurant_id="R2")])
     assert names(events) == ["dishes", "comparison"]
     card = events[0][1]
-    assert card["restaurant"] == {"id": "R1", "name": "Dosa Co 25", "cuisine": "South Indian"}
+    assert card["restaurant"] == {
+        "id": "R1",
+        "name": "Dosa Co 25",
+        "cuisine": "South Indian",
+        "rating": 4.1,
+        "distance_km": 2.0,
+    }
     assert [dish["name"] for dish in card["dishes"]] == ["Vada", "Idli"]
     assert card["dishes"][0] == {
         "id": "D1",
@@ -270,6 +277,7 @@ async def test_dishes_of_one_restaurant_are_a_list() -> None:
         "price": 100,
         "rating": 4.5,
         "eta_minutes": 30,
+        "is_pick": False,
     }
     assert [row["restaurant"]["id"] for row in events[1][1]["rows"]] == ["R1", "R2"]
 

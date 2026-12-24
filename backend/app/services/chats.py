@@ -81,8 +81,17 @@ async def read_chat(database: Database, user_id: UUID, chat_id: UUID) -> SavedCh
             .order_by(ChatMessage.id.desc())
             .limit(MAX_SHOWN_MESSAGES)
         )
-        messages = [SavedMessage.model_validate(row, from_attributes=True) for row in newest_first]
+        messages = [_as_shown(row) for row in newest_first]
         return SavedChat(state=found.state, messages=messages[::-1])
+
+
+def _as_shown(row: ChatMessage) -> SavedMessage:
+    """An answer with an address in it is saved twice: without it, for the models that read the
+    conversation later, and as the user saw it."""
+    message = SavedMessage.model_validate(row, from_attributes=True)
+    trace = dict(message.trace or {})
+    shown = trace.pop("shown", message.content)
+    return message.model_copy(update={"content": shown, "trace": trace or None})
 
 
 async def save_turn(

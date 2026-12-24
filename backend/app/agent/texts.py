@@ -1,8 +1,10 @@
 """What Genie says about money, orders and safety. No model writes these sentences."""
 
+import math
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
+from app.agent.lookup import Option
 from app.agent.policy import to_you
 from app.services.errors import ServiceError
 
@@ -10,7 +12,12 @@ EMPTY_CART = "Your cart is empty. What would you like to eat?"
 NOT_ORDERED = "Okay, I won't order it. Your cart is still here if you change your mind."
 WHAT_INSTEAD = "Okay. What would you like instead?"
 SAY_YES = 'To place the order, reply "yes" or press Confirm.'
-ALREADY_PLACED = "That order was already placed, so nothing was ordered twice."
+ALREADY_PLACED = "That order is already placed, so nothing was ordered twice."
+NOTHING_ORDERED = 'Nothing in your cart is ordered yet. Say "checkout" to see the order.'
+# Texts with the address are saved like this, because a model reads them later as part of the
+# conversation. Only the user sees the real one, see `with_address`.
+ADDRESS = "your saved address"
+SPICE = ("not spicy", "mild", "medium", "spicy", "very spicy", "extremely spicy")
 OLD_PREVIEW = "That preview is out of date, so nothing was ordered."
 STATUS = {
     "PLACED": "is placed, and the restaurant will accept it soon",
@@ -43,13 +50,40 @@ def cart(view: Mapping[str, Any]) -> str:
     )
 
 
+def with_address(text: str, address: Mapping[str, str]) -> str:
+    where = f"{address['address_line']}, {address['locality']}, {address['city']}"
+    return text.replace(ADDRESS, where)
+
+
+def spice_change(old: int, new: int) -> str:
+    return f", which is {SPICE[new]} instead of {SPICE[old]}"
+
+
+def picked(choices: Sequence[Option]) -> str:
+    """Why this one, in numbers from the menu: what another restaurant would do better."""
+    if not choices:
+        return ""
+    pick, *others = choices
+    text = f"I picked {pick.dish} from {pick.restaurant}"
+    if pick.distance_km is None or not all(other.distance_km for other in others):
+        return f"{text}."
+    text += f", rated {pick.place_rating} and {pick.distance_km} km away."
+    for other in others:
+        better = other.place_rating - pick.place_rating
+        further = (other.distance_km or 0) - pick.distance_km
+        facts = f"{other.place_rating}, {other.distance_km} km"
+        if better > 0 and further > 0:
+            return f"{text} {other.restaurant} is rated higher but further away ({facts})."
+        if better < 0 and further < 0:
+            return f"{text} {other.restaurant} is closer but rated lower ({facts})."
+    return text
+
+
 def preview(view: Mapping[str, Any]) -> str:
-    # The address is on the card. It is not in the text, because the text goes to a model
-    # as part of the conversation.
     text = (
         f"Here is your order from {view['cart']['restaurant']['name']}: "
         f"{dishes(view['cart']['items'])}. Total {rupees(view['total'])}, about "
-        f"{view['eta_minutes']} minutes, to your saved address."
+        f"{view['eta_minutes']} minutes, to {ADDRESS}."
     )
     warning = reasons(view["reasons"])
     if warning:
@@ -68,19 +102,41 @@ def ask_again(result: Mapping[str, Any]) -> str:
 def placed(result: Mapping[str, Any]) -> str:
     order = result["order"]
     if result["idempotent_replay"]:
-        return ALREADY_PLACED
-    return (
+        return already_placed(order)
+    return sentences(
         f"Your order from {order['restaurant']['name']} is placed: {dishes(order['items'])} for "
-        f"{rupees(order['total'])}. It should take about {order['eta_minutes']} minutes, and you "
-        "can cancel until the kitchen starts."
+        f"{rupees(order['total'])}, to {ADDRESS}.",
+        minutes_left(order),
+        "You can cancel until the kitchen starts.",
     )
+
+
+def already_placed(order: Mapping[str, Any]) -> str:
+    """For a "yes" or a press of the button that comes after the order."""
+    if order["status"] == "CANCELLED":
+        return order_status(order)
+    return sentences(ALREADY_PLACED, order_status(order))
+
+
+def minutes_left(order: Mapping[str, Any]) -> str:
+    """The same number as on the tracking card at this moment. The card goes on counting."""
+    minutes, speed = order["minutes_remaining"], order["simulation_speed"]
+    if not minutes:
+        return ""
+    text = f"About {_minutes(minutes)} left right now."
+    if speed > 1:
+        real = _minutes(math.ceil(minutes / speed))
+        text += f" The delivery is simulated at {speed}x speed, so that is about {real} for you."
+    return text
+
+
+def _minutes(number: int) -> str:
+    return "1 minute" if number == 1 else f"{number} minutes"
 
 
 def order_status(order: Mapping[str, Any]) -> str:
     text = f"Your order from {order['restaurant']['name']} {STATUS[order['status']]}."
-    if order["minutes_remaining"]:
-        text += f" About {order['minutes_remaining']} minutes left."
-    return text
+    return sentences(text, minutes_left(order))
 
 
 def cannot_track_what(asked_for: Iterable[str]) -> str:

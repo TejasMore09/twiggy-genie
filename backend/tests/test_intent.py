@@ -229,6 +229,11 @@ async def test_the_number_in_a_restaurants_name_is_kept(
         ("Something cheaper", {"cheaper": True}, {"cheaper": True}),
         ("something less spicy", {"spice": "less_spicy"}, {"spice": "less_spicy"}),
         ("spicier please", {"spice": "spicy"}, {"spice": "more_spicy"}),
+        ("too spicy", {"spice": "spicy"}, {"spice": "less_spicy"}),
+        ("not too spicy, please", {}, {"spice": "less_spicy"}),
+        ("kuch kam teekha do", {}, {"spice": "less_spicy"}),
+        ("zyada spicy", {}, {"spice": "more_spicy"}),
+        ("something spicy too", {"spice": "spicy"}, None),
         ("cheaper, less spicy", {}, {"cheaper": True, "spice": "less_spicy"}),
         ("add something cheaper", {"cheaper": True}, None),
         ("and something less spicy", {"spice": "mild"}, None),
@@ -247,6 +252,10 @@ async def test_a_comparison_is_about_the_cart(
         intent = await read(world, message, Situation(city="Bengaluru", cart=cart))
         if cart and swap:
             assert (intent.action, intent.edit) == (Action.EDIT, Edit.SWAP)
+            assert intent.model_dump(include=set(swap)) == swap
+            # What the user said also counts if the model calls it an edit and leaves it out.
+            world.answers[FIRST] = [says("", [understood(action="edit", edit="swap")])]
+            intent = await read(world, message, Situation(city="Bengaluru", cart=cart))
             assert intent.model_dump(include=set(swap)) == swap
         else:
             assert (intent.action, intent.edit) == (Action.ORDER, None)

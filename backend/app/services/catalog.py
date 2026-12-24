@@ -17,7 +17,7 @@ from sqlalchemy import select
 
 from app.db.engine import Database
 from app.db.models import Dish, Profile, Restaurant
-from app.domain.eta import eta_minutes, travel_minutes
+from app.domain.eta import distance_km, eta_minutes, travel_minutes
 from app.domain.guardrails import EatingRules, blocks, unverified_message
 from app.domain.menu_search import base_name, correct_spelling, same_name, words
 from app.domain.places import Place
@@ -111,7 +111,8 @@ class RestaurantView(BaseModel):
     rating: float
     is_open: bool
     open_hours: str
-    # None if the restaurant is in another city.
+    # Both are None if the restaurant is in another city.
+    distance_km: float | None
     travel_minutes: int | None
 
 
@@ -207,6 +208,11 @@ def travel_to(restaurant: Restaurant, profile: Profile) -> int | None:
     return travel_minutes(Place(restaurant.lat, restaurant.lng), Place(profile.lat, profile.lng))
 
 
+def distance_to(restaurant: Restaurant, address: Place) -> float:
+    """In a straight line, as shown to the user."""
+    return round(distance_km(Place(restaurant.lat, restaurant.lng), address), 1)
+
+
 def restaurant_problems(restaurant: Restaurant, profile: Profile) -> list[Notice]:
     problems = []
     if not restaurant.is_open:
@@ -244,6 +250,8 @@ def _offers(
 
 
 def restaurant_fields(restaurant: Restaurant, profile: Profile) -> dict[str, Any]:
+    delivers = restaurant.city == profile.city
+    home = Place(profile.lat, profile.lng)
     return {
         "id": restaurant.id,
         "name": restaurant.name,
@@ -254,6 +262,7 @@ def restaurant_fields(restaurant: Restaurant, profile: Profile) -> dict[str, Any
         "rating": float(restaurant.rating),
         "is_open": restaurant.is_open,
         "open_hours": restaurant.open_hours,
+        "distance_km": distance_to(restaurant, home) if delivers else None,
         "travel_minutes": travel_to(restaurant, profile),
     }
 

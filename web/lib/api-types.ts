@@ -598,6 +598,8 @@ export interface components {
             city: components["schemas"]["City"];
             /** Cuisine */
             cuisine: string;
+            /** Distance Km */
+            distance_km: number | null;
             /** Eta Minutes */
             eta_minutes: number | null;
             /** Id */
@@ -711,10 +713,14 @@ export interface components {
         OrderRestaurant: {
             /** Cuisine */
             cuisine: string;
+            /** Distance Km */
+            distance_km: number | null;
             /** Id */
             id: string;
             /** Name */
             name: string;
+            /** Rating */
+            rating: number;
         };
         /**
          * OrderStatus
@@ -830,6 +836,8 @@ export interface components {
             city: components["schemas"]["City"];
             /** Cuisine */
             cuisine: string;
+            /** Distance Km */
+            distance_km: number | null;
             /** Id */
             id: string;
             /** Is Open */

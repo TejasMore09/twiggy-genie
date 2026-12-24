@@ -175,7 +175,8 @@ def describe_options(options: Iterable[Option]) -> str:
     """One line for each dish, for a prompt."""
     return "\n".join(
         f"{o.dish_id}: {o.dish}, ₹{o.price}, spice {o.spice_level}/5, {o.veg_type}, "
-        f"{o.eta_minutes} min, rated {o.rating}, from {o.restaurant} ({o.cuisine})"
+        f"{o.eta_minutes} min, rated {o.rating}, from {o.restaurant} ({o.cuisine}, "
+        f"rated {o.place_rating}, {o.distance_km} km)"
         for o in options
     )
 
