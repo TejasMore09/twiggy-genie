@@ -34,6 +34,8 @@ class Pending(BaseModel):
 
     waiting: Waiting
     confirmation_id: str | None = None
+    # For an order over the budget or over 2,000 rupees: the user has said yes once.
+    is_second: bool = False
     order_id: str | None = None
     dish_ids: list[str] = []
     quantity: int | None = None

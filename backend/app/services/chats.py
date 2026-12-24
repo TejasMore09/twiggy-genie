@@ -1,6 +1,7 @@
 """Conversations with Genie. A turn is saved as a whole, or not at all."""
 
 from collections.abc import Sequence
+from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
@@ -12,10 +13,23 @@ from app.db.models import ChatMessage, ChatSession
 from app.services.clock import utc_now
 from app.services.errors import NotFoundError
 
+MAX_SHOWN_MESSAGES = 100
+
 
 class Said(BaseModel):
     role: Literal["user", "assistant"]
     content: str
+
+
+class SavedMessage(Said):
+    created_at: datetime
+    # For an answer: its events, and what it cost.
+    trace: dict[str, Any] | None
+
+
+class SavedChat(BaseModel):
+    state: dict[str, Any]
+    messages: Sequence[SavedMessage]
 
 
 class Chat(BaseModel):
@@ -51,6 +65,24 @@ async def open_chat(
         )
         messages = [Said.model_validate(row, from_attributes=True) for row in newest_first]
         return Chat(id=found.id, state=found.state, messages=messages[::-1])
+
+
+async def read_chat(database: Database, user_id: UUID, chat_id: UUID) -> SavedChat:
+    """The conversation as the user saw it, or the end of it if it is very long."""
+    async with database.for_user(user_id) as session:
+        found = await session.scalar(
+            select(ChatSession).where(ChatSession.id == chat_id, ChatSession.user_id == user_id)
+        )
+        if found is None:
+            raise _not_found()
+        newest_first = await session.scalars(
+            select(ChatMessage)
+            .where(ChatMessage.session_id == chat_id)
+            .order_by(ChatMessage.id.desc())
+            .limit(MAX_SHOWN_MESSAGES)
+        )
+        messages = [SavedMessage.model_validate(row, from_attributes=True) for row in newest_first]
+        return SavedChat(state=found.state, messages=messages[::-1])
 
 
 async def save_turn(

@@ -514,6 +514,8 @@ A *signal* is any of: dish, cuisine, course ("dessert"), spice, "light", a state
 - An allergen in the message ("no peanuts", "allergic to soy") is found twice: by the model and by a word list. Either one is enough. In doubt it is avoided. It then applies until the conversation ends.
 - A price limit ("under 300", "300 ke andar") is also found twice, and the lower one counts.
 - **Genie never says "there is none" after a search that was cut off.** It searches again in each cuisine that `available_cuisines` names, then reads the full menus of restaurants that had more matching dishes than the search showed. If it still cannot be sure, it says "I haven't found it among the closest matches" and asks for a dish or a cuisine. Example: in Delhi 18 restaurants match a search for Jain food, and the spicy dishes were not in the first ten.
+- "Something cheaper" or "less spicy" with a cart is a swap, even if the model calls it a new order. Otherwise the user would pay for both. "Add something cheaper" is an order.
+- If the model leaves out the number in a restaurant's name ("Chaat Hub" for "Chaat Hub 1"), it is taken from the message.
 - Several dishes in one message ("two dosas and an idli") go into one cart from one restaurant. A dish that restaurant does not have is named in the reply.
 - P4 is always asked, even after another question, because a guess would throw away the user's cart.
 
@@ -595,7 +597,7 @@ Both models use the same `GROQ_API_KEY`, and only the backend calls them.
 
 ## 10. Streaming
 
-`POST /api/chat` with `{session_id?, message, gemini_only?}`, `{session_id, action: "preview"}` or `{session_id, action: "confirm", confirmation_id}`. The response is `text/event-stream`. Every event has `{turn_id, seq}`.
+`POST /api/chat` with `{session_id?, message, gemini_only?}`, `{session_id, action: "preview"}` or `{session_id, action: "confirm", confirmation_id}`. The response is `text/event-stream`. Every event has `{turn_id, seq}`. A message has 1 to 1,000 characters.
 
 | Event | Data | UI |
 |---|---|---|
@@ -605,14 +607,22 @@ Both models use the same `GROQ_API_KEY`, and only the backend calls them.
 | `tool.finished` | `call_id`, `ok`, `summary`, `latency_ms`, `error_code?` | Trace row result |
 | `text.delta` | `text` | Streaming reply |
 | `cart.updated` | `cart`: full `Cart` | Cart panel |
-| `preview` | `preview`: full preview output | Confirmation card |
+| `comparison` | `rows[]`: `restaurant` {`id`, `name`, `cuisine`}, `dish` {`id`, `name`, `veg_type`, `spice_level`, `price`, `rating`}, `eta_minutes` | The dishes that Genie names, if they come from several restaurants |
+| `dishes` | `restaurant`, `dishes[]` with the same fields | The same, if they come from one restaurant |
+| `preview` | `preview`: full preview output, and `stage` (1, or 2 for the second confirmation) | Confirmation card |
 | `order.updated` | `order`: full `Order` | Tracking card |
+| `suggestions` | `chips[]`: `label`, `message` (at most 3) | Chips that send the message |
 | `turn.finished` | `tool_calls`, `llm_calls`, `input_tokens`, `output_tokens`, `cost_usd`, `latency_ms`, `model` | Small footer |
 | `error` | `code`, `message`, `retryable` | Inline error |
 
 - The event carries the **whole** cart, not a change, so the panel cannot drift.
 - A comment line is sent every 15 s to keep proxies from closing the stream.
-- If the connection drops, the client reloads `GET /api/chat/{session_id}`. The turn still finishes on the server.
+- If the connection drops, the client reloads `GET /api/chat/{session_id}`. The turn still finishes on the server, because it runs in its own task. The reply has the last 100 messages with their events, `is_answering` (ask again soon) and `confirmation_id` (the only preview that can still be confirmed).
+- **One turn at a time per user.** A message sent during an answer gets `409 GENIE_BUSY`. If it waited, a "yes" would approve a preview that the user has not seen yet.
+- A refusal before the first event is an ordinary HTTP error (404, 409, 422, 429). After that it is an `error` event, and the conversation stays as it was before the message.
+- When no model is free, `LLM_UNAVAILABLE` says so. `retryable` is false if the day is used up.
+- A turn ends after 120 s at the latest. A shutdown waits 20 s for running turns.
+- Cards and chips are made by code from tool results, never by a model.
 
 **Live tracking.** `GET /api/orders/{id}/events` sends the current status, then sleeps until the next calculated transition. It reads the database **once** per connection, so an open tab does not keep Neon awake. A cancel is pushed through an in-process signal, which works because there is a single instance. Reconnecting always gives the correct state.
 
@@ -720,7 +730,7 @@ Live addresses: web `https://twiggy-genie-delta-sable.vercel.app`, API and MCP `
 
 Both database URLs use Neon's direct host, not the pooled one. One backend instance with a small pool of its own does not need a second pooler, and prepared statements and migration locks work without special handling.
 
-`backend/scripts/check_live.py` checks a deployment from the outside: health, MCP auth, a tool call, the web proxy and streaming.
+`backend/scripts/check_live.py` checks a deployment from the outside: health, MCP auth, tool calls, an order, and a conversation with Genie through the web proxy (order, "make it two", swap, "yes"), which also shows that the events are not held back.
 
 ### 12.2 Configuration
 
@@ -732,7 +742,8 @@ Only `.env.example` is committed. CI runs `gitleaks` on the full history.
 
 ### 12.3 Logging, limits and health
 
-- JSON logs with `request_id`, `user_id`, `turn_id`, tool, status and latency. Never tokens, passwords, addresses or message text.
+- JSON logs with `request_id`, `user_id`, `turn_id`, tool, status and latency. Never tokens, passwords, addresses or message text. For a failed turn the log has the type of the error and the place in the code, but not its message, which could repeat what the user wrote.
+- **LangSmith is off.** LangGraph installs it, and one environment variable would send every conversation to its server. `app/config.py` sets those variables to "false" whatever the environment says, and Genie also switches tracing off around each turn. A test switches everything on, runs a conversation against a fake LangSmith server, and checks that nothing arrives.
 - Rate limits are held in memory, which is enough for one instance:
 
 | Scope | Limit |
@@ -741,7 +752,7 @@ Only `.env.example` is committed. CI runs `gitleaks` on the full history.
 | Login and sign-up, per address | 60 per minute |
 | Eval token, per address | 60 per minute |
 | MCP, per token | 600 per minute. A script that makes one call after another was measured at 350 to 420 on the live site |
-| Chat, per user | 12 per minute |
+| Chat, per user | 12 messages per minute. Buttons are not limited, because no model takes part |
 | Chat, whole site | Daily LLM budget, then a clear message |
 
 - The address is Cloudflare's `CF-Connecting-IP`, not `X-Forwarded-For`, which a caller can fill in freely. Users of the web app reach Render through a few Vercel addresses, so limits per address are generous and password guessing is limited per email instead.
@@ -772,7 +783,7 @@ twiggy-genie/
 │  │  ├─ services/          accounts, tokens, profiles, catalog, cart, checkout, orders, chats, memory
 │  │  ├─ api/               REST routes, chat SSE, order events
 │  │  ├─ mcp_server/        server, tools, schemas, token auth
-│  │  ├─ agent/             intent, lookup, policy, approval, toolbox, graph and its steps, texts, llm client
+│  │  ├─ agent/             intent, lookup, policy, approval, toolbox, graph and its steps, turns, cards, texts, llm client
 │  │  └─ seed.py
 │  ├─ migrations/
 │  ├─ tests/                unit, integration, contract

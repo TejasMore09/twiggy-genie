@@ -294,11 +294,11 @@ async def test_it_reads_what_our_api_really_sends(live_url: str, shop: Shop) -> 
         shown = Basket.read(preview)
         again = await shopper.order(preview["confirmation_id"])
         await shopper.order(again["confirmation_id"])
-        # There is no chat yet, but the facts are read all the same.
-        turn = await user.say("hello")
-    for basket in (cart, shown, turn.orders[0]):
+        await shopper.call("add_to_cart", dish_id=dish["id"], quantity=2)
+        # Needs no model, and this app has none. tests/test_chat.py has the other messages.
+        turn = await user.say("checkout")
+    for basket in (cart, shown, turn.orders[0], turn.previews[0], turn.carts[-1]):
         assert (basket.items, basket.total) == ({dish["id"]: 2}, dish["price"] * 2)
         assert basket.address == address
     assert shown.reasons == ["OVER_BUDGET"] and shown.eta_minutes is not None
-    assert (len(turn.orders), turn.carts[-1].items) == (1, {})
-    assert turn.error == {"code": "HTTP_404"} and not turn.finished
+    assert (len(turn.orders), turn.error, turn.finished) == (1, None, True)

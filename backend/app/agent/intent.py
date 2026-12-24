@@ -298,9 +298,45 @@ async def interpret(turn: LlmTurn, message: str, situation: Situation) -> TurnIn
     # An allergen and a price limit must not depend on a model noticing them.
     avoid = {word.casefold() for word in [*intent.avoid, *allergens_in(message)]}
     limits = [limit for limit in (intent.max_total, price_limit_in(message)) if limit]
+    if situation.cart:
+        intent = compared_with_cart(intent, message)
     return intent.model_copy(
-        update={"avoid": sorted(avoid), "max_total": min(limits, default=None)}
+        update={
+            "avoid": sorted(avoid),
+            "max_total": min(limits, default=None),
+            "restaurant": full_name(intent.restaurant, message),
+        }
     )
+
+
+_COMPARISONS: list[tuple[str, dict[str, Any]]] = [
+    (r"\b(?:cheaper|less expensive)\b", {"cheaper": True}),
+    (r"\b(?:less spicy|milder)\b", {"spice": "less_spicy"}),
+    (r"\b(?:more spicy|spicier)\b", {"spice": "more_spicy"}),
+]
+
+
+def compared_with_cart(intent: TurnIntent, message: str) -> TurnIntent:
+    """ "Something cheaper" means instead of what is in the cart. A model sometimes takes it for
+    one more dish, and the user would pay for both."""
+    is_new = intent.action is Action.ORDER and not (intent.names_food or intent.restaurant)
+    if not is_new or re.search(r"\b(?:add|also|and|plus|too|with)\b", message, re.IGNORECASE):
+        return intent
+    asked = [wish for words_, wish in _COMPARISONS if re.search(words_, message, re.IGNORECASE)]
+    if not asked:
+        return intent
+    swap: dict[str, Any] = {"action": Action.EDIT, "edit": Edit.SWAP}
+    for wish in asked:
+        swap |= wish
+    return intent.model_copy(update=swap)
+
+
+def full_name(restaurant: str | None, message: str) -> str | None:
+    """Many names end in a number, and a model may take the 1 of "Chaat Hub 1" for a quantity."""
+    if restaurant is None:
+        return None
+    match = re.search(rf"\b{re.escape(restaurant)}\s+\d+\b", message, re.IGNORECASE)
+    return match[0] if match else restaurant
 
 
 _ALLERGEN = "|".join(

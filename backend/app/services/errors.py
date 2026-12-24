@@ -17,6 +17,10 @@ class InvalidArgumentError(ServiceError):
     code = "INVALID_ARGUMENT"
 
 
+class GenieBusyError(ServiceError):
+    code = "GENIE_BUSY"
+
+
 class NotLoggedInError(ServiceError):
     code = "NOT_AUTHENTICATED"
 

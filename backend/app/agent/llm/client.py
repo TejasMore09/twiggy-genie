@@ -52,6 +52,10 @@ class LlmUnavailableError(ServiceError):
         # Infinite if every model has used up its day.
         self.retry_after_seconds = retry_after_seconds
 
+    @property
+    def is_temporary(self) -> bool:
+        return math.isfinite(self.retry_after_seconds)
+
 
 class LlmClient:
     """Shared by all turns, because the limits are."""
@@ -74,8 +78,10 @@ class LlmClient:
         self._counted = False
         self._counting = asyncio.Lock()
 
-    def turn(self, user_id: UUID, gemini_only: bool = False) -> "LlmTurn":
-        return LlmTurn(self, user_id, gemini_only)
+    def turn(
+        self, user_id: UUID, gemini_only: bool = False, turn_id: UUID | None = None
+    ) -> "LlmTurn":
+        return LlmTurn(self, user_id, gemini_only, turn_id or uuid4())
 
     async def _count_earlier_calls(self) -> None:
         """Once, before the first call, so that a restart does not forget what was used."""
@@ -108,8 +114,8 @@ class LlmClient:
 class LlmTurn:
     """The model calls of one chat turn, and what they add up to."""
 
-    def __init__(self, client: LlmClient, user_id: UUID, gemini_only: bool) -> None:
-        self.id = uuid4()
+    def __init__(self, client: LlmClient, user_id: UUID, gemini_only: bool, turn_id: UUID) -> None:
+        self.id = turn_id
         self.calls = 0
         self.input_tokens = 0
         self.output_tokens = 0

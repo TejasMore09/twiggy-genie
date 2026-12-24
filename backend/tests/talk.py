@@ -4,12 +4,13 @@ The fake models answer over HTTP, so the real client, prompts, graph, tools and 
 take part.
 """
 
+import asyncio
 import json
 import re
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx2
 from pydantic import SecretStr
@@ -62,11 +63,15 @@ class Models:
         self.prompts: list[str] = []
         self.offered_tools: list[set[str]] = []
         self.is_down = False
+        # While it is cleared, every model is still thinking.
+        self.may_answer = asyncio.Event()
+        self.may_answer.set()
 
     def _look_up(self, message: str) -> Answer:
         return calls(("understood", self.meanings[message]))
 
-    def handle(self, request: httpx2.Request) -> Answer:
+    async def handle(self, request: httpx2.Request) -> Answer:
+        await self.may_answer.wait()
         body = json.loads(request.content)
         prompt = json.dumps(body["messages"], ensure_ascii=False)
         self.prompts.append(prompt)
@@ -84,12 +89,13 @@ class Stage:
 
     def __init__(self, settings: Settings, database: Database) -> None:
         self.models = Models()
+        self.log = MemoryLog()
         self.database = database
         self._now = datetime(2026, 12, 24, 7, 30, tzinfo=UTC)
         llm = LlmClient(
             parse_models(MODELS),
             {Provider.GEMINI: SecretStr("key")},
-            MemoryLog(),
+            self.log,
             httpx2.AsyncClient(transport=httpx2.MockTransport(self.models.handle)),
             self._clock,
         )
@@ -151,7 +157,7 @@ class Visitor:
             # It has to survive the trip to the browser.
             self.events.append((name, json.loads(json.dumps(data))))
 
-        self.chat_id = await self._stage.genie.answer(self.id, message, emit, self.chat_id)
+        self.chat_id = await self._stage.genie.answer(self.id, message, emit, uuid4(), self.chat_id)
         turn = Turn(sent=sent, finished=self.events[-1][0] == "turn.finished")
         turn.decisions = self.data("decision")
         turn.tools = self.data("tool.started")

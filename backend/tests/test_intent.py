@@ -200,3 +200,53 @@ def test_a_model_cannot_break_the_searches_with_a_sentence() -> None:
 )  # fmt: skip
 def test_a_pronoun_is_not_the_name_of_a_dish(target: str, kept: str | None) -> None:
     assert TurnIntent(action=Action.EDIT, edit=Edit.SWAP, target=target).target == kept
+
+
+@pytest.mark.parametrize(
+    ("message", "understood_as", "restaurant"),
+    [
+        ("one masala dosa from Chaat Hub 1", "Chaat Hub", "Chaat Hub 1"),
+        ("from chaat hub 31, two dosas", "Chaat Hub", "chaat hub 31"),
+        ("a dosa from Chaat Hub 1", "Chaat Hub 1", "Chaat Hub 1"),
+        ("a dosa from Chaat Hub", "Chaat Hub", "Chaat Hub"),
+        ("2 dosas from Chaat Hub please", "Chaat Hub", "Chaat Hub"),
+        ("a dosa", "C++ (", "C++ ("),
+        ("a dosa", None, None),
+    ],
+)
+async def test_the_number_in_a_restaurants_name_is_kept(
+    message: str, understood_as: str | None, restaurant: str | None
+) -> None:
+    world = World()
+    meaning = understood(action="order", dish="dosa", restaurant=understood_as)
+    world.answers[FIRST] = [says("", [meaning])]
+    assert (await read(world, message)).restaurant == restaurant
+
+
+@pytest.mark.parametrize(
+    ("message", "meaning", "swap"),
+    [
+        ("Something cheaper", {"cheaper": True}, {"cheaper": True}),
+        ("something less spicy", {"spice": "less_spicy"}, {"spice": "less_spicy"}),
+        ("spicier please", {"spice": "spicy"}, {"spice": "more_spicy"}),
+        ("cheaper, less spicy", {}, {"cheaper": True, "spice": "less_spicy"}),
+        ("add something cheaper", {"cheaper": True}, None),
+        ("and something less spicy", {"spice": "mild"}, None),
+        ("something cheap", {"cheaper": True}, None),
+        ("a cheaper biryani", {"dish": "biryani", "cheaper": True}, None),
+        ("something cheaper from Vada Place 9", {"restaurant": "Vada Place 9"}, None),
+    ],
+)
+async def test_a_comparison_is_about_the_cart(
+    message: str, meaning: dict[str, Any], swap: dict[str, Any] | None
+) -> None:
+    """Even if the model calls it a new order. With an empty cart, it is one."""
+    for cart in ([], [Line("D1", "Masala Dosa")]):
+        world = World()
+        world.answers[FIRST] = [says("", [understood(action="order", **meaning)])]
+        intent = await read(world, message, Situation(city="Bengaluru", cart=cart))
+        if cart and swap:
+            assert (intent.action, intent.edit) == (Action.EDIT, Edit.SWAP)
+            assert intent.model_dump(include=set(swap)) == swap
+        else:
+            assert (intent.action, intent.edit) == (Action.ORDER, None)

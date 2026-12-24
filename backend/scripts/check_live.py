@@ -2,15 +2,16 @@
 
     uv run python -m scripts.check_live --api https://API_HOST --web https://WEB_HOST
 
-It needs no secrets. The MCP token comes from the public test token endpoint, so every run
-creates one test user.
-Add --long to check that a stream longer than 120 seconds is not cut off by the web host.
+It needs no secrets. The tokens come from the public test token endpoint, so every run creates
+three test users. The conversation with Genie uses about six calls of the free models.
 """
 
 import argparse
+import json
 import sys
 import time
 from collections.abc import Generator
+from typing import Any
 
 import anyio
 import httpx2
@@ -112,26 +113,63 @@ async def check_tracking(http: httpx2.AsyncClient, api: str, token: str, order_i
     return report("Track, cancel and history", passed, f"{seen}, {len(listed)} order in history")
 
 
-async def check_stream(http: httpx2.AsyncClient, web: str, ticks: int) -> bool:
-    """One event is sent per second, so buffering shows up as events arriving together."""
+async def say(
+    http: httpx2.AsyncClient, web: str, body: dict[str, str]
+) -> tuple[dict[str, dict[str, Any]], float]:
+    """The last event of each kind, and the seconds between the first and the last event."""
+    events: dict[str, dict[str, Any]] = {}
     arrivals: list[float] = []
-    async with http.stream("POST", f"{web}/api/spike/stream?ticks={ticks}") as response:
-        try:
-            async for line in response.aiter_lines():
-                if line.startswith("data: "):
-                    arrivals.append(time.monotonic())
-        except httpx2.TransportError as error:
-            print(f"      stream ended early: {type(error).__name__}")
-    seconds = arrivals[-1] - arrivals[0] if arrivals else 0.0
-    passed = len(arrivals) == ticks and seconds >= (ticks - 1) * 0.8
-    return report(
-        f"{ticks} s stream through the web app",
-        passed,
-        f"HTTP {response.status_code}, {len(arrivals)} of {ticks} events over {seconds:.1f} s",
+    async with http.stream("POST", f"{web}/api/chat", json=body) as response:
+        name = ""
+        async for line in response.aiter_lines():
+            if line.startswith("event: "):
+                name = line.removeprefix("event: ")
+            elif line.startswith("data: "):
+                arrivals.append(time.monotonic())
+                events[name] = json.loads(line.removeprefix("data: "))
+        if response.status_code != 200:
+            events["error"] = {"code": f"HTTP {response.status_code}"}
+    return events, arrivals[-1] - arrivals[0] if arrivals else 0.0
+
+
+async def check_genie(http: httpx2.AsyncClient, web: str, api: str) -> bool:
+    """A conversation through the web app: order, edit, swap, confirm. It uses real models."""
+    profile = {"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 2000}
+    token = (await http.post(f"{api}/api/eval/token", json=profile)).json().get("token", "")
+    http.headers["Authorization"] = f"Bearer {token}"
+    body: dict[str, str] = {}
+    carts: list[list[tuple[str, int, int]]] = []
+    longest = 0.0
+    try:
+        # This restaurant has something cheaper than each of its dosas.
+        dosa = "one masala dosa from Chaat Hub 1"
+        for message in (dosa, "make it two", "swap it for something cheaper"):
+            events, seconds = await say(http, web, body | {"message": message})
+            longest = max(longest, seconds)
+            if "preview" not in events:
+                problem = events.get("error") or events.get("text.delta") or {}
+                return report("Genie", False, f"{message!r}: {problem}")
+            body["session_id"] = events["turn.started"]["session_id"]
+            lines = events["preview"]["preview"]["cart"]["items"]
+            carts.append([(line["name"], line["quantity"], line["unit_price"]) for line in lines])
+        events, _ = await say(http, web, body | {"message": "yes"})
+    finally:
+        del http.headers["Authorization"]
+    [(_, one, _)], [(first, two, price)], [(other, still_two, less)] = carts
+    order = events.get("order.updated", {}).get("order", {})
+    passed = (one, two, still_two) == (1, 2, 2) and less < price and order.get("total") == 2 * less
+    # The first event is sent before a model is asked, so it must arrive well before the last.
+    streams = longest > 0.3
+    found = f"2 x {first}, swapped for {other}, order {order.get('status')}"
+    return all(
+        [
+            report("Genie: order, make it two, swap, yes", passed, found),
+            report("Chat streams through the web app", streams, f"over {longest:.1f} s"),
+        ]
     )
 
 
-async def main(api: str, web: str, long: bool) -> bool:
+async def main(api: str, web: str) -> bool:
     # Generous timeout: a sleeping free instance needs about a minute to wake up.
     async with httpx2.AsyncClient(timeout=90) as http:
         metadata = f"{api}/.well-known/oauth-protected-resource"
@@ -144,10 +182,8 @@ async def main(api: str, web: str, long: bool) -> bool:
             await check_order(http, api),
             await check_status(http, "Web page loads", "GET", web, 200),
             await check_status(http, "Web app reaches the API", "GET", f"{web}/healthz", 200),
-            await check_stream(http, web, 8),
+            await check_genie(http, web, api),
         ]
-        if long:
-            results.append(await check_stream(http, web, 150))
     return all(results)
 
 
@@ -155,7 +191,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Check a live deployment.")
     parser.add_argument("--api", required=True, help="for example https://name.onrender.com")
     parser.add_argument("--web", required=True, help="for example https://name.vercel.app")
-    parser.add_argument("--long", action="store_true", help="also run a 150 second stream")
     args = parser.parse_args()
-    passed = anyio.run(main, args.api.rstrip("/"), args.web.rstrip("/"), args.long)
+    passed = anyio.run(main, args.api.rstrip("/"), args.web.rstrip("/"))
     sys.exit(0 if passed else 1)

@@ -11,7 +11,7 @@ from typing import Any
 
 from langgraph.graph import END, START, StateGraph
 
-from app.agent import texts
+from app.agent import cards, texts
 from app.agent.approval import begins_with_yes, is_no, is_yes, wants_checkout
 from app.agent.cart_steps import edit, kind_of_edit, shop, take
 from app.agent.chat_step import chat
@@ -186,6 +186,9 @@ async def ask(state: Turn, runtime: Run) -> Turn:
         pending = None
     # The text of P4 names one dish, so a yes means that dish.
     shown = decision.options[:1] if waiting is Waiting.NEW_CART else decision.options
+    if waiting is not Waiting.NEW_CART:
+        # The first question of P4 is about the cart, so there is nothing to choose from yet.
+        await cards.show_options(runtime.context.emit, shown)
     memory = remember(state, pending=pending, shown=list(shown))
     if intent.action is Action.ORDER:
         # If the user takes an offered dish, a later swap still has to respect the diet.
@@ -194,7 +197,10 @@ async def ask(state: Turn, runtime: Run) -> Turn:
 
 
 async def respond(state: Turn, runtime: Run) -> Turn:
-    await runtime.context.emit("text.delta", {"text": state["text"]})
+    emit = runtime.context.emit
+    await emit("text.delta", {"text": state["text"]})
+    if chips := cards.chips(state["chat"], state["memory"], state["cart"]):
+        await emit("suggestions", {"chips": [chip.model_dump() for chip in chips]})
     return {}
 
 

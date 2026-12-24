@@ -1,5 +1,4 @@
 import { BackendStatus } from "@/components/backend-status";
-import { StreamCheck } from "@/components/stream-check";
 
 export default function Home() {
   return (
@@ -9,7 +8,6 @@ export default function Home() {
         <p>Order food by asking for it. We are still building this.</p>
       </header>
       <BackendStatus />
-      <StreamCheck />
     </main>
   );
 }

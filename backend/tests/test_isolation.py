@@ -3,6 +3,7 @@
 The answer must always be "not found", never "forbidden", so that ids cannot be probed.
 """
 
+import json
 import re
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -45,9 +46,16 @@ async def order_of_b(client: httpx2.AsyncClient, database: Database) -> str:
     return result.order.id
 
 
+async def chat_of_b(client: httpx2.AsyncClient, _: Database) -> str:
+    # No model is needed to answer a button.
+    reply = await client.post("/api/chat", json={"action": "preview"})
+    return str(json.loads(reply.text.split("data: ")[1].splitlines()[0])["session_id"])
+
+
 # How user B gets an id of each kind, and the error user A must see.
 ROUTES: dict[str, tuple[Callable[[httpx2.AsyncClient, Database], Awaitable[str]], str]] = {
     "DELETE /api/tokens/{token_id}": (token_of_b, "NOT_FOUND"),
+    "GET /api/chat/{session_id}": (chat_of_b, "NOT_FOUND"),
     "GET /api/orders/{order_id}": (order_of_b, "ORDER_NOT_FOUND"),
     "POST /api/orders/{order_id}/cancel": (order_of_b, "ORDER_NOT_FOUND"),
 }

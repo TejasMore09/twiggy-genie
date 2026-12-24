@@ -1,0 +1,89 @@
+"""What the chat shows next to Genie's text. Everything here comes from the tools."""
+
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from pydantic import BaseModel
+
+from app.agent.events import Emit
+from app.agent.lookup import Option
+from app.agent.state import ChatState, Waiting
+
+
+class Chip(BaseModel):
+    """A short answer that the user can tap. The message is sent as if it had been typed."""
+
+    label: str
+    message: str
+
+
+YES, NO = "yes", "no"
+
+
+async def show_options(emit: Emit, options: Sequence[Option]) -> None:
+    """The dishes that Genie's text names: side by side if they come from several restaurants,
+    otherwise as the dishes of one."""
+    rows = [
+        {
+            "restaurant": {
+                "id": option.restaurant_id,
+                "name": option.restaurant,
+                "cuisine": option.cuisine,
+            },
+            "dish": {
+                "id": option.dish_id,
+                "name": option.dish,
+                "veg_type": option.veg_type,
+                "spice_level": option.spice_level,
+                "price": option.price,
+                "rating": option.rating,
+            },
+            "eta_minutes": option.eta_minutes,
+        }
+        for option in options
+    ]
+    if len({option.restaurant_id for option in options}) > 1:
+        await emit("comparison", {"rows": rows})
+    elif rows:
+        dishes = [row["dish"] | {"eta_minutes": row["eta_minutes"]} for row in rows]  # type: ignore[operator]
+        await emit("dishes", {"restaurant": rows[0]["restaurant"], "dishes": dishes})
+
+
+def chips(before: ChatState, now: ChatState, cart: Mapping[str, Any]) -> list[Chip]:
+    """At most three. Each one is something that Genie can do next."""
+    if now.placed != before.placed:
+        return [Chip(label="Where is my order?", message="Where is my order?")]
+    if now.pending is None:
+        return []
+    match now.pending.waiting:
+        case Waiting.ORDER if now.pending.is_second:
+            return [Chip(label="No, don't order", message=NO)]
+        case Waiting.ORDER:
+            return _changes(cart)
+        case Waiting.NEW_CART:
+            return _yes_or_no("Start a new cart", "Keep my cart")
+        case Waiting.REMOVE:
+            return _yes_or_no("Yes, take it out", "No")
+        case Waiting.CANCEL:
+            return _yes_or_no("Yes, cancel it", "Keep the order")
+        case Waiting.CHOICE if len(now.shown) == 1:
+            return _yes_or_no("Yes, please", "No, thanks")
+        case Waiting.CHOICE | Waiting.ANSWER:
+            return [Chip(label=option.dish, message=option.dish) for option in now.shown[:3]]
+
+
+def _yes_or_no(yes: str, no: str) -> list[Chip]:
+    return [Chip(label=yes, message=YES), Chip(label=no, message=NO)]
+
+
+def _changes(cart: Mapping[str, Any]) -> list[Chip]:
+    """Only for a single dish. With several, Genie would have to ask which one is meant."""
+    if len(cart["items"]) != 1:
+        return []
+    [line] = cart["items"]
+    found = [Chip(label="Something cheaper", message="Swap it for something cheaper")]
+    if line["quantity"] == 1:
+        found.insert(0, Chip(label="Make it two", message="Make it two"))
+    if line["spice_level"] > 0:
+        found.append(Chip(label="Less spicy", message="Swap it for something less spicy"))
+    return found

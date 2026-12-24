@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from typing import Any, Literal
 from uuid import UUID
 
+from langsmith import tracing_context
 from mcp import Client
 from mcp.server import MCPServer
 
@@ -23,7 +24,16 @@ HISTORY_MESSAGES = 6
 # Enough to understand "the second one", without paying for a long answer again and again.
 HISTORY_CHARACTERS = 500
 # Kept with the answer, so that a reloaded page can show the cards and the steps again.
-KEPT_EVENTS = {"decision", "tool.started", "tool.finished", "preview", "order.updated"}
+KEPT_EVENTS = {
+    "decision",
+    "tool.started",
+    "tool.finished",
+    "comparison",
+    "dishes",
+    "preview",
+    "order.updated",
+    "suggestions",
+}
 
 
 class Genie:
@@ -38,6 +48,7 @@ class Genie:
         user_id: UUID,
         message: str | Button,
         emit: Emit,
+        turn_id: UUID,
         chat_id: UUID | None = None,
         gemini_only: bool = False,
     ) -> UUID:
@@ -55,7 +66,7 @@ class Genie:
                 kept.append({"event": name, "data": data})
             await emit(name, data)
 
-        llm = self._llm.turn(user_id, gemini_only)
+        llm = self._llm.turn(user_id, gemini_only, turn_id)
         button = message if isinstance(message, Button) else None
         turn = Turn(
             message=message if isinstance(message, str) else "",
@@ -66,8 +77,9 @@ class Genie:
             city=profile.city,
         )
         failure: Exception | None = None
-        # The identity has to be set before the client starts its own task.
-        with acting_as(user_id):
+        # The identity has to be set before the client starts its own task. LangSmith must never
+        # see a conversation, and this setting wins over every other one it has.
+        with acting_as(user_id), tracing_context(enabled=False):
             async with Client(self._mcp) as client:
                 shop = WatchedShop(Shop(client, self._database, user_id), watch)
                 try:

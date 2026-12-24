@@ -56,7 +56,7 @@ async def preview(state: Turn, runtime: Run) -> Turn:
         view = await runtime.context.shop.call("preview_order", **limit)
     except ServiceError as error:
         return {"text": texts.sentences(note, texts.problem(error))}
-    await runtime.context.emit("preview", {"preview": view})
+    await runtime.context.emit("preview", {"preview": view | {"stage": 1}})
     unknown = texts.cannot_track_what(parse_allergens(avoid)[1])
     waiting = Pending(waiting=Waiting.ORDER, confirmation_id=view["confirmation_id"])
     return {
@@ -88,9 +88,15 @@ async def confirm(state: Turn, runtime: Run) -> Turn:
     cart = state["cart"]
     again = {name: result[name] for name in ("confirmation_id", "expires_at", "total", "reasons")}
     kept = {name: cart[name] for name in ("eta_minutes", "delivery_address")}
-    second = {"needs_second_confirmation": False, "message": texts.ask_again(result)}
+    second = {
+        "stage": 2,
+        "needs_second_confirmation": False,
+        "message": texts.ask_again(result),
+    }
     await emit("preview", {"preview": {"cart": cart} | again | kept | second})
-    waiting = Pending(waiting=Waiting.ORDER, confirmation_id=result["confirmation_id"])
+    waiting = Pending(
+        waiting=Waiting.ORDER, confirmation_id=result["confirmation_id"], is_second=True
+    )
     return {
         "next": "respond",
         "text": texts.ask_again(result),

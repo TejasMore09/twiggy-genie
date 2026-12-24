@@ -3,14 +3,22 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import httpx2
 from fastapi import FastAPI
 
-from app.api import accounts, cart, catalog, health, orders, spike
+from app.agent.genie import Genie
+from app.agent.llm.client import create_llm_client
+from app.agent.turns import Turns
+from app.api import accounts, cart, catalog, chat, health, orders
 from app.api.errors import add_error_handlers
 from app.api.rate_limit import LimitPerToken, Limits
 from app.config import Settings
 from app.db.engine import Database, create_engine
 from app.mcp_server.server import create_mcp_http_app, create_mcp_server
+from app.services.llm_log import DatabaseCallLog
+
+# Render stops the process 30 seconds after it has asked it to end.
+SHUTDOWN_SECONDS = 20
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -19,6 +27,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     database = Database(create_engine(settings.database_url))
     mcp = create_mcp_server(settings, database)
     mcp_http_app = create_mcp_http_app(mcp, settings)
+    llm_http = httpx2.AsyncClient()
+    llm = create_llm_client(settings, DatabaseCallLog(database), llm_http)
+    turns = Turns(Genie(database, mcp, llm))
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -26,11 +37,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # started here. Without this, every /mcp request fails.
         async with mcp.session_manager.run():
             yield
+            await turns.finish(SHUTDOWN_SECONDS)
+        await llm_http.aclose()
         await database.close()
 
     app = FastAPI(title="Twiggy API", lifespan=lifespan)
     app.state.settings = settings
     app.state.database = database
+    app.state.turns = turns
     app.state.limits = limits = Limits()
     add_error_handlers(app)
     app.include_router(health.router)
@@ -38,7 +52,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(catalog.router)
     app.include_router(cart.router)
     app.include_router(orders.router)
-    app.include_router(spike.router)
+    app.include_router(chat.router)
 
     # Keep this last. A mount at "/" matches every path, so any route added after it is
     # unreachable. The MCP app itself serves /mcp.
