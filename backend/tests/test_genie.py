@@ -497,6 +497,24 @@ async def test_a_dish_that_is_added_can_pass_the_limit_too(stage: Stage) -> None
     assert "above the ₹300 you mentioned" in turn.text
 
 
+async def test_a_limit_with_dishes_already_in_the_cart_names_the_total(stage: Stage) -> None:
+    """A limit is for the new dish, so the total can be higher, and the user has to hear it."""
+    wish = DOSA | {"max_total": 300}
+    visitor, _ = await with_a_limit(stage)
+    visitor.chat_id = None  # a new chat, which knows nothing of the limit in the old one
+    turn = await visitor.say("a dosa under 300", **wish)
+    total = turn.previews[0].total
+    assert total > 300
+    assert f"With what was already in your cart, the total is ₹{total}. Shall I" in turn.text
+    turn = await visitor.say("a dosa under 5000", **(DOSA | {"max_total": 5000}))
+    assert "already in your cart" not in turn.text
+
+    # In the same chat the earlier limit is mentioned, and the total is not named twice.
+    visitor, _ = await with_a_limit(stage)
+    turn = await visitor.say("a dosa under 300", **wish)
+    assert "above the ₹300 you mentioned" in turn.text and "already in your cart" not in turn.text
+
+
 async def test_the_newest_limit_is_the_one_that_counts(stage: Stage) -> None:
     visitor, _ = await with_a_limit(stage)
     two = {"action": "edit", "edit": "quantity", "quantity": 2}

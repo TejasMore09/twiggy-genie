@@ -63,11 +63,16 @@ async def shop(state: Turn, runtime: Run) -> Turn:
     if not before:
         # "Add a coffee under 100" is about the coffee, not about the whole cart.
         memory.said_limit = intent.max_total
+    total, limit, said = toolbox.cart["total"], intent.max_total, memory.said_limit
+    earlier = ""
+    # Not if the preview will say that this passes a limit from an earlier message.
+    if before and limit and total > limit and not (said and before <= said < total):
+        earlier = texts.WITH_EARLIER.format(texts.rupees(total))
     await cards.show_options(runtime.context.emit, choices, has_pick=True)
     return {
         "next": "preview",
         "cart": toolbox.cart,
-        "note": texts.sentences(decision.assumption, texts.picked(choices), missing),
+        "note": texts.sentences(decision.assumption, texts.picked(choices), missing, earlier),
         "limit": before + intent.max_total if intent.max_total else None,
         "memory": memory,
     }
