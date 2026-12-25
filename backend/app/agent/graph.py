@@ -42,7 +42,7 @@ from app.agent.order_steps import (
     preview,
     unsafe_dishes,
 )
-from app.agent.policy import Kind, Rule, consider, matching_lines
+from app.agent.policy import PLACES, Kind, Rule, consider, matching_lines
 from app.agent.state import Pending, Waiting
 from app.agent.turn import Context, Run, Turn, announce, cart_lines, remember
 from app.domain.menu_search import words
@@ -211,6 +211,8 @@ async def decide(state: Turn, runtime: Run) -> Turn:
         return {"next": "take", "choice": named, "replace_cart": True, "intent": chosen}
     if named and intent.action is Action.ORDER:
         return {"next": "take", "choice": named}
+    if not named and intent.action is Action.ORDER:
+        intent = by_name(chat.shown, intent, pending.quantity if pending and offered else None)
     if intent.action is Action.EDIT and intent.edit is Edit.SWAP and not situation.cart:
         # Nothing to swap, so it is a new wish.
         intent = TurnIntent.model_validate(
@@ -280,6 +282,19 @@ def _one_of(shown: Sequence[Option], intent: TurnIntent) -> Option | None:
         return None
     lines = matching_lines(intent.dish, [Line(option.dish_id, option.dish) for option in shown])
     return next((o for o in shown if [o.dish_id] == [line.dish_id for line in lines]), None)
+
+
+def by_name(shown: Sequence[Option], intent: TurnIntent, quantity: int | None) -> TurnIntent:
+    """ "The second one, if it is under 300" is checked like any other request, and no menu has a
+    dish called "second one"."""
+    if not intent.dish or not words(intent.dish) & PLACES.keys():
+        return intent
+    lines = matching_lines(intent.dish, [Line(option.dish_id, option.dish) for option in shown])
+    for option in shown:
+        if [option.dish_id] == [line.dish_id for line in lines]:
+            meant = {"dish": option.dish, "restaurant": option.restaurant}
+            return intent.model_copy(update=meant | {"quantity": intent.quantity or quantity})
+    return intent
 
 
 async def ask(state: Turn, runtime: Run) -> Turn:

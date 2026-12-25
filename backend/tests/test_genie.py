@@ -11,7 +11,7 @@ import pytest
 from sqlalchemy import select, update
 
 from app.agent import texts
-from app.agent.graph import build_graph
+from app.agent.graph import build_graph, by_name
 from app.agent.intent import Action, TurnIntent
 from app.agent.llm.client import LlmUnavailableError
 from app.agent.lookup import Option, suited, worth_comparing
@@ -516,6 +516,64 @@ async def test_the_limit_of_a_question_counts_for_its_answer(stage: Stage) -> No
     turn = await visitor.say("make it five", action="edit", edit="quantity", quantity=5)
     assert ("above the ₹700 you mentioned" in taken.text) == (price * 2 > 700)
     assert "above the ₹700 you mentioned" in turn.text
+
+
+SECOND = {"target": "second one", "quantity": 2}
+
+
+async def test_a_limit_can_come_with_the_choice(stage: Stage) -> None:
+    for message, meaning in (
+        ("the second one, if it is under 900", {"action": "order", "dish": "second one"}),
+        ("two of the second one, under 900", {"action": "edit", "edit": "quantity"} | SECOND),
+    ):
+        visitor = await stage.visitor(diet="veg")
+        await visitor.say("two prawn curries", action="order", dish="prawn curry", quantity=2)
+        [card] = visitor.data("comparison") or visitor.data("dishes")
+        rows = [row["dish"] for row in card["rows"]] if "rows" in card else card["dishes"]
+        taken = await visitor.say(message, **meaning, max_total=900)
+        # Still two, and from the same restaurant.
+        assert taken.previews[0].items == {rows[1]["id"]: 2}
+        assert "you mentioned" not in taken.text
+        turn = await visitor.say("make it nine", action="edit", edit="quantity", quantity=9)
+        assert "above the ₹900 you mentioned" in turn.text
+
+
+def test_the_second_of_two_equal_names_keeps_its_restaurant() -> None:
+    near, far = option("Dosa", "Near", 4.5, 1.0), option("Dosa", "Far", 4.0, 5.0)
+    shown = [near, replace(far, dish_id="other")]
+    intent = TurnIntent(action=Action.ORDER, dish="second one", max_total=300)
+    meant = by_name(shown, intent, 2)
+    assert (meant.dish, meant.restaurant, meant.quantity) == ("Dosa", "Far", 2)
+    assert meant.max_total == 300
+    # Three were never shown, and a name is a name.
+    for dish in ("third one", "dosa"):
+        other = intent.model_copy(update={"dish": dish})
+        assert by_name(shown, other, 2) == other
+
+
+async def test_a_shown_dish_above_a_new_limit_is_not_taken(stage: Stage) -> None:
+    visitor = await stage.visitor(diet="veg")
+    await visitor.say("a prawn curry", action="order", dish="prawn curry")
+    message = "the second one, if it is under 20"
+    turn = await visitor.say(message, action="order", dish="second one", max_total=20)
+    assert not turn.previews
+    assert "second one" not in turn.text
+
+
+@pytest.mark.parametrize("ends", [["yes"], ["remove it", "hello"]])
+async def test_a_limit_is_not_about_the_next_cart(
+    stage: Stage, database: Database, ends: list[str]
+) -> None:
+    """The next dish is added on its restaurant's page, so Genie hears of it only afterwards."""
+    visitor, first = await with_a_limit(stage)
+    [dish_id] = first.previews[0].items
+    for message in ends:
+        gone = {"action": "edit", "edit": "remove"} if "remove" in message else {"action": "chat"}
+        await visitor.say(message, **gone)
+    await fill(database, visitor, DISHES[dish_id])
+    turn = await visitor.say("make it two", action="edit", edit="quantity", quantity=2)
+    assert turn.previews[0].total > 300
+    assert "you mentioned" not in turn.text
 
 
 async def test_a_limit_ends_with_its_order(stage: Stage) -> None:

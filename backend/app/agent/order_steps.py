@@ -86,11 +86,8 @@ async def preview(state: Turn, runtime: Run) -> Turn:
 
 def _above_the_limit(state: Turn, total: int) -> str:
     """Said once, by the message that takes the cart over a limit the user named earlier."""
-    said, limit = state["memory"].said_limit, state["limit"]
+    said = state["memory"].said_limit
     if said is None or not state["total_before"] <= said < total:
-        return ""
-    if limit is not None and total > limit:
-        # The preview itself already warns about a limit from this very message.
         return ""
     return texts.ABOVE_LIMIT.format(texts.rupees(total), texts.rupees(said))
 
@@ -121,6 +118,7 @@ async def confirm(state: Turn, runtime: Run) -> Turn:
                 about_order=True,
                 diet=None,
                 max_total=None,
+                said_limit=None,
                 payment_method=None,
             ),
         }
