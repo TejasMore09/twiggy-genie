@@ -43,6 +43,8 @@ def settings(test_database: TestDatabase) -> Settings:
         public_api_host="api.twiggy.test",
         web_origin=WEB_ORIGIN,
         database_url=test_database.app_url,
+        # Tests never leave this computer.
+        weather_url=None,
     )
 
 

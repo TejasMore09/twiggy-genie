@@ -88,6 +88,11 @@ const OPTIONS: ProfileOptions = {
 export const HOME: HomeView = {
   day_part: "morning",
   greeting: "Good morning.",
+  weather: {
+    text: "24°C and clear in Pune",
+    source: "Weather data by Open-Meteo.com",
+    source_url: "https://open-meteo.com/",
+  },
   suggestion: { label: "Idli sambar for breakfast", message: "Idli sambar for breakfast" },
   chips: [
     { label: "Under ₹299", filters: { max_price: 299 } },

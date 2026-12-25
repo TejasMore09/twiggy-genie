@@ -70,6 +70,9 @@ class Settings(BaseTwiggySettings):
     # placed with.
     sim_speed: Annotated[int, Field(ge=1, le=60)] = 6
 
+    # Open-Meteo needs no key. The tests set None, and then nobody is asked for the weather.
+    weather_url: str | None = "https://api.open-meteo.com/v1/forecast"
+
     # Render sets this to the commit it deployed. The eval report names it.
     render_git_commit: str = "local"
 

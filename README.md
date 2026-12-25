@@ -24,6 +24,10 @@ The project has three parts that share one set of rules:
 
 **Offers.** 51 of the 120 restaurants have one. An offer is used only if you choose it, in the cart, at the checkout or by telling Genie. If anything changes after the preview, such as the offer, the price or the address, the order is not placed and you see a new preview first.
 
+**Hinglish.** Genie understands Hindi in both scripts, such as "teen sau ke andar kuch teekha, mungfali nahi" or "हाँ, कर दो", and answers in English.
+
+**Weather.** Home suggests a dish for the time of day and the weather. The weather comes from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Only the coordinates of the city centre are sent, never your address. Without it, Home works the same way with the time of day alone.
+
 The payment, the delivery, the offers and the restaurants are simulated. The API runs on a free server that sleeps, so the first request can take about a minute.
 
 *This is a first version. Setup, test logins and the architecture follow.*

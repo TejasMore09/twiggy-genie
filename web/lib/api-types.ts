@@ -885,6 +885,7 @@ export interface components {
             /** Offers */
             offers: components["schemas"]["RestaurantView"][];
             suggestion: components["schemas"]["Suggestion"] | null;
+            weather: components["schemas"]["WeatherView"] | null;
         };
         /** LoginInput */
         LoginInput: {
@@ -1251,6 +1252,24 @@ export interface components {
          * @enum {string}
          */
         VegType: "veg" | "egg" | "nonveg";
+        /**
+         * WeatherView
+         * @description The licence asks for a link to the source next to the weather.
+         */
+        WeatherView: {
+            /**
+             * Source
+             * @default Weather data by Open-Meteo.com
+             */
+            source: string;
+            /**
+             * Source Url
+             * @default https://open-meteo.com/
+             */
+            source_url: string;
+            /** Text */
+            text: string;
+        };
     };
     responses: never;
     parameters: never;

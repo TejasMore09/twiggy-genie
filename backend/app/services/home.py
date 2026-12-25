@@ -7,7 +7,8 @@ from pydantic import BaseModel
 
 from app.db.engine import Database
 from app.domain.day_part import DayPart, day_part
-from app.domain.vocabulary import Diet
+from app.domain.vocabulary import City, Diet
+from app.domain.weather import Feel
 from app.services.catalog import (
     BrowseInput,
     Listing,
@@ -19,6 +20,7 @@ from app.services.catalog import (
 )
 from app.services.clock import utc_now
 from app.services.profiles import eating_rules
+from app.services.weather import WeatherService
 
 MAX_OFFERS = 6
 
@@ -45,9 +47,19 @@ class CuisineView(Chip):
     restaurant_count: int
 
 
+class WeatherView(BaseModel):
+    """The licence asks for a link to the source next to the weather."""
+
+    text: str
+    source: str = "Weather data by Open-Meteo.com"
+    source_url: str = "https://open-meteo.com/"
+
+
 class HomeView(BaseModel):
     day_part: DayPart
     greeting: str
+    # None if the weather service does not answer. Everything else works without it.
+    weather: WeatherView | None
     suggestion: Suggestion | None
     chips: list[Chip]
     cuisines: list[CuisineView]
@@ -107,6 +119,39 @@ SUGGESTIONS: dict[DayPart, list[tuple[str, FilterValues]]] = {
     ],
 }
 
+# One dish for each kind of weather and part of the day. It comes before the ideas above if it can
+# be had, and in ordinary weather there is none.
+WEATHER_DISHES: dict[Feel, dict[DayPart, str]] = {
+    Feel.RAINY: {
+        DayPart.MORNING: "Medu vada",
+        DayPart.LUNCH: "Dal makhani",
+        DayPart.SNACK: "Vada pav",
+        DayPart.DINNER: "Veg hakka noodles",
+        DayPart.LATE_NIGHT: "Gulab jamun",
+    },
+    Feel.COLD: {
+        DayPart.MORNING: "Aloo paratha",
+        DayPart.LUNCH: "Chole bhature",
+        DayPart.SNACK: "Pav bhaji",
+        DayPart.DINNER: "Dal makhani",
+        DayPart.LATE_NIGHT: "Gulab jamun",
+    },
+    Feel.HOT: {
+        DayPart.MORNING: "Idli sambar",
+        DayPart.LUNCH: "Sprouts chaat",
+        DayPart.SNACK: "Bhel puri",
+        DayPart.DINNER: "Quinoa salad",
+        DayPart.LATE_NIGHT: "Fruit custard",
+    },
+}
+TIMES = {
+    DayPart.MORNING: "morning",
+    DayPart.LUNCH: "day",
+    DayPart.SNACK: "evening",
+    DayPart.DINNER: "evening",
+    DayPart.LATE_NIGHT: "night",
+}
+
 
 def _count(listings: list[Listing], filters: FilterValues) -> int:
     """How many restaurants this search would show. `listings` can all be ordered now."""
@@ -115,7 +160,20 @@ def _count(listings: list[Listing], filters: FilterValues) -> int:
     return len({listing.restaurant.id for listing in named if within_limits(listing, data)})
 
 
-async def get_home(database: Database, user_id: UUID) -> HomeView:
+def _suggest(listings: list[Listing], part: DayPart, feel: Feel | None) -> Suggestion | None:
+    if feel:
+        dish = WEATHER_DISHES[feel][part]
+        if _count(listings, {"query": dish}):
+            # Genie only needs the dish.
+            return Suggestion(label=f"{dish} for a {feel} {TIMES[part]}", message=dish)
+    ideas = (label for label, filters in SUGGESTIONS[part] if _count(listings, filters))
+    label = next(ideas, None)
+    return Suggestion(label=label, message=label) if label else None
+
+
+async def get_home(
+    database: Database, user_id: UUID, weather: WeatherService | None = None
+) -> HomeView:
     menu = await load_city(database, user_id)
     rules = eating_rules(menu.profile)
     listings = [
@@ -124,11 +182,8 @@ async def get_home(database: Database, user_id: UUID) -> HomeView:
         if not listing.not_allowed and not listing.not_available
     ]
     part = day_part(utc_now())
-    ideas = (
-        Suggestion(label=label, message=label)
-        for label, filters in SUGGESTIONS[part]
-        if _count(listings, filters)
-    )
+    city = City(menu.profile.city)
+    outside = await weather.now_in(city) if weather else None
     chips = [
         Chip(label=label, filters=filters)
         for label, filters in CHIPS
@@ -153,7 +208,8 @@ async def get_home(database: Database, user_id: UUID) -> HomeView:
     return HomeView(
         day_part=part,
         greeting=GREETINGS[part],
-        suggestion=next(ideas, None),
+        weather=WeatherView(text=outside.text(city)) if outside else None,
+        suggestion=_suggest(listings, part, outside.feel if outside else None),
         chips=chips,
         cuisines=cuisines,
         offers=[RestaurantView(**restaurant_fields(place, menu.profile)) for place in best],

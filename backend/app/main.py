@@ -16,6 +16,7 @@ from app.config import Settings
 from app.db.engine import Database, create_engine
 from app.mcp_server.server import create_mcp_http_app, create_mcp_server
 from app.services.llm_log import DatabaseCallLog
+from app.services.weather import WeatherService
 
 # Render stops the process 30 seconds after it has asked it to end.
 SHUTDOWN_SECONDS = 20
@@ -27,8 +28,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     database = Database(create_engine(settings.database_url))
     mcp = create_mcp_server(settings, database)
     mcp_http_app = create_mcp_http_app(mcp, settings)
-    llm_http = httpx2.AsyncClient()
-    llm = create_llm_client(settings, DatabaseCallLog(database), llm_http)
+    http = httpx2.AsyncClient()
+    llm = create_llm_client(settings, DatabaseCallLog(database), http)
     turns = Turns(Genie(database, mcp, llm))
 
     @asynccontextmanager
@@ -38,13 +39,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         async with mcp.session_manager.run():
             yield
             await turns.finish(SHUTDOWN_SECONDS)
-        await llm_http.aclose()
+        await http.aclose()
         await database.close()
 
     app = FastAPI(title="Twiggy API", lifespan=lifespan)
     app.state.settings = settings
     app.state.database = database
     app.state.turns = turns
+    app.state.weather = WeatherService(http, url) if (url := settings.weather_url) else None
     app.state.limits = limits = Limits()
     add_error_handlers(app)
     app.include_router(health.router)

@@ -30,23 +30,10 @@ export function Welcome({ name }: { name: string }) {
 }
 
 function Ideas({ home }: { home: HomeView }) {
-  const { greeting, suggestion, chips, cuisines, offers } = home;
-  const { send } = useChat();
+  const { chips, cuisines, offers } = home;
   return (
     <>
-      {suggestion && (
-        <button
-          type="button"
-          onClick={() => send({ message: suggestion.message })}
-          className="flex min-h-18 items-center justify-between gap-4 rounded-xl border border-input bg-card px-4 py-3 text-left hover:bg-muted"
-        >
-          <span className="flex flex-col">
-            <span className="text-sm text-muted-foreground">{greeting} How about this?</span>
-            <span className="text-lg font-semibold">{suggestion.label}</span>
-          </span>
-          <ArrowUpRight aria-hidden className="size-5 shrink-0 text-primary" />
-        </button>
-      )}
+      <Suggestion home={home} />
       {chips.length > 0 && (
         <ul aria-label="Quick searches" className="flex flex-wrap gap-2">
           {chips.map(({ label, filters }) => (
@@ -64,6 +51,43 @@ function Ideas({ home }: { home: HomeView }) {
       {cuisines.length > 0 && <CuisineRail cuisines={cuisines} />}
       {offers.length > 0 && <Offers places={offers} />}
     </>
+  );
+}
+
+/** What fits the time of day and the weather. There is no weather if its service is down. */
+function Suggestion({ home: { greeting, suggestion, weather } }: { home: HomeView }) {
+  const { send } = useChat();
+  if (!suggestion && !weather) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      {suggestion && (
+        <button
+          type="button"
+          onClick={() => send({ message: suggestion.message })}
+          className="flex min-h-18 items-center justify-between gap-4 rounded-xl border border-input bg-card px-4 py-3 text-left hover:bg-muted"
+        >
+          <span className="flex flex-col">
+            <span className="text-sm text-muted-foreground">{greeting} How about this?</span>
+            <span className="text-lg font-semibold">{suggestion.label}</span>
+          </span>
+          <ArrowUpRight aria-hidden className="size-5 shrink-0 text-primary" />
+        </button>
+      )}
+      {weather && (
+        <p className="flex flex-wrap items-center gap-x-3 px-1 text-sm text-muted-foreground">
+          <span>{weather.text}</span>
+          <a
+            href={weather.source_url}
+            target="_blank"
+            rel="noreferrer"
+            className="flex min-h-11 items-center underline underline-offset-4"
+          >
+            {weather.source}
+            <span className="sr-only"> (opens a new tab)</span>
+          </a>
+        </p>
+      )}
+    </div>
   );
 }
 

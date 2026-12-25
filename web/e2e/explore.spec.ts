@@ -49,6 +49,32 @@ test.describe("home", () => {
     });
   });
 
+  test("the weather is shown with its source, and a dish for it", async ({ page }) => {
+    const weather = { ...HOME.weather!, text: "9°C and foggy in Delhi" };
+    const suggestion = { label: "Aloo paratha for a cold morning", message: "Aloo paratha" };
+    const { calls } = await open(page, "/", {
+      "GET /api/home": { body: { ...HOME, weather, suggestion } },
+      "POST /api/chat": answer("comparison"),
+    });
+    await expect(page.getByText("9°C and foggy in Delhi")).toBeVisible();
+    // The licence asks for this link.
+    const source = page.getByRole("link", { name: "Weather data by Open-Meteo.com" });
+    await expect(source).toHaveAttribute("href", "https://open-meteo.com/");
+    await page.getByRole("button", { name: suggestion.label }).click();
+    await expect(page.getByText("You: Aloo paratha", { exact: true })).toBeAttached();
+    expect(calls.find(({ name }) => name === "POST /api/chat")?.body).toMatchObject({
+      message: "Aloo paratha",
+    });
+  });
+
+  test("without the weather everything else is there", async ({ page }) => {
+    await open(page, "/", { "GET /api/home": { body: { ...HOME, weather: null } } });
+    await expect(page.getByRole("button", { name: HOME.suggestion!.label })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Under ₹299" })).toBeVisible();
+    await expect(page.getByText("Open-Meteo")).toHaveCount(0);
+    await expect(page.getByText(/null|undefined|°C/)).toHaveCount(0);
+  });
+
   test("a chip and a cuisine open Explore with that filter, without Genie", async ({ page }) => {
     const { calls, searches } = await open(page, "/");
     await page.getByRole("link", { name: "Under ₹299" }).click();

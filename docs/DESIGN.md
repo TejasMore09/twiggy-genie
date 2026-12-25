@@ -39,9 +39,10 @@ Facts marked **[verified]** were checked against the dataset or the vendor's cur
 | G1 | Streaming and tool trace | SSE events (§10), web trace panel | SSE schema test; Playwright smoke test |
 | G2 | Preference memory from past orders | `memory` query over orders | Test: 3 seeded orders lead to the right "usual"; a stale usual that breaks a new allergen is not offered |
 | G3 | Live order tracking in the chat and on the order page | `orders/events` SSE | `test_order_events.py`: every step at its time, a cancellation at once. `check_live.py` cancels an order while its page is open |
-| Bonus | Hinglish | Interpreter prompt, and word lists for yes, no, thanks, allergens, prices and numbers | 8 Hinglish conversations in `evals/extra.py` |
+| Bonus | Hinglish | Interpreter prompt, and word lists for yes, no, thanks, allergens, prices and numbers | 8 Hinglish conversations in `evals/extra.py`; `test_hindi.py`, `test_approval.py` and `test_intent.py` with more than 100 Hindi sentences |
 | Bonus | Voice | Groq Whisper (speech to text) and Orpheus (text to speech), §9.7 | Manual check in Chrome and on a phone |
 | Bonus | Time-of-day suggestions | Code rule on the IST hour, shown as starter chips | Unit test |
+| Bonus | Weather suggestions | `domain/weather.py`, `services/weather.py` (Open-Meteo) | `test_weather.py`: every dish against the provided files, and Home in ten kinds of failure |
 | Contract | `POST /api/eval/token` | `api/accounts.py`, `services/accounts.py` | Contract test, including aliases and a missing budget |
 
 ---
@@ -525,7 +526,11 @@ A *signal* is any of: dish, cuisine, course ("dessert"), spice, "light", a state
 - Each decision emits its rule number (`P5`), so evals can check it and the UI trace can show it.
 - The rules need facts from the menu, so the code looks the request up first, through the same tools. The one exception is the check of a restaurant's name for P3: none of the eight tools does it, so Genie asks the catalog service directly, for reading only.
 - An allergen in the message ("no peanuts", "allergic to soy") is found twice: by the model and by a word list. Either one is enough. In doubt it is avoided. It then applies until the conversation ends.
-- The word list knows Hindi too ("mungfali se allergy", "bina doodh ke"). A Hindi number directly before the dish is also read by code: the "do" of "do chicken biryani" is 2, and a model can take it for the English word.
+- The word list knows Hindi too ("mungfali se allergy", "dahi aur anda nahi", "बिना दूध के"). Prices as well: "teen sau ke andar" is 300. A Hindi number directly before the dish is also read by code: the "do" of "do chicken biryani" is 2, and a model can take it for the English word.
+- **Hindi has one spelling inside the code.** `domain/hindi.py` turns "नहीं", "nahin" and "nhi" into "nahi" before any word list looks at a message. The lists need each word once, and a test fails if one of them uses another spelling. The model still gets the message as it was written.
+- **What is in the cart is not mixed up.** Asked the same Hinglish sentence twice, a model gave two different readings, so code settles these: "do kar do" is "make it two" and no yes; "aur ek vada bhi" does not order the dosa in the cart once more; "sasta wala do" replaces the dish; "dosa badal ke idli kar do" swaps in this direction; "kuch aur dikhao" and "show me something else" replace the dish.
+- **"The second one" and "pehla wala" need no model.** Code finds the place in the list that Genie showed. A model sometimes repeated the limits of the earlier request with it, and the dish came twice.
+- **The 3 of "teen sau" is no quantity.** Asked seven times for a dosa "teen sau ke andar" (under 300), the model ordered three dosas six times. A number that is only part of a price is now ignored.
 - A price limit ("under 300", "300 ke andar", "400 tak") is also found twice, and the lower one counts.
 - **The reason is the shortest true one.** If one rule explains every blocked dish, only that rule is named. All Chinese dishes contain soy, so a user who avoids soy does not also hear that some of them contain meat.
 - **The way to an alternative** (P6, P7): the same wish with fewer words ("egg fried rice" becomes "fried rice"), then the cuisine alone, then the dish alone, then something similar from a small table (`domain/similar_dishes.py`: pizza leads to pav bhaji), then anything. If the price, spice or time limit rules out the whole city, Genie says so and shows the cheapest dishes. The user's food rules are never left out.
@@ -567,7 +572,7 @@ If the LLM thinks the user agreed but the word list does not, Genie shows the pr
 - If the cart changed or the preview expired, Genie shows the new preview. It never orders something other than what the user saw.
 - The second confirmation (§5.4) sends the `preview` event again with a new id, so the first button cannot give the second approval.
 - Before every preview Genie checks the cart against allergens said in the chat, which the profile does not know. An unsafe dish stops the order, and Genie offers to remove it. "Wait, I'm allergic to dairy" leads there, or straight to another dish of the same restaurant if the model takes it as a wish to change. Then Genie says why: "I swapped Dal Makhani, which contains dairy, for …". The dish is only taken out without a question if the user says so ("remove it").
-- Cancelling an order needs the user's own word "cancel". If only the model understood it that way, Genie asks first.
+- Cancelling an order needs the user's own word "cancel". If only the model understood it that way, Genie asks first. "Cancel it" is a yes to that question, and a no to every other one.
 
 ### 9.5 Models, limits and cost
 
@@ -774,7 +779,7 @@ Live addresses: web `https://twiggy-genie-delta-sable.vercel.app`, API and MCP `
 
 Both database URLs use Neon's direct host, not the pooled one. One backend instance with a small pool of its own does not need a second pooler, and prepared statements and migration locks work without special handling.
 
-`backend/scripts/check_live.py` checks a deployment from the outside: health, MCP auth, tool calls, an order, and a conversation with Genie through the web proxy (order, "make it two", swap, "yes"), which also shows that the events are not held back. It also signs up, logs out and logs in through the web app, which leaves one account with a made-up email. And it opens every filter that the home page offers, and compares what Explore finds with what was promised. One order goes the way of the checkout page, with an offer: it checks that the bill adds up, and that an offer taken off after the preview stops the order.
+`backend/scripts/check_live.py` checks a deployment from the outside: health, MCP auth, tool calls, an order, and a conversation with Genie through the web proxy (order, "make it two", swap, "yes"), which also shows that the events are not held back. It also signs up, logs out and logs in through the web app, which leaves one account with a made-up email. And it opens every filter that the home page offers, and compares what Explore finds with what was promised. It shows the weather there, or "no weather", which is no failure. One order goes the way of the checkout page, with an offer: it checks that the bill adds up, and that an offer taken off after the preview stops the order.
 
 ### 12.2 Configuration
 
@@ -822,9 +827,9 @@ twiggy-genie/
 │  ├─ app/
 │  │  ├─ main.py            app factory, lifespan, route order
 │  │  ├─ config.py
-│  │  ├─ domain/            guardrails, eta, lifecycle, checkout, pricing, cart_hash, day_part, menu_data, menu_search, places, profile_words, vocabulary
+│  │  ├─ domain/            guardrails, eta, lifecycle, checkout, pricing, offers, cart_hash, day_part, weather, hindi, menu_data, menu_search, places, profile_words, vocabulary
 │  │  ├─ db/                models, engine (sets app.user_id)
-│  │  ├─ services/          accounts, tokens, profiles, catalog, home, cart, checkout, orders, chats, memory
+│  │  ├─ services/          accounts, tokens, profiles, catalog, home, weather, cart, checkout, orders, chats, memory
 │  │  ├─ api/               REST routes, chat SSE, order events
 │  │  ├─ mcp_server/        server, tools, schemas, token auth
 │  │  ├─ agent/             intent, lookup, policy, approval, toolbox, graph and its steps, turns, cards, texts, llm client
@@ -871,7 +876,7 @@ Times are IST and are elapsed time, including tests, your commit and the deploy.
 | | 20. Home (chips, rail, time of day, New Year), Explore, restaurant page | 3 h | Chips and filters match an independent count. Built on 24 Dec |
 | | 21. Account: addresses, phone, payment label, tokens and connect guide, delete account (migration 0004) | 2 h | Nothing is left after deleting. Built on 24 Dec |
 | **Sat 26** | 22. Offers and checkout page (migration 0005) | 2.5 h | A changed offer always gives `CART_CHANGED`. Built on 25 Dec |
-| | 23. Weather and Hinglish | 1 h | Works when the weather service is down |
+| | 23. Weather and Hinglish | 1 h | Works when the weather service is down. Built on 25 Dec |
 | | 24. Ratings, reorder, "your usual", ranking (migration 0006) | 2 h | Eval results unchanged for new users |
 | | 25. Voice in and out | 1.5 h | Works in Chrome and on a phone |
 | | 26. Drafts: README, `ARCHITECTURE.md`, AI usage log, test logins | 1 h | Setup works from a clean clone |
@@ -933,7 +938,7 @@ That is about 6 hours on Wednesday, 12 on Thursday, 8.5 on Friday, 11 on Saturda
 | More code than one person can read in the time | Parts nobody can explain | A short explanation with each step, a daily read, two hours on Sunday. A step that is not understood is not merged |
 | Group orders let users see each other's data for the first time | A leak between accounts | Friends never touch the host's cart, membership only through one function, own isolation tests, last to build and first to cut |
 | 100 voice requests a day, shared by all visitors | Voice stops during the day | 15 per user, clear note, typing always works |
-| Weather service is down or refuses our shared server address | No weather line | 2 second limit, then the time of day alone |
+| Weather service is down or refuses our shared server address | No weather line | 2 second limit, then the time of day alone. After a failure nobody waits again for 5 minutes |
 
 **We will not build:**
 
@@ -1012,7 +1017,7 @@ New fields are marked **+**. All other fields are live today or already specifie
 
 | Part | States | API and fields |
 |---|---|---|
-| Greeting and suggestion | Morning, lunch, snack, dinner, late night; with weather; without weather when it cannot be fetched; festive | `GET /api/home` → `greeting`, `day_part`, `weather` {`text`, `source`} or null, `suggestion` (`Suggestion` or null). The theme is in the web app (§16.7) |
+| Greeting and suggestion | Morning, lunch, snack, dinner, late night; with weather; without weather when it cannot be fetched; festive | `GET /api/home` → `greeting`, `day_part`, `weather` {`text`, `source`, `source_url`} or null, `suggestion` (`Suggestion` or null). The theme is in the web app (§16.7) |
 | Genie input | Empty, typing, recording, transcribing, sending, too long, chat limit reached, microphone refused, voice limit reached | `POST /api/chat`; `POST /api/voice/transcribe` |
 | Quick chips | Loading; only chips that have a result for this user; three fixed ideas if the page cannot load them | `chips[]` (§15.4) |
 | Cuisine rail | Loading; only cuisines with an open restaurant in the user's city | `cuisines[]` {`label`, `filters`, `restaurant_count`} |
@@ -1214,9 +1219,10 @@ sequenceDiagram
 ### 16.6 Voice, Hinglish, time of day and weather
 
 - **Voice** as planned in §9.7. Recording stops at 60 seconds. `POST /api/voice/speak` takes the id of a message, not a text, so nobody can use it as a free speech service. Each user gets 15 of the 100 daily requests of each model.
-- **Hinglish** as planned in §1: the interpreter and the yes/no word list. Spoken replies stay English, because Orpheus speaks only English.
+- **Hinglish** as planned in §1: the interpreter and the word lists (§9.2). Genie understands Hindi in both scripts and answers in English. Spoken replies stay English, because Orpheus speaks only English.
 - **Time of day:** a fixed table from the IST hour to a suggestion.
-- **Weather:** Open-Meteo needs no key and allows 10,000 calls a day for non-commercial use, with a credit line **[verified]**. We send only the coordinates of the city centre, never the user's address. The answer is kept for 30 minutes per city, which is at most 288 calls a day. It is fetched only when someone opens Home, with a 2 second limit. If it fails, the suggestion uses the time of day alone.
+- **Weather:** Open-Meteo needs no key and allows 10,000 calls a day for non-commercial use, with a credit line **[verified]**. We send only the coordinates of the city centre, never the user's address. The answer is kept for 30 minutes per city, which is at most 288 calls a day, and visitors who come at the same time share one call. It is fetched only when someone opens Home, with a 2 second limit. If it fails, the suggestion uses the time of day alone, and it is tried again after 5 minutes.
+- **What the weather changes:** rain, 18°C or less, and 33°C or more each have one dish for each part of the day, such as "Aloo paratha for a cold morning". Rain counts first. Other weather is shown and changes nothing. The link to Open-Meteo stands next to the weather, because its licence asks for it.
 - Both only choose between fixed sentences and searches, so no model is involved. A suggestion that finds nothing for this user is not shown.
 
 ### 16.7 New Year theme

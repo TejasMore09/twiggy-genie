@@ -10,6 +10,7 @@ from app.config import Settings
 from app.db.engine import Database
 from app.services import accounts, tokens
 from app.services.errors import ForbiddenError, NotLoggedInError
+from app.services.weather import WeatherService
 
 SESSION_COOKIE = "twiggy_session"
 
@@ -29,9 +30,15 @@ def _limits(request: Request) -> Limits:
     return limits
 
 
+def _weather(request: Request) -> WeatherService | None:
+    weather: WeatherService | None = request.app.state.weather
+    return weather
+
+
 SettingsDep = Annotated[Settings, Depends(_settings)]
 DatabaseDep = Annotated[Database, Depends(_database)]
 LimitsDep = Annotated[Limits, Depends(_limits)]
+WeatherDep = Annotated[WeatherService | None, Depends(_weather)]
 
 
 def require_web_origin(request: Request, settings: SettingsDep) -> None:

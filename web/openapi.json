@@ -1093,11 +1093,22 @@
                 "type": "null"
               }
             ]
+          },
+          "weather": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeatherView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "day_part",
           "greeting",
+          "weather",
           "suggestion",
           "chips",
           "cuisines",
@@ -2061,6 +2072,30 @@
         ],
         "title": "VegType",
         "type": "string"
+      },
+      "WeatherView": {
+        "description": "The licence asks for a link to the source next to the weather.",
+        "properties": {
+          "source": {
+            "default": "Weather data by Open-Meteo.com",
+            "title": "Source",
+            "type": "string"
+          },
+          "source_url": {
+            "default": "https://open-meteo.com/",
+            "title": "Source Url",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "WeatherView",
+        "type": "object"
       }
     }
   },
