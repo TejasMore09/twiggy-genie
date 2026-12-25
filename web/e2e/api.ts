@@ -62,7 +62,7 @@ export const ACCESS_KEY: NewAccessKey = {
   expires_at: "2027-03-24T10:00:00Z",
 };
 
-const RESTAURANT: Menu["restaurant"] = {
+const PLACE: HomeView["offers"][number] = {
   id: "r1",
   name: "Spice Corner 12",
   city: "Pune",
@@ -75,6 +75,7 @@ const RESTAURANT: Menu["restaurant"] = {
   travel_minutes: 8,
   offer: { code: "TWIGGY012", title: "₹40 off", min_total: 249 },
 };
+const RESTAURANT: Menu["restaurant"] = { ...PLACE, your_rating: null };
 
 const OPTIONS: ProfileOptions = {
   diets: ["veg", "eggetarian", "jain", "nonveg"],
@@ -94,6 +95,7 @@ export const HOME: HomeView = {
     source_url: "https://open-meteo.com/",
   },
   suggestion: { label: "Idli sambar for breakfast", message: "Idli sambar for breakfast" },
+  usual: null,
   chips: [
     { label: "Under ₹299", filters: { max_price: 299 } },
     { label: "25 min or less", filters: { max_eta_minutes: 25 } },
@@ -104,9 +106,9 @@ export const HOME: HomeView = {
     .split(",")
     .map((name) => ({ label: name, filters: { cuisine: name }, restaurant_count: 3 })),
   offers: [
-    RESTAURANT,
+    PLACE,
     {
-      ...RESTAURANT,
+      ...PLACE,
       id: "r2",
       name: "Wok House 3",
       cuisine: "Chinese",
@@ -115,12 +117,19 @@ export const HOME: HomeView = {
   ],
 };
 
+/** For somebody who has ordered the same thing before. */
+export const HOME_WITH_USUAL: HomeView = {
+  ...HOME,
+  usual: { label: "Your usual from Spice Corner 12", message: "My usual" },
+};
+
 function dish(id: string, name: string, changes: Partial<Dish> = {}): Dish {
   return {
     id,
     name,
     price: 120,
     rating: 4.4,
+    your_vote: null,
     spice_level: 1,
     veg_type: "veg",
     jain_friendly: true,
@@ -157,6 +166,15 @@ export const MENU: Menu = {
   dishes: DISHES,
   constraints_applied: RULES,
   warnings: [],
+};
+/** For somebody who has rated this restaurant and two of its dishes. */
+export const RATED_MENU: Menu = {
+  ...MENU,
+  restaurant: { ...RESTAURANT, your_rating: 4.5 },
+  dishes: DISHES.map((dish) => ({
+    ...dish,
+    your_vote: dish.id === "d1" ? "up" : dish.id === "d3" ? "down" : null,
+  })),
 };
 const FOUND = {
   ...RESTAURANT,
@@ -264,6 +282,14 @@ export function placedAgo(seconds: number, changes: Partial<Order> = {}): Order 
     (time) => new Date(Date.parse(time) - seconds * 1000).toISOString(),
   );
   return { ...(JSON.parse(text) as Order), ...changes };
+}
+
+/** An order that arrived yesterday, with a second dish. */
+export function delivered(changes: Partial<Order> = {}): Order {
+  const order = placedAgo(90_000, { status: "DELIVERED", minutes_remaining: 0 });
+  const second = { ...order.items[0]!, dish_id: "d_second", name: "Filter Coffee", quantity: 1 };
+  const items = [order.items[0]!, second];
+  return { ...order, items, can_cancel: false, can_rate: true, ...changes };
 }
 
 export function cancelled(order: Order): Order {

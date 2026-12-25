@@ -7,12 +7,15 @@ import { useEffect, useRef } from "react";
 import { Bill } from "@/components/bill";
 import { PlaceFacts } from "@/components/dish";
 import { CancelOrder, OrderProgress, useLiveOrder } from "@/components/order";
+import { RateOrder } from "@/components/rate-order";
+import { OrderAgain } from "@/components/reorder";
 import { SignedInOnly } from "@/components/session";
 import { Problem, Waiting } from "@/components/states";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useLoaded } from "@/components/use-loaded";
 import type { Order } from "@/lib/api";
+import { isOver } from "@/lib/follow-order";
 import { dayAndTimeOf, PAYMENT_METHODS } from "@/lib/words";
 
 export function OrderPage({ id }: { id: string }) {
@@ -73,6 +76,11 @@ function Details({ initial }: { initial: Order }) {
           <p className="text-sm text-muted-foreground">{order.simulation_note}</p>
         )}
       </Card>
+      {order.can_rate && (
+        <Card title="Your rating">
+          <RateOrder order={order} onRated={show} />
+        </Card>
+      )}
       <Card title="Bill">
         <div>
           <h2 className="text-lg font-bold">{restaurant.name}</h2>
@@ -88,6 +96,7 @@ function Details({ initial }: { initial: Order }) {
         <p className="text-sm">
           {PAYMENT_METHODS[order.payment_method]}. {order.payment_note}
         </p>
+        {isOver(order) && <OrderAgain order={order} />}
       </Card>
       <Card title="Delivery">
         <h2 className="text-lg font-bold">Delivery address</h2>

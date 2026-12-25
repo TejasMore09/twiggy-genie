@@ -1,12 +1,12 @@
 "use client";
 
-import { MapPin, Minus, Plus, Star, Trash2 } from "lucide-react";
+import { MapPin, Minus, Plus, Star, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { useCart } from "@/components/cart-state";
 import { ErrorText } from "@/components/form";
 import { Button } from "@/components/ui/button";
-import type { ApiError, Dish, VegType } from "@/lib/api";
+import type { ApiError, Dish, VegType, Vote } from "@/lib/api";
 import type { Fact } from "@/lib/menu";
 import { rupees, SPICE, toYou, VEG_TYPES } from "@/lib/words";
 
@@ -51,11 +51,32 @@ export function Rating({ value, of }: { value: number; of: string }) {
   );
 }
 
+/** The user's own opinion of a dish. It never replaces the public rating next to it. */
+export function OwnVote({ vote }: { vote: Vote }) {
+  const Icon = vote === "up" ? ThumbsUp : ThumbsDown;
+  return (
+    <span className="inline-flex items-center gap-1 font-medium text-primary">
+      <Icon aria-hidden className="size-3.5" />
+      {vote === "up" ? "You liked it" : "You didn’t like it"}
+    </span>
+  );
+}
+
 /** Next to the name of a restaurant, wherever a card shows one. */
-export function PlaceFacts({ rating, km }: { rating?: number; km?: number | null }) {
+export function PlaceFacts({
+  rating,
+  yours,
+  km,
+}: {
+  rating?: number;
+  /** The average of the user's own stars. */
+  yours?: number | null;
+  km?: number | null;
+}) {
   return (
     <Facts>
       {rating != null && <Rating value={rating} of="restaurant" />}
+      {yours != null && <span className="font-medium text-primary">You: {yours} of 5</span>}
       {km != null && (
         <span className="inline-flex items-center gap-1">
           <MapPin aria-hidden className="size-3.5" />
@@ -72,7 +93,7 @@ export function DishFacts({
   minutes,
   differs = [],
 }: {
-  dish: Pick<Dish, "price" | "veg_type" | "spice_level" | "rating">;
+  dish: Pick<Dish, "price" | "veg_type" | "spice_level" | "rating"> & { your_vote?: Vote | null };
   /** Null if the restaurant does not deliver here. */
   minutes: number | null;
   /** What tells this dish apart from others with its name. */
@@ -95,6 +116,7 @@ export function DishFacts({
         <span className={mark("rating")}>
           <Rating value={dish.rating} of="dish" />
         </span>
+        {dish.your_vote && <OwnVote vote={dish.your_vote} />}
       </Facts>
     </>
   );

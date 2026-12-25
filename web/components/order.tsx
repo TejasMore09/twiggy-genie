@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { PlaceFacts } from "@/components/dish";
 import { ErrorText } from "@/components/form";
+import { RateOrder } from "@/components/rate-order";
 import { useSession } from "@/components/session";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -16,13 +17,17 @@ import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 import { countdown, dishesOf, ORDER_STATUS, rupees, timeOf } from "@/lib/words";
 
-/** An order that is kept up to date for as long as it is on the page. */
-export function useLiveOrder(initial: Order) {
+/**
+ * An order that is kept up to date for as long as it is on the page. `isSaved` means that it comes
+ * from an old conversation, so a delivered one may have been rated since, and is asked for once.
+ */
+export function useLiveOrder(initial: Order, isSaved = false) {
   const { logInAgain } = useSession();
   const [order, setOrder] = useState(initial);
   const [isLost, setIsLost] = useState(false);
   const { id } = initial;
-  const isDone = isOver(order);
+  const isOld = isSaved && initial.status === "DELIVERED";
+  const isDone = isOver(order) && !isOld;
   useEffect(() => {
     if (isDone) return;
     const page = new AbortController();
@@ -98,13 +103,14 @@ export function OrderProgress({ order, isLost }: { order: Order; isLost: boolean
 
 /** The status of an order inside the chat. */
 export function Tracking({ order: initial }: { order: Order }) {
-  const { order, isLost } = useLiveOrder(initial);
+  const { order, show, isLost } = useLiveOrder(initial, true);
   const now = useNow(order.cancel_before);
   const { canCancel } = progressOf(order, now);
   const { delivery_address, restaurant } = order;
   return (
     <Card title="Order status" className="animate-arrive">
       <OrderProgress order={order} isLost={isLost} />
+      <RateOrder order={order} onRated={show} canSkip />
       <div className="flex flex-col gap-0.5">
         <p className="font-medium">{restaurant.name}</p>
         <PlaceFacts rating={restaurant.rating} km={restaurant.distance_km} />

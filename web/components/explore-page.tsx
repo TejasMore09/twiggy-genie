@@ -258,7 +258,8 @@ function Nothing({ result, onClear }: { result: SearchResult; onClear?: () => vo
 }
 
 function Place({ restaurant }: { restaurant: FoundRestaurant }) {
-  const { id, name, cuisine, is_open, rating, distance_km, eta_minutes, offer } = restaurant;
+  const { id, name, cuisine, is_open, rating, your_rating, distance_km, eta_minutes, offer } =
+    restaurant;
   const { matching_dishes: dishes, matching_dish_count: dishCount } = restaurant;
   const more = dishCount - dishes.length;
   return (
@@ -275,7 +276,7 @@ function Place({ restaurant }: { restaurant: FoundRestaurant }) {
           {cuisine}
           {is_open ? `, from ${eta_minutes} min` : <strong>, closed now</strong>}
         </p>
-        <PlaceFacts rating={rating} km={distance_km} />
+        <PlaceFacts rating={rating} yours={your_rating} km={distance_km} />
         <OfferNote offer={offer} />
         <ul className="mt-1 flex flex-col text-sm">
           {dishes.map((dish) => (

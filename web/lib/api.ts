@@ -24,6 +24,9 @@ export type NewAccessKey = Schemas["NewToken"];
 export type Notice = Schemas["Notice"];
 export type Order = Schemas["OrderView"];
 export type OrderPage = Schemas["OrderPage"];
+export type Rating = Schemas["RatingView"];
+export type RatingInput = Schemas["RatingInput"];
+export type Reorder = Schemas["ReorderView"];
 export type Offer = Schemas["OfferView"];
 export type OrderStatus = Schemas["OrderStatus"];
 export type PaymentMethod = Schemas["PaymentMethod"];
@@ -33,6 +36,7 @@ export type ProfileOptions = Schemas["ProfileOptions"];
 export type SearchResult = Schemas["SearchResult"];
 export type SignUpInput = Schemas["SignUpInput"];
 export type Sort = Schemas["BrowseSort"];
+export type Vote = Schemas["Vote"];
 export type VegType = Schemas["VegType"];
 
 /** Every failed request ends up here, with a message that can be shown as it is. */

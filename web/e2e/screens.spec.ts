@@ -11,14 +11,19 @@ import {
   CART,
   CART_WITH_OFFER,
   CHAT_PATH,
+  delivered,
   eventsOf,
+  HOME_WITH_USUAL,
   liveStream,
   MENU,
+  orderEvent,
+  orderOf,
   placedAgo,
   PLACES,
   playApi,
   previewFor,
   problem,
+  RATED_MENU,
   returning,
   savedUntil,
   type TurnName,
@@ -45,7 +50,8 @@ function chatAfter(turn: TurnName, sees: string, more: Partial<Screen> = {}): Sc
     path: "/",
     signedIn: true,
     api: {
-      [`GET ${CHAT_PATH}`]: savedUntil(turn),
+      // Asked anew by each test, because an order that is minutes old has moved on.
+      [`GET ${CHAT_PATH}`]: () => savedUntil(turn),
       ...(["preview", "warning"].includes(turn) && { "GET /api/cart": { body: CART } }),
     },
     withChat: true,
@@ -88,6 +94,13 @@ const SCREENS: Screen[] = [
     path: "/",
     signedIn: true,
     open: (page) => expect(page.getByRole("list", { name: "Cuisines" })).toBeVisible(),
+  },
+  {
+    name: "home, with a usual",
+    path: "/",
+    signedIn: true,
+    api: { "GET /api/home": { body: HOME_WITH_USUAL } },
+    open: (page) => expect(page.getByText("Your usual from")).toBeVisible(),
   },
   {
     name: "home, without ideas",
@@ -144,6 +157,13 @@ const SCREENS: Screen[] = [
     signedIn: true,
     api: { "GET /api/restaurants/r1/menu": { body: MENU } },
     open: (page) => page.getByText("1 dish does not fit your food rules").click(),
+  },
+  {
+    name: "menu, with own ratings",
+    path: "/explore/r1",
+    signedIn: true,
+    api: { "GET /api/restaurants/r1/menu": { body: RATED_MENU } },
+    open: (page) => expect(page.getByText("You: 4.5 of 5")).toBeVisible(),
   },
   {
     name: "menu, closed",
@@ -397,6 +417,48 @@ const SCREENS: Screen[] = [
       await expect(page.getByText("Connection lost")).toBeVisible();
     },
   },
+  {
+    name: "order, rate it",
+    path: "/orders/ord_1",
+    signedIn: true,
+    api: { "GET /api/orders/ord_1": { body: delivered({ id: "ord_1" }) } },
+    open: async (page) => {
+      await page.locator("label", { has: page.getByRole("radio", { name: "4 stars" }) }).click();
+      await page.getByRole("button", { name: /^I liked/ }).first().click();
+      await expect(page.getByRole("button", { name: "Save rating" })).toBeVisible();
+    },
+  },
+  {
+    name: "order, rated and again",
+    path: "/orders/ord_1",
+    signedIn: true,
+    api: {
+      "GET /api/orders/ord_1": {
+        body: delivered({ id: "ord_1", rating: { stars: 4, dishes: { d_second: "down" } } }),
+      },
+      "POST /api/orders/ord_1/reorder": {
+        body: {
+          cart: CART,
+          skipped: [
+            { name: "Filter Coffee", reason: "Contains dairy, which the user is allergic to." },
+          ],
+        },
+      },
+    },
+    open: async (page) => {
+      await page.getByRole("button", { name: "Order again" }).click();
+      await expect(page.getByRole("link", { name: "Go to checkout" })).toBeVisible();
+    },
+  },
+  chatAfter("placed", "How was your order?", {
+    name: "chat, order has arrived",
+    api: {
+      [`GET ${CHAT_PATH}`]: savedUntil("placed"),
+      [`GET /api/orders/${orderOf("placed").id}/events`]: orderEvent(
+        delivered({ id: orderOf("placed").id }),
+      ),
+    },
+  }),
   {
     name: "order, unknown",
     path: "/orders/ord_9",

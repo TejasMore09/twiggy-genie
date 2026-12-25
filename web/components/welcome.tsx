@@ -33,7 +33,7 @@ function Ideas({ home }: { home: HomeView }) {
   const { chips, cuisines, offers } = home;
   return (
     <>
-      <Suggestion home={home} />
+      <Suggestions home={home} />
       {chips.length > 0 && (
         <ul aria-label="Quick searches" className="flex flex-wrap gap-2">
           {chips.map(({ label, filters }) => (
@@ -54,27 +54,15 @@ function Ideas({ home }: { home: HomeView }) {
   );
 }
 
-/** What fits the time of day and the weather. There is no weather if its service is down. */
-function Suggestion({ home: { greeting, suggestion, weather } }: { home: HomeView }) {
-  const { send } = useChat();
-  if (!suggestion && !weather) return null;
+/** The usual, then what fits the time of day and the weather. Without its service there is none. */
+function Suggestions({ home: { greeting, suggestion, usual, weather } }: { home: HomeView }) {
+  if (!suggestion && !usual && !weather) return null;
   return (
-    <div className="flex flex-col gap-1">
-      {suggestion && (
-        <button
-          type="button"
-          onClick={() => send({ message: suggestion.message })}
-          className="flex min-h-18 items-center justify-between gap-4 rounded-xl border border-input bg-card px-4 py-3 text-left hover:bg-muted"
-        >
-          <span className="flex flex-col">
-            <span className="text-sm text-muted-foreground">{greeting} How about this?</span>
-            <span className="text-lg font-semibold">{suggestion.label}</span>
-          </span>
-          <ArrowUpRight aria-hidden className="size-5 shrink-0 text-primary" />
-        </button>
-      )}
+    <div className="flex flex-col gap-3">
+      {usual && <Idea hint="What you often order" idea={usual} />}
+      {suggestion && <Idea hint={`${greeting} How about this?`} idea={suggestion} />}
       {weather && (
-        <p className="flex flex-wrap items-center gap-x-3 px-1 text-sm text-muted-foreground">
+        <p className="-mt-2 flex flex-wrap items-center gap-x-3 px-1 text-sm text-muted-foreground">
           <span>{weather.text}</span>
           <a
             href={weather.source_url}
@@ -88,6 +76,24 @@ function Suggestion({ home: { greeting, suggestion, weather } }: { home: HomeVie
         </p>
       )}
     </div>
+  );
+}
+
+/** Tapping it sends its message to Genie. */
+function Idea({ hint, idea }: { hint: string; idea: NonNullable<HomeView["usual"]> }) {
+  const { send } = useChat();
+  return (
+    <button
+      type="button"
+      onClick={() => send({ message: idea.message })}
+      className="flex min-h-18 items-center justify-between gap-4 rounded-xl border border-input bg-card px-4 py-3 text-left hover:bg-muted"
+    >
+      <span className="flex min-w-0 flex-col">
+        <span className="text-sm text-muted-foreground">{hint}</span>
+        <span className="text-lg font-semibold">{idea.label}</span>
+      </span>
+      <ArrowUpRight aria-hidden className="size-5 shrink-0 text-primary" />
+    </button>
   );
 }
 

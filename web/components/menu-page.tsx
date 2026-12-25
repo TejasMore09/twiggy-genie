@@ -77,7 +77,11 @@ function Details({ menu: { restaurant, dishes, warnings } }: { menu: Menu }) {
           <p>
             {restaurant.summary}, {restaurant.open_hours}
           </p>
-          <PlaceFacts rating={restaurant.rating} km={restaurant.distance_km} />
+          <PlaceFacts
+            rating={restaurant.rating}
+            yours={restaurant.your_rating}
+            km={restaurant.distance_km}
+          />
           <OfferNote offer={restaurant.offer} />
         </div>
       </div>
