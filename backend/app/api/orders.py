@@ -8,8 +8,9 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from app.api.dependencies import PRIVATE, AnyUser, DatabaseDep, LimitsDep
 from app.api.streaming import LIVE_STREAM
-from app.services import orders
-from app.services.orders import OrderPage, OrderView
+from app.services import again, orders
+from app.services.again import ReorderInput, ReorderView
+from app.services.orders import OrderPage, OrderView, RatingInput
 
 router = APIRouter(prefix="/api/orders", tags=["orders"])
 
@@ -58,3 +59,18 @@ async def order_events(
 @router.post("/{order_id}/cancel", dependencies=[PRIVATE])
 async def cancel_order(order_id: str, user_id: AnyUser, database: DatabaseDep) -> OrderView:
     return await orders.cancel_order(database, user_id, order_id)
+
+
+@router.put("/{order_id}/rating", dependencies=[PRIVATE])
+async def rate_order(
+    order_id: str, data: RatingInput, user_id: AnyUser, database: DatabaseDep
+) -> OrderView:
+    return await orders.rate_order(database, user_id, order_id, data)
+
+
+@router.post("/{order_id}/reorder", dependencies=[PRIVATE])
+async def reorder(
+    order_id: str, data: ReorderInput, user_id: AnyUser, database: DatabaseDep
+) -> ReorderView:
+    """Puts the dishes in the cart, with today's rules and prices. It orders nothing."""
+    return await again.reorder(database, user_id, order_id, data)

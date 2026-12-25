@@ -350,6 +350,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/{order_id}/rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rate Order */
+        put: operations["rate_order_api_orders__order_id__rating_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orders/{order_id}/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reorder
+         * @description Puts the dishes in the cart, with today's rules and prices. It orders nothing.
+         */
+        post: operations["reorder_api_orders__order_id__reorder_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/profile": {
         parameters: {
             query?: never;
@@ -815,6 +852,7 @@ export interface components {
             /** Spice Level */
             spice_level: number;
             veg_type: components["schemas"]["VegType"];
+            your_vote: components["schemas"]["Vote"] | null;
         };
         /** EvalToken */
         EvalToken: {
@@ -867,6 +905,8 @@ export interface components {
             summary: string;
             /** Travel Minutes */
             travel_minutes: number | null;
+            /** Your Rating */
+            your_rating: number | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -885,6 +925,7 @@ export interface components {
             /** Offers */
             offers: components["schemas"]["RestaurantView"][];
             suggestion: components["schemas"]["Suggestion"] | null;
+            usual: components["schemas"]["Suggestion"] | null;
             weather: components["schemas"]["WeatherView"] | null;
         };
         /** LoginInput */
@@ -902,7 +943,7 @@ export interface components {
             constraints_applied: components["schemas"]["Constraints"];
             /** Dishes */
             dishes: components["schemas"]["DishView"][];
-            restaurant: components["schemas"]["RestaurantView"];
+            restaurant: components["schemas"]["RatedRestaurantView"];
             /** Warnings */
             warnings: components["schemas"]["Notice"][];
         };
@@ -1009,6 +1050,8 @@ export interface components {
         OrderView: {
             /** Can Cancel */
             can_cancel: boolean;
+            /** Can Rate */
+            can_rate: boolean;
             /**
              * Cancel Before
              * Format: date-time
@@ -1043,6 +1086,7 @@ export interface components {
              * Format: date-time
              */
             placed_at: string;
+            rating: components["schemas"]["RatingView"] | null;
             restaurant: components["schemas"]["OrderRestaurant"];
             /** Simulation Note */
             simulation_note: string;
@@ -1117,6 +1161,69 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        /** RatedRestaurantView */
+        RatedRestaurantView: {
+            city: components["schemas"]["City"];
+            /** Cuisine */
+            cuisine: string;
+            /** Distance Km */
+            distance_km: number | null;
+            /** Id */
+            id: string;
+            /** Is Open */
+            is_open: boolean;
+            /** Name */
+            name: string;
+            offer: components["schemas"]["OfferView"] | null;
+            /** Open Hours */
+            open_hours: string;
+            /** Rating */
+            rating: number;
+            /** Summary */
+            summary: string;
+            /** Travel Minutes */
+            travel_minutes: number | null;
+            /** Your Rating */
+            your_rating: number | null;
+        };
+        /**
+         * RatingInput
+         * @description Replaces the rating that was there. A dish that is left out has no vote.
+         */
+        RatingInput: {
+            /**
+             * Dishes
+             * @default {}
+             */
+            dishes: {
+                [key: string]: components["schemas"]["Vote"];
+            };
+            /** Stars */
+            stars: number;
+        };
+        /** RatingView */
+        RatingView: {
+            /** Dishes */
+            dishes: {
+                [key: string]: components["schemas"]["Vote"];
+            };
+            /** Stars */
+            stars: number;
+        };
+        /** ReorderInput */
+        ReorderInput: {
+            /**
+             * Replace Cart
+             * @default false
+             */
+            replace_cart: boolean;
+        };
+        /** ReorderView */
+        ReorderView: {
+            cart: components["schemas"]["CartView"];
+            /** Skipped */
+            skipped: components["schemas"]["SkippedDish"][];
+        };
         /** RestaurantView */
         RestaurantView: {
             city: components["schemas"]["City"];
@@ -1185,6 +1292,13 @@ export interface components {
             password: string;
             profile: components["schemas"]["ProfileInput"];
         };
+        /** SkippedDish */
+        SkippedDish: {
+            /** Name */
+            name: string;
+            /** Reason */
+            reason: string;
+        };
         /**
          * Suggestion
          * @description A message to Genie.
@@ -1252,6 +1366,11 @@ export interface components {
          * @enum {string}
          */
         VegType: "veg" | "egg" | "nonveg";
+        /**
+         * Vote
+         * @enum {string}
+         */
+        Vote: "up" | "down";
         /**
          * WeatherView
          * @description The licence asks for a link to the source next to the weather.
@@ -1875,6 +1994,76 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rate_order_api_orders__order_id__rating_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RatingInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reorder_api_orders__order_id__reorder_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReorderView"];
                 };
             };
             /** @description Validation Error */

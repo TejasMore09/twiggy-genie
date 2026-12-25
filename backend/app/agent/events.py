@@ -1,11 +1,12 @@
 """What the user can watch while Genie works. The names and fields are in DESIGN.md section 10."""
 
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from typing import Any
 from uuid import uuid4
 
 from app.agent.lookup import ShopTools
+from app.services.again import Usual
 from app.services.catalog import RestaurantMatch
 from app.services.errors import ServiceError
 
@@ -42,6 +43,9 @@ class WatchedShop:
 
     async def find_restaurant(self, name: str) -> RestaurantMatch:
         return await self._shop.find_restaurant(name)
+
+    async def find_usual(self, avoid: Iterable[str]) -> Usual | None:
+        return await self._shop.find_usual(avoid)
 
 
 def _summary(tool: str, result: dict[str, Any]) -> str:

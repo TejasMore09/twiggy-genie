@@ -30,6 +30,7 @@ _DEVANAGARI = """
 मछली machli  गेहूं gehun  मैदा maida  मूंगफली mungfali  झींगा jhinga  केकड़ा crab  सोया soya
 बादाम badam  काजू kaju  अखरोट akhrot  पिस्ता pista  तिल til  एलर्जी allergy  एलर्जिक allergic
 ऑर्डर order  आर्डर order  कैंसल cancel  कैंसिल cancel  रद्द radd  कन्फर्म confirm  ओके ok  यस yes
+वही wahi  फिर phir  दोबारा dobara  हमेशा hamesha  रोज roz  रोज़ roz  पिछला pichla
 ऑफर offer  डिस्काउंट discount  कूपन coupon  शुक्रिया shukriya  धन्यवाद dhanyavad  बहुत bahut
 """
 # Other ways to write a Hindi word in English letters. None of them is an English word.
@@ -46,6 +47,7 @@ chaar char  panch paanch  chhah chhe  dhaai dhai  mungphali mungfali  moongfali 
 moongphali mungfali  mumfali mungfali  jheenga jhinga  dudh doodh  andaa anda  machhli machli
 pahla pehla  pahle pehle  pahli pehli  doosra dusra  doosre dusre  doosri dusri  tisra teesra
 tisre teesre  tisri teesri  dikhado dikha-do  gehu gehun  alergy allergy  allergi allergy
+vahi wahi  dubara dobara  hamesa hamesha  pichhla pichla  pichle pichla
 dhanyavaad dhanyavad  dhanyawad dhanyavad  dhanyawaad dhanyavad  shukria shukriya
 """
 

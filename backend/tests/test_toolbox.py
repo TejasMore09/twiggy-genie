@@ -1,6 +1,7 @@
 """What a model can reach, if its answer were passed on without any check of the client."""
 
 import json
+from collections.abc import Iterable
 from typing import Any
 
 import pytest
@@ -9,6 +10,7 @@ from app.agent.intent import Action, Line, Situation, TurnIntent
 from app.agent.llm.wire import ToolCall
 from app.agent.lookup import Option
 from app.agent.toolbox import ADD, MAX_TOOL_CALLS, MENU, SEARCH, Toolbox
+from app.services.again import Usual
 from app.services.catalog import RestaurantMatch
 from tests.test_policy import DISH
 
@@ -27,6 +29,9 @@ class RecordingShop:
         self.dishes = dishes
 
     async def find_restaurant(self, name: str) -> RestaurantMatch:
+        raise NotImplementedError
+
+    async def find_usual(self, avoid: Iterable[str]) -> Usual | None:
         raise NotImplementedError
 
     async def call(self, tool: str, **arguments: Any) -> dict[str, Any]:

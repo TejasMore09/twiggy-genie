@@ -22,9 +22,11 @@ from app.domain.guardrails import EatingRules, blocks, main_reasons, unverified_
 from app.domain.menu_search import base_name, correct_spelling, same_name, words
 from app.domain.offers import title
 from app.domain.places import Place
+from app.domain.taste import NO_TASTE, Taste, Vote
 from app.domain.vocabulary import City, Diet, VegType
 from app.services.errors import RestaurantNotFoundError
 from app.services.profiles import AllergenWord, CityWord, Rupees, eating_rules, load_profile
+from app.services.ratings import load_taste
 
 MAX_DISHES_PER_RESTAURANT = 3
 SIMILAR_NAME = 0.5
@@ -120,6 +122,8 @@ class DishView(BaseModel):
     price: int
     prep_minutes: int
     rating: float
+    # The user's own opinion, or None.
+    your_vote: Vote | None
     # None if the restaurant is in another city.
     eta_minutes: int | None
     orderable: bool
@@ -150,7 +154,12 @@ class RestaurantView(BaseModel):
     offer: OfferView | None
 
 
-class FoundRestaurant(RestaurantView):
+class RatedRestaurantView(RestaurantView):
+    # The average of the user's own stars, or None. It is never mixed into `rating`.
+    your_rating: float | None
+
+
+class FoundRestaurant(RatedRestaurantView):
     # The quickest matching dish.
     eta_minutes: int | None
     matching_dish_count: int
@@ -195,7 +204,7 @@ class RestaurantMatch(BaseModel):
 
 
 class MenuResult(BaseModel):
-    restaurant: RestaurantView
+    restaurant: RatedRestaurantView
     dishes: list[DishView]
     constraints_applied: Constraints
     warnings: list[Notice]
@@ -210,6 +219,7 @@ class Listing:
     eta: int | None
     # As shown to the user. None if the restaurant is in another city.
     distance_km: float | None
+    your_vote: Vote | None
     # From the user's diet and allergens.
     not_allowed: list[Notice]
     # From the restaurant: closed, or in another city.
@@ -231,6 +241,7 @@ class Listing:
             price=self.price,
             prep_minutes=self.dish.prep_minutes,
             rating=float(self.dish.rating),
+            your_vote=self.your_vote,
             eta_minutes=self.eta,
             orderable=not reasons,
             blocked_reasons=reasons,
@@ -275,7 +286,11 @@ def food_problems(dish: Dish, rules: EatingRules) -> list[Notice]:
 
 
 def _listings(
-    restaurant: Restaurant, dishes: Iterable[Dish], profile: Profile, rules: EatingRules
+    restaurant: Restaurant,
+    dishes: Iterable[Dish],
+    profile: Profile,
+    rules: EatingRules,
+    taste: Taste,
 ) -> list[Listing]:
     travel = travel_to(restaurant, profile)
     distance = _distance(restaurant, profile)
@@ -286,6 +301,7 @@ def _listings(
             dish,
             None if travel is None else eta_minutes([dish.prep_minutes], travel),
             distance,
+            taste.votes.get(dish.id),
             food_problems(dish, rules),
             not_available,
         )
@@ -316,6 +332,11 @@ def restaurant_fields(restaurant: Restaurant, profile: Profile) -> dict[str, Any
         "travel_minutes": travel_to(restaurant, profile),
         "offer": offer_fields(restaurant.offer) if restaurant.offer else None,
     }
+
+
+def rated_fields(restaurant: Restaurant, profile: Profile, taste: Taste) -> dict[str, Any]:
+    your_rating = {"your_rating": taste.stars.get(restaurant.id)}
+    return restaurant_fields(restaurant, profile) | your_rating
 
 
 def _constraints(profile: Profile, rules: EatingRules, city: City) -> Constraints:
@@ -380,11 +401,16 @@ type SortKey = tuple[Any, ...]
 
 class _Ranking:
     def __init__(
-        self, sort: SortBy | BrowseSort, wanted: frozenset[str], budget_paise: int | None
+        self,
+        sort: SortBy | BrowseSort,
+        wanted: frozenset[str],
+        budget_paise: int | None,
+        taste: Taste = NO_TASTE,
     ) -> None:
         self.sort = sort
         self.wanted = wanted
         self.budget_paise = budget_paise
+        self.taste = taste
 
     def _fit(self, listing: Listing) -> SortKey:
         """Lower is better: within the usual budget, then the closest name."""
@@ -396,7 +422,8 @@ class _Ranking:
     def dish(self, listing: Listing) -> SortKey:
         rating, price, eta = -listing.dish.rating, listing.price, listing.eta or 0
         first: dict[str, SortKey] = {
-            "relevance": self._fit(listing),
+            # The user's own taste decides only between dishes that fit equally well.
+            "relevance": (*self._fit(listing), self.taste.dish_rank(listing.dish.id)),
             "rating": (),
             "price": (price,),
             "eta": (eta,),
@@ -409,7 +436,11 @@ class _Ranking:
         """`listings` are one restaurant's matches, best first."""
         restaurant = listings[0].restaurant
         first: dict[str, SortKey] = {
-            "relevance": self._fit(listings[0]),
+            "relevance": (
+                *self._fit(listings[0]),
+                self.taste.dish_rank(listings[0].dish.id),
+                self.taste.place_rank(restaurant.id),
+            ),
             "rating": (),
             "price": (listings[0].price,),
             "eta": (listings[0].eta or 0,),
@@ -465,6 +496,7 @@ class CityMenu:
     city: City
     restaurants: dict[str, Restaurant]
     dishes: list[Dish]
+    taste: Taste
 
     def listings(self, rules: EatingRules) -> list[Listing]:
         menus: dict[str, list[Dish]] = {restaurant_id: [] for restaurant_id in self.restaurants}
@@ -473,7 +505,9 @@ class CityMenu:
         return [
             listing
             for restaurant_id, menu in menus.items()
-            for listing in _listings(self.restaurants[restaurant_id], menu, self.profile, rules)
+            for listing in _listings(
+                self.restaurants[restaurant_id], menu, self.profile, rules, self.taste
+            )
         ]
 
 
@@ -485,7 +519,8 @@ async def load_city(database: Database, user_id: UUID, city: City | None = None)
         in_city = select(Restaurant).where(Restaurant.city == city)
         restaurants = {row.id: row for row in await session.scalars(in_city)}
         dishes = await session.scalars(select(Dish).where(Dish.restaurant_id.in_(restaurants)))
-        return CityMenu(profile, city, restaurants, list(dishes))
+        taste = await load_taste(session, user_id)
+        return CityMenu(profile, city, restaurants, list(dishes), taste)
 
 
 def find_named(listings: list[Listing], data: Filters) -> tuple[list[Listing], frozenset[str]]:
@@ -511,7 +546,7 @@ async def search_restaurants(
     allowed = [listing for listing in open_now if not listing.not_allowed]
     matches = [listing for listing in allowed if within_limits(listing, data)]
 
-    ranking = _Ranking(data.sort, wanted, profile.budget_paise)
+    ranking = _Ranking(data.sort, wanted, profile.budget_paise, menu.taste)
     by_restaurant: dict[str, list[Listing]] = {}
     for listing in sorted(matches, key=ranking.dish):
         by_restaurant.setdefault(listing.restaurant.id, []).append(listing)
@@ -528,7 +563,7 @@ async def search_restaurants(
     return SearchResult(
         restaurants=[
             FoundRestaurant(
-                **restaurant_fields(listings[0].restaurant, profile),
+                **rated_fields(listings[0].restaurant, profile, menu.taste),
                 eta_minutes=min((o.eta for o in listings if o.eta is not None), default=None),
                 matching_dish_count=len(listings),
                 matching_dishes=[listing.view() for listing in _varied(listings)],
@@ -564,13 +599,15 @@ async def get_menu(
         dishes = await session.scalars(
             select(Dish).where(Dish.restaurant_id == restaurant_id).order_by(Dish.id)
         )
-        listings = _listings(restaurant, dishes, profile, rules := eating_rules(profile))
+        taste = await load_taste(session, user_id)
+        rules = eating_rules(profile)
+        listings = _listings(restaurant, dishes, profile, rules, taste)
 
     if query and query.strip():
         listings, _ = _find_words(listings, query)
     views = [listing.view() for listing in listings]
     return MenuResult(
-        restaurant=RestaurantView(**restaurant_fields(restaurant, profile)),
+        restaurant=RatedRestaurantView(**rated_fields(restaurant, profile, taste)),
         dishes=[view for view in views if view.orderable or not orderable_only],
         constraints_applied=_constraints(profile, rules, City(profile.city)),
         warnings=restaurant_problems(restaurant, profile) + unverified_warnings(rules),

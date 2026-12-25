@@ -13,6 +13,7 @@ from langgraph.graph import END, START, StateGraph
 
 from app.agent import cards, texts
 from app.agent.about_step import about, dishes_meant
+from app.agent.again_step import again_wish, order_again
 from app.agent.approval import (
     asks_to_cancel,
     begins_with_yes,
@@ -111,6 +112,8 @@ async def fast_path(state: Turn, runtime: Run) -> Turn:
             return {"next": "preview", "note": texts.SAY_YES}
         memory = remember(state, about_order=chat.about_order)
         return {"next": "respond", "text": texts.WELCOME, "memory": memory}
+    if again := again_wish(message):
+        return {"next": "again", "again": again}
     if wish := offer_wish(message):
         return await about_offers(state, runtime, wish)
     if wants_checkout(message) and has_cart:
@@ -129,6 +132,8 @@ def _accept(state: Turn, pending: Pending) -> Turn:
                 "replace_cart": pending.waiting is Waiting.NEW_CART,
                 "note": f"I took {first.dish}." if others else "",
             }
+        case Waiting.AGAIN if pending.again:
+            return {"next": "again", "again": pending.again, "replace_cart": True}
         case Waiting.REMOVE:
             return {"next": "edit"}
         case Waiting.CANCEL:
@@ -333,12 +338,22 @@ async def respond(state: Turn, runtime: Run) -> Turn:
 
 
 NEXT = {
-    "fast_path": ["confirm", "take", "edit", "order_ops", "preview", "interpret", "respond"],
+    "fast_path": [
+        "confirm",
+        "take",
+        "again",
+        "edit",
+        "order_ops",
+        "preview",
+        "interpret",
+        "respond",
+    ],
     "policy": [
         "ask",
         "offer",
         "shop",
         "take",
+        "again",
         "edit",
         "preview",
         "order_ops",
@@ -349,6 +364,7 @@ NEXT = {
     "about": ["preview", "respond"],
     "shop": ["preview", "respond"],
     "take": ["preview", "respond"],
+    "again": ["preview", "respond"],
     "edit": ["preview", "ask", "offer", "respond"],
     "confirm": ["preview", "respond"],
 }
@@ -364,6 +380,7 @@ def build_graph() -> Any:
     graph.add_node("offer", ask)
     graph.add_node("shop", shop)
     graph.add_node("take", take)
+    graph.add_node("again", order_again)
     graph.add_node("edit", edit)
     graph.add_node("preview", preview)
     graph.add_node("confirm", confirm)

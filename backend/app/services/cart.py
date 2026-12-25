@@ -320,11 +320,28 @@ async def view_cart(database: Database, user_id: UUID) -> CartView:
         return (await load_contents(session, profile, eating_rules(profile), cart)).view()
 
 
-def _move_to(cart: Cart, restaurant_id: str | None) -> None:
+def move_to(cart: Cart, restaurant_id: str | None) -> None:
     if cart.restaurant_id != restaurant_id:
         # An offer goes with the cart it was chosen for.
         cart.offer_code = None
         cart.restaurant_id = restaurant_id
+
+
+async def store_quantities(
+    session: AsyncSession, cart: Cart, items: Mapping[str, CartItem], after: Mapping[str, int]
+) -> None:
+    """Makes the cart hold exactly `after`. `items` are the rows it has now, by dish id."""
+    for dish_id, item in items.items():
+        if dish_id not in after:
+            await session.delete(item)
+    for dish_id, quantity in after.items():
+        if dish_id in items:
+            items[dish_id].quantity = quantity
+        else:
+            session.add(
+                CartItem(cart_id=cart.id, user_id=cart.user_id, dish_id=dish_id, quantity=quantity)
+            )
+    await session.flush()
 
 
 def choose_offer(contents: CartContents, code: str | None) -> None:
@@ -388,19 +405,9 @@ async def change_cart(database: Database, user_id: UUID, change: CartChange) -> 
                     "Ask the user whether to empty the cart. If they agree, call add_to_cart "
                     "again with replace_cart=true.",
                 )
-            _move_to(cart, dish.restaurant_id)
+            move_to(cart, dish.restaurant_id)
         elif not after:
-            _move_to(cart, None)
+            move_to(cart, None)
 
-        for dish_id, item in items.items():
-            if dish_id not in after:
-                await session.delete(item)
-        for dish_id, quantity in after.items():
-            if dish_id in items:
-                items[dish_id].quantity = quantity
-            else:
-                session.add(
-                    CartItem(cart_id=cart.id, user_id=user_id, dish_id=dish_id, quantity=quantity)
-                )
-        await session.flush()
+        await store_quantities(session, cart, items, after)
         return (await load_contents(session, profile, rules, cart)).view()

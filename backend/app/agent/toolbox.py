@@ -12,8 +12,11 @@ from typing import Any
 from app.agent.intent import Situation, TurnIntent
 from app.agent.llm.wire import Tool, ToolCall
 from app.agent.lookup import Option, ShopTools, fits, option_of, search_arguments
+from app.domain.taste import Vote
 from app.services.errors import ServiceError
 
+# Added to a dish only if the user has rated it, so nobody else's prompt changes.
+OPINION = {None: "", Vote.UP: ", liked by this user", Vote.DOWN: ", disliked by this user"}
 MAX_TOOL_CALLS = 6
 MAX_MENU_DISHES = 15
 
@@ -188,6 +191,7 @@ def describe_options(options: Iterable[Option]) -> str:
         f"{o.dish_id}: {o.dish}, ₹{o.price}, spice {o.spice_level}/5, {o.veg_type}, "
         f"{o.eta_minutes} min, rated {o.rating}, from {o.restaurant} ({o.cuisine}, "
         f"rated {o.place_rating}, {o.distance_km} km)"
+        f"{OPINION[o.your_vote]}"
         for o in options
     )
 

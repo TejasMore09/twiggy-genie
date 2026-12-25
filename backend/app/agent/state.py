@@ -22,12 +22,21 @@ class Waiting(StrEnum):
     CHOICE = "choice"
     # Give up the cart for a dish from another restaurant.
     NEW_CART = "new_cart"
+    # Give up the cart for the usual, or for the last order.
+    AGAIN = "again"
     # Take out dishes that the user must not have.
     REMOVE = "remove"
     # Cancel an order that was already placed.
     CANCEL = "cancel"
     # Nothing. Genie asked for something that a yes does not answer.
     ANSWER = "answer"
+
+
+class Again(StrEnum):
+    """What the user wants once more."""
+
+    USUAL = "usual"
+    LAST = "last"
 
 
 class Pending(BaseModel):
@@ -39,6 +48,7 @@ class Pending(BaseModel):
     is_second: bool = False
     order_id: str | None = None
     dish_ids: list[str] = []
+    again: Again | None = None
     quantity: int | None = None
     # The limit said with the request that this question is about.
     max_total: int | None = None

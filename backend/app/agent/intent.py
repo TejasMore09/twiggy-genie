@@ -22,7 +22,7 @@ from app.services.errors import describe_problems
 VAGUE = words(
     "anything best breakfast delicious dinner eat good great hungry less lunch more nice "
     "recommend snack special surprise tasty whatever yummy veg vegetarian jain light spicy mild "
-    "hot warm garam khana kuch else other another different new alag"
+    "hot warm garam khana kuch else other another different new alag usual"
 )
 # "Swap it" names no dish.
 POINTING = words("it that this them these those one dish order item")

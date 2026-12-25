@@ -5,6 +5,7 @@ from typing import Any
 
 from app.agent.lookup import Option
 from app.agent.policy import to_you
+from app.agent.state import Again
 from app.services.errors import ServiceError
 
 EMPTY_CART = "Your cart is empty. What would you like to eat?"
@@ -24,7 +25,13 @@ WELCOME = "You're welcome!"
 VEG_TYPE = {"veg": "vegetarian", "egg": "made with egg", "nonveg": "not vegetarian"}
 NO_INGREDIENTS = "The menu does not list the other ingredients."
 OLD_PREVIEW = "That preview is out of date, so nothing was ordered."
+OTHER_CART = "Your cart has dishes from another restaurant, and an order can only be from one."
 NO_OFFER_USED = "Your cart uses no offer."
+WHAT_ELSE = "What would you like instead?"
+NO_USUAL = (
+    "I don't see a usual that you can have right now. It takes two delivered orders with the "
+    "same dish. What would you like today?"
+)
 OFFER_OFF = "I took the offer off."
 STATUS = {
     "PLACED": "is placed, and the restaurant will accept it soon",
@@ -46,6 +53,16 @@ def dishes(lines: Iterable[Mapping[str, Any]]) -> str:
 
 def rupees(amount: int) -> str:
     return f"₹{amount:,}"
+
+
+def again(wish: Again, lines: Iterable[Mapping[str, Any]], place: str) -> str:
+    what = "Your usual" if wish is Again.USUAL else "The same as last time"
+    return f"{what}: {dishes(lines)} from {place}."
+
+
+def new_cart_for(wish: Again, place: str) -> str:
+    what = "your usual" if wish is Again.USUAL else "your last order"
+    return f"{OTHER_CART} Shall I start a new cart with {what} from {place}?"
 
 
 def cart(view: Mapping[str, Any]) -> str:
@@ -156,9 +173,7 @@ def problem(error: ServiceError) -> str:
         case "OFFER_NOT_FOUND":
             return "That offer is not from the restaurant in your cart, so I did not use it."
         case "CART_RESTAURANT_CONFLICT":
-            return (
-                "Your cart has dishes from another restaurant, and an order can only be from one."
-            )
+            return OTHER_CART
         case "RESTAURANT_CLOSED":
             return "That restaurant has just closed. Would you like something from another one?"
         case _:

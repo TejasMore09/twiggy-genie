@@ -12,9 +12,11 @@ from app.db.models import (
     CartItem,
     ChatMessage,
     ChatSession,
+    DishRating,
     Order,
     OrderConfirmation,
     OrderItem,
+    OrderRating,
     Profile,
     User,
 )
@@ -105,6 +107,8 @@ async def create_user_with_history(database: Database) -> UUID:
             quantity=1,
             unit_price_paise=34300,
         ),
+        OrderRating(order_id=placed.id, user_id=user_id, stars=4),
+        DishRating(order_id=placed.id, dish_id="D0001", user_id=user_id, liked=True),
         chat,
         ChatMessage(session_id=chat.id, user_id=user_id, role="user", content="hi"),
     ]

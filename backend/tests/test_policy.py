@@ -1,6 +1,6 @@
 """Ask, offer or act: the rules P1 to P8 of DESIGN.md section 9.2. No model is needed."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterable
 from typing import Any
 
 import pytest
@@ -23,6 +23,7 @@ from app.db.engine import Database
 from app.domain.menu_search import words
 from app.identity import acting_as
 from app.mcp_server.server import create_mcp_server
+from app.services.again import Usual
 from app.services.catalog import RestaurantMatch
 from evals.dataset import DISHES, INTENTS, RESTAURANTS, Row, allowed
 from evals.expected import Outcome, choices, expected
@@ -266,6 +267,7 @@ DISH = {
     "spice_level": 3,
     "price": 100,
     "rating": 4.0,
+    "your_vote": None,
     "eta_minutes": 30,
 }
 
@@ -323,6 +325,9 @@ class SmallCity:
     """One restaurant with a few dishes that are all too expensive."""
 
     async def find_restaurant(self, name: str) -> RestaurantMatch:
+        raise NotImplementedError
+
+    async def find_usual(self, avoid: Iterable[str]) -> Usual | None:
         raise NotImplementedError
 
     async def call(self, tool: str, **arguments: Any) -> dict[str, Any]:
@@ -682,6 +687,9 @@ class EndlessCity:
         self.searches: list[dict[str, Any]] = []
 
     async def find_restaurant(self, name: str) -> RestaurantMatch:
+        raise NotImplementedError
+
+    async def find_usual(self, avoid: Iterable[str]) -> Usual | None:
         raise NotImplementedError
 
     async def call(self, tool: str, **arguments: Any) -> dict[str, Any]:

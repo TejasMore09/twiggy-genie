@@ -842,6 +842,16 @@
           },
           "veg_type": {
             "$ref": "#/components/schemas/VegType"
+          },
+          "your_vote": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Vote"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -854,6 +864,7 @@
           "price",
           "prep_minutes",
           "rating",
+          "your_vote",
           "eta_minutes",
           "orderable",
           "blocked_reasons"
@@ -1020,6 +1031,17 @@
               }
             ],
             "title": "Travel Minutes"
+          },
+          "your_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Your Rating"
           }
         },
         "required": [
@@ -1034,6 +1056,7 @@
           "distance_km",
           "travel_minutes",
           "offer",
+          "your_rating",
           "eta_minutes",
           "matching_dish_count",
           "matching_dishes"
@@ -1094,6 +1117,16 @@
               }
             ]
           },
+          "usual": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Suggestion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "weather": {
             "anyOf": [
               {
@@ -1110,6 +1143,7 @@
           "greeting",
           "weather",
           "suggestion",
+          "usual",
           "chips",
           "cuisines",
           "offers"
@@ -1153,7 +1187,7 @@
             "type": "array"
           },
           "restaurant": {
-            "$ref": "#/components/schemas/RestaurantView"
+            "$ref": "#/components/schemas/RatedRestaurantView"
           },
           "warnings": {
             "items": {
@@ -1419,6 +1453,10 @@
             "title": "Can Cancel",
             "type": "boolean"
           },
+          "can_rate": {
+            "title": "Can Rate",
+            "type": "boolean"
+          },
           "cancel_before": {
             "format": "date-time",
             "title": "Cancel Before",
@@ -1486,6 +1524,16 @@
             "title": "Placed At",
             "type": "string"
           },
+          "rating": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RatingView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "restaurant": {
             "$ref": "#/components/schemas/OrderRestaurant"
           },
@@ -1533,6 +1581,8 @@
           "timeline",
           "can_cancel",
           "cancel_before",
+          "can_rate",
+          "rating",
           "simulation_speed",
           "simulation_note"
         ],
@@ -1702,6 +1752,179 @@
           "localities"
         ],
         "title": "ProfileOptions",
+        "type": "object"
+      },
+      "RatedRestaurantView": {
+        "properties": {
+          "city": {
+            "$ref": "#/components/schemas/City"
+          },
+          "cuisine": {
+            "title": "Cuisine",
+            "type": "string"
+          },
+          "distance_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Km"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_open": {
+            "title": "Is Open",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OfferView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "open_hours": {
+            "title": "Open Hours",
+            "type": "string"
+          },
+          "rating": {
+            "title": "Rating",
+            "type": "number"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "travel_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Travel Minutes"
+          },
+          "your_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Your Rating"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "city",
+          "cuisine",
+          "summary",
+          "rating",
+          "is_open",
+          "open_hours",
+          "distance_km",
+          "travel_minutes",
+          "offer",
+          "your_rating"
+        ],
+        "title": "RatedRestaurantView",
+        "type": "object"
+      },
+      "RatingInput": {
+        "additionalProperties": false,
+        "description": "Replaces the rating that was there. A dish that is left out has no vote.",
+        "properties": {
+          "dishes": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Vote"
+            },
+            "default": {},
+            "maxProperties": 50,
+            "title": "Dishes",
+            "type": "object"
+          },
+          "stars": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Stars",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stars"
+        ],
+        "title": "RatingInput",
+        "type": "object"
+      },
+      "RatingView": {
+        "properties": {
+          "dishes": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Vote"
+            },
+            "title": "Dishes",
+            "type": "object"
+          },
+          "stars": {
+            "title": "Stars",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stars",
+          "dishes"
+        ],
+        "title": "RatingView",
+        "type": "object"
+      },
+      "ReorderInput": {
+        "additionalProperties": false,
+        "properties": {
+          "replace_cart": {
+            "default": false,
+            "title": "Replace Cart",
+            "type": "boolean"
+          }
+        },
+        "title": "ReorderInput",
+        "type": "object"
+      },
+      "ReorderView": {
+        "properties": {
+          "cart": {
+            "$ref": "#/components/schemas/CartView"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedDish"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "cart",
+          "skipped"
+        ],
+        "title": "ReorderView",
         "type": "object"
       },
       "RestaurantView": {
@@ -1923,6 +2146,24 @@
         "title": "SignUpInput",
         "type": "object"
       },
+      "SkippedDish": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "reason"
+        ],
+        "title": "SkippedDish",
+        "type": "object"
+      },
       "Suggestion": {
         "description": "A message to Genie.",
         "properties": {
@@ -2071,6 +2312,14 @@
           "nonveg"
         ],
         "title": "VegType",
+        "type": "string"
+      },
+      "Vote": {
+        "enum": [
+          "up",
+          "down"
+        ],
+        "title": "Vote",
         "type": "string"
       },
       "WeatherView": {
@@ -2911,6 +3160,111 @@
           }
         },
         "summary": "Order Events",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/{order_id}/rating": {
+      "put": {
+        "operationId": "rate_order_api_orders__order_id__rating_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RatingInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rate Order",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/{order_id}/reorder": {
+      "post": {
+        "description": "Puts the dishes in the cart, with today's rules and prices. It orders nothing.",
+        "operationId": "reorder_api_orders__order_id__reorder_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReorderView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reorder",
         "tags": [
           "orders"
         ]

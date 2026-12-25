@@ -411,6 +411,43 @@ class OrderItem(Base):
     unit_price_paise: Mapped[int]
 
 
+class OrderRating(Base):
+    """The user's own opinion. The public rating comes from the dataset and never changes."""
+
+    __tablename__ = "order_ratings"
+    __table_args__ = (
+        # With the user in the key, a rating can only point at an order of the same user.
+        ForeignKeyConstraint(["order_id", "user_id"], ["orders.id", "orders.user_id"]),
+        UniqueConstraint("order_id", "user_id"),
+        CheckConstraint("stars BETWEEN 1 AND 5", name="stars_range"),
+    )
+
+    order_id: Mapped[str] = mapped_column(primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(index=True)
+    stars: Mapped[int] = mapped_column(SmallInteger)
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+
+class DishRating(Base):
+    """A thumb up or down for one dish of a rated order."""
+
+    __tablename__ = "dish_ratings"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["order_id", "user_id"], ["order_ratings.order_id", "order_ratings.user_id"]
+        ),
+        # Only a dish that was in this order.
+        ForeignKeyConstraint(
+            ["order_id", "dish_id"], ["order_items.order_id", "order_items.dish_id"]
+        ),
+    )
+
+    order_id: Mapped[str] = mapped_column(primary_key=True)
+    dish_id: Mapped[str] = mapped_column(primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(index=True)
+    liked: Mapped[bool]
+
+
 # --- Genie --------------------------------------------------------------------------------
 
 

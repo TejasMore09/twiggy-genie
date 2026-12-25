@@ -72,7 +72,7 @@ def chips(now: ChatState, cart: Mapping[str, Any], swaps: Collection[Swap]) -> l
             return []
         case Waiting.ORDER:
             return _changes(cart, swaps)
-        case Waiting.NEW_CART:
+        case Waiting.NEW_CART | Waiting.AGAIN:
             return _yes_or_no("Start a new cart", "Keep my cart")
         case Waiting.REMOVE:
             return _yes_or_no("Yes, take it out", "No")

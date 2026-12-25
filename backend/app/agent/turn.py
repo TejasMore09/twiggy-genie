@@ -12,7 +12,7 @@ from app.agent.intent import Line, Situation, TurnIntent
 from app.agent.llm.client import LlmTurn
 from app.agent.lookup import Option
 from app.agent.policy import Decision
-from app.agent.state import ChatState
+from app.agent.state import Again, ChatState
 from app.domain.vocabulary import PaymentMethod
 
 # In `shop` and in `chat`.
@@ -52,6 +52,7 @@ class Turn(TypedDict, total=False):
     decision: Decision
     choice: Option
     replace_cart: bool
+    again: Again
     # The offer to use in the preview, or "none" to take it off.
     offer_code: str
     # A "yes" that comes after the order was placed.

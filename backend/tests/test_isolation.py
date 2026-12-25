@@ -3,6 +3,7 @@
 The answer must always be "not found", never "forbidden", so that ids cannot be probed.
 """
 
+import asyncio
 import json
 import re
 from collections.abc import Awaitable, Callable
@@ -40,15 +41,22 @@ async def address_of_b(client: httpx2.AsyncClient, _: Database) -> str:
     return str((await add(client))["id"])
 
 
-async def order_of_b(client: httpx2.AsyncClient, database: Database) -> str:
+async def order_of_b(client: httpx2.AsyncClient, database: Database, sim_speed: int = 1) -> str:
     email = (await client.get("/api/me")).json()["email"]
     async with database.without_user() as session:
         user_id = (await session.scalars(select(User.id).where(User.email == email))).one()
     await change(database, user_id, DOSA)
     preview = await preview_order(database, user_id)
-    result = await place_order(database, user_id, preview.confirmation_id, sim_speed=1)
+    result = await place_order(database, user_id, preview.confirmation_id, sim_speed)
     assert result.order is not None
     return result.order.id
+
+
+async def delivered_order_of_b(client: httpx2.AsyncClient, database: Database) -> str:
+    """At this speed the 18 minutes take less than a tenth of a second."""
+    order_id = await order_of_b(client, database, sim_speed=30_000)
+    await asyncio.sleep(0.1)
+    return order_id
 
 
 async def cancelled_order_of_b(client: httpx2.AsyncClient, database: Database) -> str:
@@ -74,6 +82,13 @@ ROUTES: dict[str, tuple[Callable[[httpx2.AsyncClient, Database], Awaitable[str]]
     "GET /api/orders/{order_id}": (order_of_b, "ORDER_NOT_FOUND"),
     "GET /api/orders/{order_id}/events": (cancelled_order_of_b, "ORDER_NOT_FOUND"),
     "POST /api/orders/{order_id}/cancel": (order_of_b, "ORDER_NOT_FOUND"),
+    "PUT /api/orders/{order_id}/rating": (delivered_order_of_b, "ORDER_NOT_FOUND"),
+    "POST /api/orders/{order_id}/reorder": (order_of_b, "ORDER_NOT_FOUND"),
+}
+BODIES: dict[str, dict[str, Any]] = {
+    "PUT /api/addresses/{address_id}": OFFICE,
+    "PUT /api/orders/{order_id}/rating": {"stars": 5},
+    "POST /api/orders/{order_id}/reorder": {},
 }
 
 
@@ -114,7 +129,7 @@ async def test_another_users_id_is_not_found(
 
     method, path = route.split(" ")
     url = re.sub(r"{\w+}", their_id, path)
-    body = OFFICE if method == "PUT" else None
+    body = BODIES.get(route)
     reply = await client.request(method, url, json=body)
     assert (reply.status_code, reply.json()["code"]) == (404, code)
 

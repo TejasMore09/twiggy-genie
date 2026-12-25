@@ -3,6 +3,7 @@ use, called inside this process. It has no other way to change anything.
 """
 
 import json
+from collections.abc import Iterable
 from typing import Any
 from uuid import UUID
 
@@ -10,7 +11,8 @@ from mcp import Client
 from mcp.types import CallToolResult
 
 from app.db.engine import Database
-from app.services import catalog
+from app.services import again, catalog
+from app.services.again import Usual
 from app.services.catalog import RestaurantMatch
 from app.services.errors import ServiceError
 
@@ -41,6 +43,10 @@ class Shop:
     async def find_restaurant(self, name: str) -> RestaurantMatch:
         """Read-only, and not a tool, because the eight tools are fixed."""
         return await catalog.find_restaurant(self._database, self._user_id, name)
+
+    async def find_usual(self, avoid: Iterable[str]) -> Usual | None:
+        """Read-only as well. Its dishes go into the cart through the tool, like any other."""
+        return await again.find_usual(self._database, self._user_id, avoid)
 
 
 def _failure(result: Any) -> ToolFailedError:

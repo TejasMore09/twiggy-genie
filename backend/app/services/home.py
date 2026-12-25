@@ -9,6 +9,7 @@ from app.db.engine import Database
 from app.domain.day_part import DayPart, day_part
 from app.domain.vocabulary import City, Diet
 from app.domain.weather import Feel
+from app.services.again import find_usual
 from app.services.catalog import (
     BrowseInput,
     Listing,
@@ -61,6 +62,8 @@ class HomeView(BaseModel):
     # None if the weather service does not answer. Everything else works without it.
     weather: WeatherView | None
     suggestion: Suggestion | None
+    # What the user often orders, if it can be ordered now.
+    usual: Suggestion | None
     chips: list[Chip]
     cuisines: list[CuisineView]
     # The best rated open places with an offer, where the user can eat something.
@@ -204,12 +207,16 @@ async def get_home(
         for listing in listings
         if listing.restaurant.offer
     }
+    usual = await find_usual(database, user_id)
     best = sorted(with_offer.values(), key=lambda place: (-place.rating, place.id))[:MAX_OFFERS]
     return HomeView(
         day_part=part,
         greeting=GREETINGS[part],
         weather=WeatherView(text=outside.text(city)) if outside else None,
         suggestion=_suggest(listings, part, outside.feel if outside else None),
+        usual=Suggestion(label=f"Your usual from {usual.restaurant}", message="My usual")
+        if usual
+        else None,
         chips=chips,
         cuisines=cuisines,
         offers=[RestaurantView(**restaurant_fields(place, menu.profile)) for place in best],

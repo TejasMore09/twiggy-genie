@@ -110,6 +110,7 @@ async def check_tracking(
         tracked = (await http.get(url)).json()
         live, delay, cancelled = await _follow_and_cancel(http, web, url, order_id)
         history = (await http.get(f"{api}/api/orders")).json()
+        again = await check_again(http, url)
     finally:
         del http.headers["Authorization"]
     seen = [tracked.get("status"), cancelled.get("status")]
@@ -119,7 +120,21 @@ async def check_tracking(
     # The website passes the stream on. If something on the way collected it, it would come late.
     is_live = live[:1] == seen[:1] and live[-1:] == ["CANCELLED"] and delay < 3
     detail = f"{live}, {delay:.1f} s after cancelling"
-    return report("Live tracking through the web app", is_live, detail) and passed
+    return report("Live tracking through the web app", is_live, detail) and passed and again
+
+
+async def check_again(http: httpx2.AsyncClient, url: str) -> bool:
+    """The dishes of the cancelled order come back, and an order that never arrived cannot be
+    rated. Nobody waits here for a delivery, so saving a rating is left to the tests."""
+    refused = await http.put(f"{url}/rating", json={"stars": 5})
+    reply = await http.post(f"{url}/reorder", json={})
+    added = [
+        (line["dish_id"], line["quantity"])
+        for line in reply.json().get("cart", {}).get("items", [])
+    ]
+    code = refused.json().get("code")
+    passed = code == "CANNOT_RATE" and added == [("D2114", 2)]
+    return report("Order again, and no early rating", passed, f"{code}, in the cart: {added}")
 
 
 async def _follow_and_cancel(

@@ -15,6 +15,8 @@ from app.domain.guardrails import main_reasons
 from app.domain.menu_search import base_name, words
 from app.domain.profile_words import parse_allergens
 from app.domain.similar_dishes import similar_to
+from app.domain.taste import Vote, vote_rank
+from app.services.again import Usual
 from app.services.catalog import RestaurantMatch
 
 SPICY = 3
@@ -32,6 +34,8 @@ class ShopTools(Protocol):
     async def call(self, tool: str, **arguments: Any) -> dict[str, Any]: ...
 
     async def find_restaurant(self, name: str) -> RestaurantMatch: ...
+
+    async def find_usual(self, avoid: Iterable[str]) -> Usual | None: ...
 
 
 @dataclass(frozen=True)
@@ -51,6 +55,8 @@ class Option:
     rating: float = 0
     place_rating: float = 0
     distance_km: float | None = None
+    # The user's own opinion.
+    your_vote: Vote | None = None
 
     def __str__(self) -> str:
         return f"{self.dish} from {self.restaurant} (₹{self.price})"
@@ -218,9 +224,10 @@ class _Lookup:
         )
         wanted = words(query or "")
 
-        def rank(option: Option) -> tuple[int, int]:
+        def rank(option: Option) -> tuple[int, int, int]:
             # "masala dosa" means Masala Dosa before Mysore Masala Dosa.
-            return len(words(base_name(option.dish)) - wanted), option.price
+            other_words = len(words(base_name(option.dish)) - wanted)
+            return other_words, vote_rank(option.your_vote), option.price
 
         return sorted(options, key=rank), reasons
 
@@ -411,4 +418,5 @@ def option_of(dish: Mapping[str, Any], restaurant: Mapping[str, Any]) -> Option:
         rating=dish["rating"],
         place_rating=restaurant["rating"],
         distance_km=restaurant["distance_km"],
+        your_vote=dish["your_vote"],
     )

@@ -297,6 +297,16 @@
             "rating": {
               "type": "number"
             },
+            "your_vote": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Vote"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "eta_minutes": {
               "anyOf": [
                 {
@@ -327,6 +337,7 @@
             "price",
             "prep_minutes",
             "rating",
+            "your_vote",
             "eta_minutes",
             "orderable",
             "blocked_reasons"
@@ -390,6 +401,16 @@
                 }
               ]
             },
+            "your_rating": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "eta_minutes": {
               "anyOf": [
                 {
@@ -422,6 +443,7 @@
             "distance_km",
             "travel_minutes",
             "offer",
+            "your_rating",
             "eta_minutes",
             "matching_dish_count",
             "matching_dishes"
@@ -475,6 +497,14 @@
             "nonveg"
           ],
           "title": "VegType",
+          "type": "string"
+        },
+        "Vote": {
+          "enum": [
+            "up",
+            "down"
+          ],
+          "title": "Vote",
           "type": "string"
         }
       },
@@ -682,6 +712,16 @@
             "rating": {
               "type": "number"
             },
+            "your_vote": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Vote"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "eta_minutes": {
               "anyOf": [
                 {
@@ -712,6 +752,7 @@
             "price",
             "prep_minutes",
             "rating",
+            "your_vote",
             "eta_minutes",
             "orderable",
             "blocked_reasons"
@@ -757,7 +798,7 @@
           "title": "OfferView",
           "type": "object"
         },
-        "RestaurantView": {
+        "RatedRestaurantView": {
           "properties": {
             "id": {
               "type": "string"
@@ -812,6 +853,16 @@
                   "type": "null"
                 }
               ]
+            },
+            "your_rating": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
@@ -825,9 +876,10 @@
             "open_hours",
             "distance_km",
             "travel_minutes",
-            "offer"
+            "offer",
+            "your_rating"
           ],
-          "title": "RestaurantView",
+          "title": "RatedRestaurantView",
           "type": "object"
         },
         "VegType": {
@@ -839,11 +891,19 @@
           ],
           "title": "VegType",
           "type": "string"
+        },
+        "Vote": {
+          "enum": [
+            "up",
+            "down"
+          ],
+          "title": "Vote",
+          "type": "string"
         }
       },
       "properties": {
         "restaurant": {
-          "$ref": "#/$defs/RestaurantView"
+          "$ref": "#/$defs/RatedRestaurantView"
         },
         "dishes": {
           "items": {
@@ -2359,6 +2419,19 @@
               "format": "date-time",
               "type": "string"
             },
+            "can_rate": {
+              "type": "boolean"
+            },
+            "rating": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/RatingView"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "simulation_speed": {
               "type": "integer"
             },
@@ -2383,6 +2456,8 @@
             "timeline",
             "can_cancel",
             "cancel_before",
+            "can_rate",
+            "rating",
             "simulation_speed",
             "simulation_note"
           ],
@@ -2397,6 +2472,25 @@
           ],
           "title": "PaymentMethod",
           "type": "string"
+        },
+        "RatingView": {
+          "properties": {
+            "stars": {
+              "type": "integer"
+            },
+            "dishes": {
+              "additionalProperties": {
+                "$ref": "#/$defs/Vote"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "stars",
+            "dishes"
+          ],
+          "title": "RatingView",
+          "type": "object"
         },
         "TimelineStep": {
           "properties": {
@@ -2414,6 +2508,14 @@
           ],
           "title": "TimelineStep",
           "type": "object"
+        },
+        "Vote": {
+          "enum": [
+            "up",
+            "down"
+          ],
+          "title": "Vote",
+          "type": "string"
         }
       },
       "properties": {
@@ -2636,6 +2738,25 @@
           "title": "PaymentMethod",
           "type": "string"
         },
+        "RatingView": {
+          "properties": {
+            "stars": {
+              "type": "integer"
+            },
+            "dishes": {
+              "additionalProperties": {
+                "$ref": "#/$defs/Vote"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "stars",
+            "dishes"
+          ],
+          "title": "RatingView",
+          "type": "object"
+        },
         "TimelineStep": {
           "properties": {
             "status": {
@@ -2652,6 +2773,14 @@
           ],
           "title": "TimelineStep",
           "type": "object"
+        },
+        "Vote": {
+          "enum": [
+            "up",
+            "down"
+          ],
+          "title": "Vote",
+          "type": "string"
         }
       },
       "properties": {
@@ -2733,6 +2862,19 @@
           "format": "date-time",
           "type": "string"
         },
+        "can_rate": {
+          "type": "boolean"
+        },
+        "rating": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RatingView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "simulation_speed": {
           "type": "integer"
         },
@@ -2757,6 +2899,8 @@
         "timeline",
         "can_cancel",
         "cancel_before",
+        "can_rate",
+        "rating",
         "simulation_speed",
         "simulation_note"
       ],
@@ -2891,6 +3035,25 @@
           "title": "PaymentMethod",
           "type": "string"
         },
+        "RatingView": {
+          "properties": {
+            "stars": {
+              "type": "integer"
+            },
+            "dishes": {
+              "additionalProperties": {
+                "$ref": "#/$defs/Vote"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "stars",
+            "dishes"
+          ],
+          "title": "RatingView",
+          "type": "object"
+        },
         "TimelineStep": {
           "properties": {
             "status": {
@@ -2907,6 +3070,14 @@
           ],
           "title": "TimelineStep",
           "type": "object"
+        },
+        "Vote": {
+          "enum": [
+            "up",
+            "down"
+          ],
+          "title": "Vote",
+          "type": "string"
         }
       },
       "properties": {
@@ -2988,6 +3159,19 @@
           "format": "date-time",
           "type": "string"
         },
+        "can_rate": {
+          "type": "boolean"
+        },
+        "rating": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RatingView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "simulation_speed": {
           "type": "integer"
         },
@@ -3012,6 +3196,8 @@
         "timeline",
         "can_cancel",
         "cancel_before",
+        "can_rate",
+        "rating",
         "simulation_speed",
         "simulation_note"
       ],

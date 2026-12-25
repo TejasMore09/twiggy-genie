@@ -7,22 +7,30 @@ The status is never stored. It is calculated from the time the order was placed,
 import asyncio
 from collections.abc import AsyncGenerator, Iterable, Sequence
 from datetime import datetime
+from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel
-from sqlalchemy import select, tuple_
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import delete, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.engine import Database
-from app.db.models import Order, OrderItem, Restaurant
+from app.db.models import DishRating, Order, OrderItem, OrderRating, Restaurant
 from app.domain.lifecycle import Lifecycle, OrderStatus, simulation_note
 from app.domain.places import LOCALITIES
+from app.domain.taste import Vote
 from app.domain.vocabulary import City, PaymentMethod
 from app.services import order_signal
 from app.services.cart import DeliveryAddress
 from app.services.catalog import distance_to
 from app.services.clock import utc_now
-from app.services.errors import CannotCancelError, OrderNotFoundError
+from app.services.errors import (
+    CannotCancelError,
+    CannotRateError,
+    InvalidArgumentError,
+    OrderNotFoundError,
+)
+from app.services.ratings import RatingView, ratings_of
 
 PAYMENT_NOTE = "Demo: no real payment is taken."
 # The id only decides between two orders of the same moment.
@@ -73,8 +81,20 @@ class OrderView(BaseModel):
     timeline: list[TimelineStep]
     can_cancel: bool
     cancel_before: datetime
+    # Once it is delivered. The rating can be changed later.
+    can_rate: bool
+    rating: RatingView | None
     simulation_speed: int
     simulation_note: str
+
+
+class RatingInput(BaseModel):
+    """Replaces the rating that was there. A dish that is left out has no vote."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    stars: Annotated[int, Field(ge=1, le=5)]
+    dishes: Annotated[dict[str, Vote], Field(max_length=50)] = {}
 
 
 class OrderPage(BaseModel):
@@ -96,14 +116,19 @@ def lifecycle_of(order: Order) -> Lifecycle:
 
 
 def _to_view(
-    order: Order, items: Iterable[OrderItem], restaurant: Restaurant, now: datetime
+    order: Order,
+    items: Iterable[OrderItem],
+    restaurant: Restaurant,
+    rating: RatingView | None,
+    now: datetime,
 ) -> OrderView:
     lifecycle = lifecycle_of(order)
+    status = lifecycle.status(now)
     address = DeliveryAddress(**order.address_snapshot)
     home = LOCALITIES.get(City(address.city), {}).get(address.locality)
     return OrderView(
         id=order.id,
-        status=lifecycle.status(now),
+        status=status,
         restaurant=OrderRestaurant(
             id=restaurant.id,
             name=restaurant.name,
@@ -133,13 +158,15 @@ def _to_view(
         timeline=[TimelineStep(status=step.status, at=step.at) for step in lifecycle.timeline],
         can_cancel=lifecycle.can_cancel(now),
         cancel_before=lifecycle.cancel_before,
+        can_rate=status is OrderStatus.DELIVERED,
+        rating=rating,
         simulation_speed=order.sim_speed,
         simulation_note=simulation_note(order.sim_speed),
     )
 
 
 async def _views(session: AsyncSession, orders: Sequence[Order], now: datetime) -> list[OrderView]:
-    """Two queries, however many orders there are."""
+    """A few queries, however many orders there are."""
     items: dict[str, list[OrderItem]] = {order.id: [] for order in orders}
     for item in await session.scalars(
         select(OrderItem).where(OrderItem.order_id.in_(items)).order_by(OrderItem.id)
@@ -147,8 +174,13 @@ async def _views(session: AsyncSession, orders: Sequence[Order], now: datetime) 
         items[item.order_id].append(item)
     places = select(Restaurant).where(Restaurant.id.in_({order.restaurant_id for order in orders}))
     restaurants = {row.id: row for row in await session.scalars(places)}
+    # All of them belong to one user.
+    ratings = await ratings_of(session, orders[0].user_id, items) if orders else {}
     return [
-        _to_view(order, items[order.id], restaurants[order.restaurant_id], now) for order in orders
+        _to_view(
+            order, items[order.id], restaurants[order.restaurant_id], ratings.get(order.id), now
+        )
+        for order in orders
     ]
 
 
@@ -188,11 +220,11 @@ async def follow_order(
         while True:
             changed.clear()
             async with database.for_user(user_id) as session:
-                order, items, restaurant = await _load(session, user_id, order_id)
+                order, items, restaurant, rating = await _load(session, user_id, order_id)
             shown = None
             while not changed.is_set():
                 now = utc_now()
-                view = _to_view(order, items, restaurant, now)
+                view = _to_view(order, items, restaurant, rating, now)
                 # The timer may wake up a moment too early, and then nothing is new.
                 if view.status is not shown:
                     shown = view.status
@@ -209,7 +241,7 @@ async def follow_order(
 
 async def _load(
     session: AsyncSession, user_id: UUID, order_id: str
-) -> tuple[Order, Sequence[OrderItem], Restaurant]:
+) -> tuple[Order, Sequence[OrderItem], Restaurant, RatingView | None]:
     order = await session.scalar(
         select(Order).where(Order.user_id == user_id, Order.id == order_id)
     )
@@ -218,7 +250,8 @@ async def _load(
     lines = select(OrderItem).where(OrderItem.order_id == order_id).order_by(OrderItem.id)
     items = (await session.scalars(lines)).all()
     restaurant = await session.get_one(Restaurant, order.restaurant_id)
-    return order, items, restaurant
+    ratings = await ratings_of(session, user_id, [order_id])
+    return order, items, restaurant, ratings.get(order_id)
 
 
 async def list_orders(
@@ -267,3 +300,38 @@ async def cancel_order(database: Database, user_id: UUID, order_id: str) -> Orde
     # After the transaction, because whoever hears this reads the order again.
     order_signal.tell(order_id)
     return view
+
+
+async def rate_order(
+    database: Database, user_id: UUID, order_id: str, data: RatingInput
+) -> OrderView:
+    """Saves the rating, or changes it. Only for an order that has arrived."""
+    async with database.for_user(user_id) as session:
+        # The lock lets two ratings of one order wait for each other.
+        order = await session.scalar(
+            select(Order).where(Order.id == order_id, Order.user_id == user_id).with_for_update()
+        )
+        if order is None:
+            raise _not_found()
+        now = utc_now()
+        if lifecycle_of(order).status(now) is not OrderStatus.DELIVERED:
+            raise CannotRateError("Only an order that was delivered can be rated.")
+        ordered = await session.scalars(
+            select(OrderItem.dish_id).where(OrderItem.order_id == order_id)
+        )
+        if not data.dishes.keys() <= set(ordered):
+            raise InvalidArgumentError("dishes: Only dishes of this order can be rated.")
+
+        rating = await session.get(OrderRating, order_id)
+        if rating is None:
+            session.add(OrderRating(order_id=order_id, user_id=user_id, stars=data.stars))
+        else:
+            rating.stars = data.stars
+        await session.flush()
+        await session.execute(delete(DishRating).where(DishRating.order_id == order_id))
+        session.add_all(
+            DishRating(order_id=order_id, dish_id=dish_id, user_id=user_id, liked=vote is Vote.UP)
+            for dish_id, vote in data.dishes.items()
+        )
+        await session.flush()
+        return await order_view(session, order, now)

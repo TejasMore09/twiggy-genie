@@ -123,6 +123,10 @@ class CannotCancelError(ServiceError):
     code = "CANNOT_CANCEL"
 
 
+class CannotRateError(ServiceError):
+    code = "CANNOT_RATE"
+
+
 class EmailTakenError(ServiceError):
     code = "EMAIL_TAKEN"
 

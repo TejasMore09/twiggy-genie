@@ -26,6 +26,8 @@ The project has three parts that share one set of rules:
 
 **Hinglish.** Genie understands Hindi in both scripts, such as "teen sau ke andar kuch teekha, mungfali nahi" or "हाँ, कर दो", and answers in English.
 
+**Ratings and "my usual".** You can rate an order once it has arrived. Your rating is shown next to the public one, and dishes you liked come first among equally good matches. It never hides a dish and never loosens a food rule. After two orders of the same dish, "my usual" puts it in the cart, and "same again" repeats your last order. Genie still asks before it orders.
+
 **Weather.** Home suggests a dish for the time of day and the weather. The weather comes from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Only the coordinates of the city centre are sent, never your address. Without it, Home works the same way with the time of day alone.
 
 The payment, the delivery, the offers and the restaurants are simulated. The API runs on a free server that sleeps, so the first request can take about a minute.

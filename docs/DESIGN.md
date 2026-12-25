@@ -37,7 +37,8 @@ Facts marked **[verified]** were checked against the dataset or the vendor's cur
 | M5 | Allergen, diet, ₹2,000 and injection rules in code | `domain/guardrails.py`, `domain/checkout.py`, `domain/menu_data.py` | `test_guardrails.py`: all 3,000 dishes × every diet × all 256 sets of allergens, with the expected answers taken straight from the provided file; "hostile LLM" test (§6.5); live evals |
 | M6 | At least 25 intents end to end with metrics | `evals/` | Runs all 40 against the deployed URL; report committed and copied to the README |
 | G1 | Streaming and tool trace | SSE events (§10), web trace panel | SSE schema test; Playwright smoke test |
-| G2 | Preference memory from past orders | `memory` query over orders | Test: 3 seeded orders lead to the right "usual"; a stale usual that breaks a new allergen is not offered |
+| G2 | Preference memory from past orders | `domain/usual.py`, `services/again.py` | `test_usual.py`, `test_again.py`, `test_genie_again.py`: three orders lead to the right "usual"; one that breaks a new allergen, or from a closed restaurant, is not offered |
+| Bonus | Own ratings, reorder, personal ranking | `domain/taste.py`, `services/ratings.py`, migration 0006 | `test_ratings.py`: a better match stays before a liked dish, no food rule is loosened, and without ratings nothing moves |
 | G3 | Live order tracking in the chat and on the order page | `orders/events` SSE | `test_order_events.py`: every step at its time, a cancellation at once. `check_live.py` cancels an order while its page is open |
 | Bonus | Hinglish | Interpreter prompt, and word lists for yes, no, thanks, allergens, prices and numbers | 8 Hinglish conversations in `evals/extra.py`; `test_hindi.py`, `test_approval.py` and `test_intent.py` with more than 100 Hindi sentences |
 | Bonus | Voice | Groq Whisper (speech to text) and Orpheus (text to speech), §9.7 | Manual check in Chrome and on a phone |
@@ -469,6 +470,7 @@ stateDiagram-v2
   shop --> preview: cart changed
   policy --> offer: nothing safe or available
   take --> preview: cart changed
+  again --> preview: cart changed
   edit --> preview
   edit --> offer: no suitable swap
   preview --> respond
@@ -491,6 +493,7 @@ stateDiagram-v2
 | `policy` | No | Ask or act (§9.2) |
 | `shop` | **1 to 3 calls** | The model picks one of the dishes that fit, with `search_restaurants`, `get_menu` and `add_to_cart`. Six tool calls at most. If it picks none, or no model answers, the best match is taken |
 | `take` | No | Adds a dish that Genie had offered |
+| `again` | No | "My usual" and "same again" (§9.6): puts the dishes of old orders in the cart |
 | `edit` | No | Applies quantity, remove or swap through `add_to_cart` |
 | `preview`, `confirm`, `order_ops` | No | Call the tool and render a card |
 | `about` | No | "What is in it?" gets what the menu says: diet mark, spice level, allergens, and that the menu lists no ingredients. No model writes this, because a wrong word about an allergen can hurt someone |
@@ -608,7 +611,12 @@ Free-tier limits, read from the project's own AI Studio and Groq consoles on 23 
 
 ### 9.6 Preference memory (G2)
 
-A query over the user's delivered orders gives the most frequent restaurant and dishes. It appears as a starter chip ("Your usual from …?") and answers "my usual". It is checked against today's profile and open status before it is offered. There is no separate memory table and no embeddings.
+A query over the user's delivered orders gives the most frequent restaurant and dishes. It appears on Home ("Your usual from …") and answers "my usual". It is checked against today's profile and open status before it is offered. There is no separate memory table and no embeddings.
+
+- **What counts.** The latest 50 orders that were delivered. A dish ordered once is no habit, so it takes two. The restaurant is the one with the dish ordered most often, and dishes that came with it at least every second time belong to the usual. A liked dish counts once more. A disliked dish, or a restaurant with an average of 2 stars or less, is left out.
+- **"Same again"** ("repeat my last order", "wahi phir se") repeats the latest order. A dish that breaks a food rule today is left out, and Genie says why.
+- **No model takes part.** Both wishes are matched against a list of words. "My usual, but less spicy" says more than that, so it is read like any other message.
+- Genie only fills the cart. The preview and the "yes" follow as always, and a cart from another restaurant is given up only after a yes.
 
 ### 9.7 Voice (bonus)
 
@@ -878,7 +886,7 @@ Times are IST and are elapsed time, including tests, your commit and the deploy.
 | | 21. Account: addresses, phone, payment label, tokens and connect guide, delete account (migration 0004) | 2 h | Nothing is left after deleting. Built on 24 Dec |
 | **Sat 26** | 22. Offers and checkout page (migration 0005) | 2.5 h | A changed offer always gives `CART_CHANGED`. Built on 25 Dec |
 | | 23. Weather and Hinglish | 1 h | Works when the weather service is down. Built on 25 Dec |
-| | 24. Ratings, reorder, "your usual", ranking (migration 0006) | 2 h | Eval results unchanged for new users |
+| | 24. Ratings, reorder, "your usual", ranking (migration 0006) | 2 h | A new user gets the same answers as before: 1,728 searches and menus compared with the version before. Built on 25 Dec |
 | | 25. Voice in and out | 1.5 h | Works in Chrome and on a phone |
 | | 26. Drafts: README, `ARCHITECTURE.md`, AI usage log, test logins | 1 h | Setup works from a clean clone |
 | | 27. Group orders (migration 0007) | 3 h | All isolation tests of §16.5 pass |
@@ -1018,7 +1026,7 @@ New fields are marked **+**. All other fields are live today or already specifie
 
 | Part | States | API and fields |
 |---|---|---|
-| Greeting and suggestion | Morning, lunch, snack, dinner, late night; with weather; without weather when it cannot be fetched; festive | `GET /api/home` → `greeting`, `day_part`, `weather` {`text`, `source`, `source_url`} or null, `suggestion` (`Suggestion` or null). The theme is in the web app (§16.7) |
+| Greeting and suggestion | Morning, lunch, snack, dinner, late night; with weather; without weather when it cannot be fetched; festive | `GET /api/home` → `greeting`, `day_part`, `weather` {`text`, `source`, `source_url`} or null, `suggestion` and `usual` (`Suggestion` or null). The theme is in the web app (§16.7) |
 | Genie input | Empty, typing, recording, transcribing, sending, too long, chat limit reached, microphone refused, voice limit reached | `POST /api/chat`; `POST /api/voice/transcribe` |
 | Quick chips | Loading; only chips that have a result for this user; three fixed ideas if the page cannot load them | `chips[]` (§15.4) |
 | Cuisine rail | Loading; only cuisines with an open restaurant in the user's city | `cuisines[]` {`label`, `filters`, `restaurant_count`} |
@@ -1092,7 +1100,7 @@ Checkout is a second view of the same chat session. It sends the same two action
 | List | None yet, active order on top, delivered, cancelled, load more | `GET /api/orders?before=&limit=` → `orders[]`, `next_before` |
 | One order `/orders/[id]` | The five steps with times, cancel countdown, cancel no longer possible, cancelled, delivered, reconnecting, not found | `GET /api/orders/{id}`, `/events`, `POST /cancel` → `Order` |
 | Rate | 1 to 5 stars, optional thumb per dish, saved, changed later | `PUT /api/orders/{id}/rating` |
-| Reorder | All items added, some left out with the reason, restaurant closed, cart has another restaurant | `POST /api/orders/{id}/reorder` → `Cart`, `skipped[]` {`name`, `reason`} |
+| Reorder | All items added, some left out with the reason, restaurant closed, cart has another restaurant | `POST /api/orders/{id}/reorder` {`replace_cart`} → `cart`, `skipped[]` {`name`, `reason`} |
 
 #### Account `/account`
 
@@ -1179,8 +1187,12 @@ Status: **approved** (23 Dec 2026).
 - One rating per order: 1 to 5 stars, and an optional thumb per dish. Only a **delivered** order can be rated, and the rating can be changed.
 - The dataset's rating stays the public one. The user's own rating is shown next to it as "You: 4 of 5" and is never mixed in.
 - Ranking: within equally good matches, liked dishes and well-rated restaurants come first and disliked dishes last. This applies only to `sort=relevance`. Ratings never hide a dish and never loosen a food rule.
+- For a dish, the vote on the newest order counts. For a restaurant, the average of the user's own stars counts: 4 or more is good, 2 or less is bad.
+- The model that picks a dish sees "liked by this user" next to a rated one, and nothing for all others.
 - "Your usual" (§9.6) counts delivered orders, skips anything the user disliked, and prefers what they liked.
 - A new user has no ratings, so evals and test tokens see exactly the order they see today.
+- **Reorder** puts the dishes of an old order in the cart, each in its old quantity, and orders nothing. Pressing it twice changes nothing more. If no dish is allowed today, the cart stays as it is.
+- New error: `CANNOT_RATE`, for an order that was not delivered.
 
 ### 16.4 Account
 
@@ -1282,7 +1294,7 @@ The guide shows the address of the API itself, because assistants cannot connect
 | 0003 | 6 | `order_confirmations` and `orders`: `subtotal_paise`, `discount_paise`, `payment_method`. Check: total = subtotal − discount |
 | 0004 | 21 | Table `addresses`, filled from the profiles. `profiles`: `phone`, `payment_preference`, `address_id`. `llm_calls.user_id` may be empty. Function `delete_my_account()` |
 | 0005 | 22 | Table `offers`. `offer_code` in `carts`, `order_confirmations` and `orders`, with foreign keys. Check: no discount without an offer |
-| 0006 | 24 | Tables `order_ratings` and `dish_ratings` |
+| 0006 | 24 | Tables `order_ratings` and `dish_ratings`. `delete_my_account()` deletes their rows too |
 | 0007 | 27 | Tables `group_orders`, `group_members`, `group_items`. Functions `is_group_member()` and `join_group()` |
 
 0003 comes first on purpose. Orders then have the right shape from the first one, and offers only have to fill in a discount that until then is 0.
@@ -1303,6 +1315,6 @@ The guide shows the address of the API itself, because assistants cannot connect
 |---|---|
 | D2, §5.2 | The offer in the total and in the hash (done) |
 | §1 | Rows for offers, ratings, group orders, weather and the theme |
-| §9.6 | "Your usual" also uses ratings |
+| §9.6 | "Your usual" also uses ratings (done) |
 | §12.4 | Playwright and axe join the web job in CI |
 | §14 | Group orders and weather are no longer on the "will not build" list (already changed) |
