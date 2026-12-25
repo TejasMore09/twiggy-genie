@@ -36,6 +36,7 @@ export type ProfileOptions = Schemas["ProfileOptions"];
 export type SearchResult = Schemas["SearchResult"];
 export type SignUpInput = Schemas["SignUpInput"];
 export type Sort = Schemas["BrowseSort"];
+export type Transcript = Schemas["Transcript"];
 export type Vote = Schemas["Vote"];
 export type VegType = Schemas["VegType"];
 
@@ -66,6 +67,15 @@ export async function request<T = void>(method: Method, path: string, body?: unk
   return reply as T;
 }
 
+/** For Genie's voice. */
+export async function requestSound(
+  path: string,
+  body: unknown,
+  signal: AbortSignal,
+): Promise<ArrayBuffer> {
+  return (await send("POST", path, body, signal)).arrayBuffer();
+}
+
 /** For the chat and for tracking: the answer arrives piece by piece. See lib/sse.ts. */
 export async function openStream(
   path: string,
@@ -90,10 +100,13 @@ async function send(
       method,
       cache: "no-store",
       signal,
-      ...(body !== undefined && {
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      }),
+      // A recording names its own format.
+      ...(body instanceof Blob
+        ? { headers: { "Content-Type": body.type }, body }
+        : body !== undefined && {
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          }),
     });
   } catch {
     throw new ApiError("OFFLINE", "We can't reach Twiggy. Check your connection and try again.");

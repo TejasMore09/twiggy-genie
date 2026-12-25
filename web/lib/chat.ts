@@ -109,6 +109,8 @@ export type Turn = {
   /** `waiting`: sent, and nothing has come back. `lost`: the connection broke, but Genie goes on. */
   status: "waiting" | "answering" | "lost" | "done" | "failed";
   problem: string | null;
+  /** The user spoke this message, so Genie reads the answer out. */
+  byVoice: boolean;
 };
 
 export type Chat = {
@@ -125,9 +127,9 @@ export function saidBy(input: ChatInput): string {
   return input.action === "confirm" ? "Confirm" : "Show my order";
 }
 
-export function newTurn(id: string, input: ChatInput): Turn {
+export function newTurn(id: string, input: ChatInput, byVoice = false): Turn {
   const said = saidBy(input);
-  return { id, said, input, text: "", events: [], status: "waiting", problem: null };
+  return { id, said, input, byVoice, text: "", events: [], status: "waiting", problem: null };
 }
 
 export function readEvent({ event, data }: SseEvent): ChatEvent {

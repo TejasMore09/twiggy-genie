@@ -60,6 +60,35 @@ function chatAfter(turn: TurnName, sees: string, more: Partial<Screen> = {}): Sc
   };
 }
 
+/** A microphone that hums, so these tests need no special browser. */
+const withMicrophone = (page: Page) =>
+  page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const context = new AudioContext();
+      const hum = context.createOscillator();
+      const microphone = context.createMediaStreamDestination();
+      hum.connect(microphone);
+      hum.start();
+      await context.resume();
+      // Otherwise the browser may throw it away while it still hums.
+      Object.assign(window, { hum: [context, hum, microphone] });
+      return microphone.stream;
+    };
+  });
+
+async function speak(page: Page) {
+  await page.getByRole("button", { name: "Speak your message" }).click();
+  await expect(page.getByText(/^0:0[1-9] \/ 1:00$/)).toBeVisible();
+}
+
+async function dictate(page: Page) {
+  await speak(page);
+  await page.getByRole("button", { name: "Finish speaking" }).click();
+  await expect(page.getByText("Check the text, then send it.")).toBeVisible();
+}
+
+const HEARD = { "POST /api/voice/transcribe": { body: { text: "Masala dosa under 300" } } };
+
 const saved = (turn: TurnName) => (savedUntil(turn) as { body: object }).body;
 
 const SCREENS: Screen[] = [
@@ -448,6 +477,32 @@ const SCREENS: Screen[] = [
     open: async (page) => {
       await page.getByRole("button", { name: "Order again" }).click();
       await expect(page.getByRole("link", { name: "Go to checkout" })).toBeVisible();
+    },
+  },
+  { name: "chat, speaking", path: "/", signedIn: true, before: withMicrophone, open: speak },
+  {
+    name: "chat, spoken text",
+    path: "/",
+    signedIn: true,
+    api: HEARD,
+    before: withMicrophone,
+    open: dictate,
+  },
+  {
+    name: "chat, answer to read out",
+    path: "/",
+    signedIn: true,
+    api: {
+      ...HEARD,
+      "GET /api/cart": { body: CART },
+      "POST /api/chat": () => answer("preview"),
+      "POST /api/voice/speak": problem(503, "VOICE_UNAVAILABLE", "Not now."),
+    },
+    before: withMicrophone,
+    open: async (page) => {
+      await dictate(page);
+      await page.getByRole("button", { name: "Send" }).click();
+      await expect(page.getByText("Genie can’t read aloud right now.")).toBeVisible();
     },
   },
   chatAfter("placed", "How was your order?", {

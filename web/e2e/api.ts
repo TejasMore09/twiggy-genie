@@ -373,7 +373,8 @@ export async function playApi(page: Page, changes: Record<string, Handler> = {})
   await page.route("**/api/**", async (route) => {
     const request = route.request();
     const name = `${request.method()} ${new URL(request.url()).pathname}`;
-    calls.push({ name, body: request.postDataJSON() });
+    const isSound = request.headers()["content-type"]?.startsWith("audio/");
+    calls.push({ name, body: isSound ? request.postDataBuffer() : request.postDataJSON() });
     // The stream of an order stays open, and nothing happens to the order.
     if (!handlers[name] && name.endsWith("/events")) return;
     const handler = handlers[name] ?? problem(404, "NOT_FOUND", `The test does not play ${name}`);
@@ -383,7 +384,7 @@ export async function playApi(page: Page, changes: Record<string, Handler> = {})
       .fulfill({
         status: reply.status ?? 200,
         headers: reply.headers,
-        ...(typeof reply.body === "string"
+        ...(typeof reply.body === "string" || reply.body instanceof Buffer
           ? { body: reply.body, contentType: reply.headers?.["Content-Type"] ?? "text/html" }
           : reply.body === undefined
             ? {}

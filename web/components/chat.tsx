@@ -1,23 +1,21 @@
 "use client";
 
-import { ArrowUp, SquarePen } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { SquarePen } from "lucide-react";
+import { useCallback, useEffect, useRef } from "react";
 
 import { CartBar } from "@/components/cart";
 import { Comparison, Confirmation, Dishes } from "@/components/chat-cards";
 import { useChat } from "@/components/chat-state";
 import { Steps } from "@/components/chat-steps";
+import { Composer } from "@/components/composer";
 import { ErrorText } from "@/components/form";
 import { Tracking } from "@/components/order";
+import { SpokenAnswer } from "@/components/spoken-answer";
 import { useIsSlow, Waiting, WAKING_UP } from "@/components/states";
 import { Button } from "@/components/ui/button";
-import { controlStyle } from "@/components/ui/input";
 import { Welcome } from "@/components/welcome";
 import type { Account } from "@/lib/api";
 import { aloud, last, stepsOf, type Chat as Conversation, type Turn } from "@/lib/chat";
-import { cn } from "@/lib/utils";
-
-const MAX_CHARACTERS = 1000;
 
 export function Chat({ account }: { account: Account }) {
   const chat = useChat();
@@ -65,7 +63,7 @@ export function Chat({ account }: { account: Account }) {
 }
 
 function TurnView({ turn, later, isLast }: { turn: Turn; later: Turn[]; isLast: boolean }) {
-  const { send, isBusy } = useChat();
+  const { send, isBusy, sessionId } = useChat();
   const comparison = last(turn, "comparison");
   const dishes = last(turn, "dishes");
   const preview = last(turn, "preview")?.preview;
@@ -84,6 +82,9 @@ function TurnView({ turn, later, isLast }: { turn: Turn; later: Turn[]; isLast: 
       <div data-answer tabIndex={-1} className="flex flex-col gap-3 outline-none">
         <Steps turn={turn} />
         {turn.text && <p className="wrap-anywhere whitespace-pre-line">{turn.text}</p>}
+        {isLast && turn.byVoice && turn.status === "done" && sessionId && (
+          <SpokenAnswer sessionId={sessionId} />
+        )}
         {comparison && <Comparison rows={comparison.rows} />}
         {dishes && <Dishes {...dishes} />}
         {preview && <Confirmation preview={preview} />}
@@ -144,65 +145,6 @@ export function Progress({ turn, text: doing = "Genie is thinking" }: { turn: Tu
     <p role="status" className="text-muted-foreground">
       <span className="animate-pulse">{isWaking ? WAKING_UP : doing}</span>
     </p>
-  );
-}
-
-function Composer() {
-  const { send, isBusy, isLoading, secondsBlocked } = useChat();
-  const [text, setText] = useState("");
-  const errorId = useId();
-  const message = text.trim();
-  const tooMany = message.length - MAX_CHARACTERS;
-  const canSend = message !== "" && tooMany <= 0 && !isBusy && !isLoading && secondsBlocked === 0;
-  const submit = () => {
-    if (!canSend) return;
-    send({ message });
-    setText("");
-  };
-  return (
-    <form
-      method="post"
-      onSubmit={(event) => {
-        event.preventDefault();
-        submit();
-      }}
-      className="grid grid-cols-[1fr_auto] items-end gap-2"
-    >
-      <div id={errorId} role="alert" className="col-span-2 empty:hidden">
-        {tooMany > 0 && (
-          <ErrorText>That is {tooMany.toLocaleString("en-IN")} characters too long.</ErrorText>
-        )}
-      </div>
-      <textarea
-        aria-label="Message to Genie"
-        aria-describedby={errorId}
-        aria-invalid={tooMany > 0 || undefined}
-        placeholder="What would you like to eat?"
-        rows={1}
-        // Nothing saved fits here. Chrome on an iPhone still shows its bar with keys and cards.
-        autoComplete="off"
-        inputMode="text"
-        enterKeyHint="send"
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        onKeyDown={(event) => {
-          // While a Hindi keyboard composes a word, Enter only accepts the word.
-          if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
-          event.preventDefault();
-          submit();
-        }}
-        className={cn(controlStyle, "field-sizing-content max-h-40 resize-none rounded-lg py-2.5")}
-      />
-      <Button
-        type="submit"
-        aria-label="Send"
-        disabled={!canSend}
-        focusableWhenDisabled
-        className="size-11 px-0"
-      >
-        <ArrowUp aria-hidden />
-      </Button>
-    </form>
   );
 }
 

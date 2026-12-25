@@ -25,13 +25,16 @@ const FIRST_PAUSE_MS = 1000;
 const LONGEST_PAUSE_MS = 8000;
 
 type ChatValue = Chat & {
+  /** Null for a conversation that has not begun. */
+  sessionId: string | null;
   /** True while an earlier conversation is fetched. */
   isLoading: boolean;
   /** One message at a time. The server insists on it too. */
   isBusy: boolean;
   /** After too many messages: how long to wait. Otherwise 0. */
   secondsBlocked: number;
-  send: (input: ChatInput) => void;
+  /** `byVoice`: the user spoke, so the answer is read out. */
+  send: (input: ChatInput, byVoice?: boolean) => void;
   /** Sends a message again that has failed. */
   retry: (turn: Turn) => void;
   startNew: () => void;
@@ -153,11 +156,11 @@ export function ChatProvider({
     }
   };
 
-  const start = (input: ChatInput, replaced?: Turn) => {
+  const start = (input: ChatInput, byVoice = false, replaced?: Turn) => {
     if (isSending.current || isLoading || secondsBlocked > 0) return;
     isSending.current = true;
     setIsBusy(true);
-    const turn = newTurn(crypto.randomUUID(), input);
+    const turn = newTurn(crypto.randomUUID(), input, byVoice);
     setChat((now) => ({ ...now, turns: [...now.turns.filter((old) => old !== replaced), turn] }));
     const started = current.current;
     void stream(turn, started).finally(() => {
@@ -191,11 +194,12 @@ export function ChatProvider({
 
   const value: ChatValue = {
     ...chat,
+    sessionId,
     isLoading,
     isBusy: isBusy || chat.turns.at(-1)?.status === "lost",
     secondsBlocked,
-    send: (input) => start(input),
-    retry: (turn) => turn.input && start(turn.input, turn),
+    send: (input, byVoice) => start(input, byVoice),
+    retry: (turn) => turn.input && start(turn.input, turn.byVoice, turn),
     startNew,
   };
   return <ChatContext value={value}>{children}</ChatContext>;
