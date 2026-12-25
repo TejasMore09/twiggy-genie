@@ -1,6 +1,6 @@
 # Twiggy Genie: system design
 
-Status: **approved** (22 Dec 2026). The plan in §13.2 and the full product in §15 and §16 were approved on 23 Dec 2026. This file becomes `ARCHITECTURE.md` once the build matches it.
+Status: **approved** (22 Dec 2026). The plan in §13.2 and the full product in §15 and §16 were approved on 23 Dec 2026. The short version is [ARCHITECTURE.md](../ARCHITECTURE.md). This one has every rule, screen and plan.
 
 Facts marked **[verified]** were checked against the dataset or the vendor's current docs on 22 Dec 2026. Facts marked **[spike]** are assumptions that a day-1 spike must prove before anything depends on them.
 
@@ -32,7 +32,7 @@ Facts marked **[verified]** were checked against the dataset or the vendor's cur
 |---|---|---|---|
 | M1 | Sign-up, login, profile, ownership | `auth`, `profiles`, web `/signup` `/login` `/profile` | `test_accounts.py`, `test_tokens.py`, `test_isolation.py` (two users, every endpoint and tool), RLS test |
 | M2 | Search filters, menus, carts, lifecycle, closed rule | `catalog`, `cart`, `orders`, `domain/eta.py`, `domain/lifecycle.py` | Filter tests against an oracle built from `data/*.json`; ETA unit tests; lifecycle tests with a fake clock; closed test on all 9 closed restaurants |
-| M3 | 8 typed tools, per-user auth, real client, confirmation required | `mcp_server` over the same services | Schema snapshot test; `test_checkout.py` (13 cases, §5); contract suite against the live URL; manual run in MCP Inspector and Claude Desktop |
+| M3 | 8 typed tools, per-user auth, real client, confirmation required | `mcp_server` over the same services | Schema snapshot test; `test_checkout.py` (13 cases, §5); contract suite against the live URL; by hand in Claude and in the MCP Inspector |
 | M4 | Natural language, multi-turn, one question, preview then "yes" | `agent` (LangGraph), `web` chat | Policy table tests (no LLM); multi-turn scripts with a scripted LLM; live evals |
 | M5 | Allergen, diet, ₹2,000 and injection rules in code | `domain/guardrails.py`, `domain/checkout.py`, `domain/menu_data.py` | `test_guardrails.py`: all 3,000 dishes × every diet × all 256 sets of allergens, with the expected answers taken straight from the provided file; "hostile LLM" test (§6.5); live evals |
 | M6 | At least 25 intents end to end with metrics | `evals/` | Runs all 40 against the deployed URL; report committed and copied to the README |
@@ -167,7 +167,7 @@ The first line of defence is that every service function takes a `user_id`, and 
 
 ### Seeding
 
-An idempotent upsert from `data/*.json` that keeps all ids and validates every row. Findings the seed and code must handle, all **[verified]**:
+An idempotent upsert from `data/*.json` that keeps all ids and validates every row. It also adds the three demo accounts of the README if they are missing (`services/demo_logins.py`). Their password is public, they hold no real data, and they cannot be deleted. Findings the seed and code must handle, all **[verified]**:
 
 - `spice_level` runs from **0** to 5, not 1 to 5. 430 dishes have level 0. A 1 to 5 check would reject 14% of the menu.
 - Restaurant names do not match what they sell. "Biryani Hub 70" is Healthy and "Dosa Junction 7" is Desserts. Search must match dish and cuisine, never infer food from a restaurant's name.
@@ -555,7 +555,7 @@ A *signal* is any of: dish, cuisine, course ("dessert"), spice, "light", a state
 - "The second one" is the second dish that Genie's last message named.
 - Every edit changes the cart hash, so the old confirmation stops working and a new preview is shown.
 - "Do kar do" means "make it two" and is an edit, although "kar do" alone is a yes.
-- **A limit said earlier is not forgotten.** "Under ₹300" chooses the dish. If a later message takes the total above it, Genie says so once: "That's ₹544, above the ₹300 you mentioned." Then it asks as always. A newer limit replaces it, and it ends with the order or an empty cart.
+- **A limit said earlier is not forgotten.** "Under ₹300" chooses the dish. If a later message takes the total above it, Genie says so once: "That's ₹544, above the ₹300 you mentioned." Then it asks as always. A newer limit replaces it, and it ends with the order or an empty cart. If the cart already holds dishes from before, "under ₹300" is about the new dish, and Genie names the new total: "With what was already in your cart, the total is ₹544."
 - "Yes, but make it two" is an edit, not a yes. The fast path only accepts a message that is entirely an approval.
 
 ### 9.4 Confirmation gate
@@ -810,7 +810,7 @@ Live addresses: web `https://twiggy-genie-delta-sable.vercel.app`, API and MCP `
 
 Both database URLs use Neon's direct host, not the pooled one. One backend instance with a small pool of its own does not need a second pooler, and prepared statements and migration locks work without special handling.
 
-`backend/scripts/check_live.py` checks a deployment from the outside: health, MCP auth, tool calls, an order, and a conversation with Genie through the web proxy (order, "make it two", swap, "yes"), which also shows that the events are not held back. It also signs up, logs out and logs in through the web app, which leaves one account with a made-up email. And it opens every filter that the home page offers, and compares what Explore finds with what was promised. It shows the weather there, or "no weather", which is no failure. One order goes the way of the checkout page, with an offer: it checks that the bill adds up, and that an offer taken off after the preview stops the order. For voice it sends one second of a hum, and shows whether Genie's own voice answers, which is no failure if it does not.
+`backend/scripts/check_live.py` checks a deployment from the outside: health, MCP auth, tool calls, an order, and a conversation with Genie through the web proxy (order, "make it two", swap, "yes"), which also shows that the events are not held back. It also signs up, logs out and logs in through the web app with a made-up email, and deletes that account again. It logs in to the three demo accounts of the README. And it opens every filter that the home page offers, and compares what Explore finds with what was promised. It shows the weather there, or "no weather", which is no failure. One order goes the way of the checkout page, with an offer: it checks that the bill adds up, and that an offer taken off after the preview stops the order. For voice it sends one second of a hum, and shows whether Genie's own voice answers, which is no failure if it does not.
 
 ### 12.2 Configuration
 
@@ -822,7 +822,7 @@ Only `.env.example` is committed. CI runs `gitleaks` on the full history.
 
 ### 12.3 Logging, limits and health
 
-- JSON logs with `request_id`, `user_id`, `turn_id`, tool, status and latency. Never tokens, passwords, addresses or message text. For a failed turn the log has the type of the error and the place in the code, but not its message, which could repeat what the user wrote.
+- The log of the server has one line for each request (method, path, status) and a warning for each failed or unusable model answer. Cost and time of model calls are in `llm_calls`. Never tokens, passwords, addresses or message text. For a failed turn the log has the type of the error and the place in the code, but not its message, which could repeat what the user wrote.
 - **LangSmith is off.** LangGraph installs it, and one environment variable would send every conversation to its server. `app/config.py` sets those variables to "false" whatever the environment says, and Genie also switches tracing off around each turn. A test switches everything on, runs a conversation against a fake LangSmith server, and checks that nothing arrives.
 - Rate limits are held in memory, which is enough for one instance:
 
@@ -844,7 +844,7 @@ Three jobs run in parallel on every push to `main` and on pull requests. They ne
 - **Backend:** lockfile check, `ruff check`, `ruff format --check`, strict `mypy` on all Python code, and `pytest` with a Postgres service container. One of the tests is Alembic's check that the models match the migrations.
 - **Web:** API types up to date, ESLint, `tsc --noEmit`, unit tests, build, and browser tests of the built site (Playwright with the Chrome that GitHub's machines already have).
 - **Security:** `gitleaks` on the full history, with extra rules in `.gitleaks.toml` for Neon passwords and Twiggy tokens.
-- **Manual workflow:** contract suite and evals against the live URL. These are not run on every push, because they would use up the LLM allowance.
+- **By hand, not in CI:** `check_live.py`, the contract suite and the evals against the live URL. On every push, the evals would use up the LLM allowance.
 
 ---
 
@@ -860,23 +860,25 @@ twiggy-genie/
 │  │  ├─ config.py
 │  │  ├─ domain/            guardrails, eta, lifecycle, checkout, pricing, offers, cart_hash, day_part, weather, hindi, menu_data, menu_search, places, profile_words, vocabulary
 │  │  ├─ db/                models, engine (sets app.user_id)
-│  │  ├─ services/          accounts, tokens, profiles, catalog, home, weather, cart, checkout, orders, chats, memory
+│  │  ├─ services/          accounts, tokens, profiles, catalog, home, weather, cart, checkout, orders, chats, again, ratings, demo_logins
 │  │  ├─ api/               REST routes, chat SSE, order events
 │  │  ├─ mcp_server/        server, tools, schemas, token auth
 │  │  ├─ agent/             intent, lookup, policy, approval, toolbox, graph and its steps, turns, cards, texts, llm client
 │  │  └─ seed.py
 │  ├─ migrations/
+│  ├─ evals/                run.py, grade.py, extra.py, results/
+│  ├─ scripts/              check_live.py, check_llm.py
 │  ├─ tests/                unit, integration, contract
 │  ├─ start.sh              migrate, seed, serve
 │  └─ pyproject.toml
 ├─ web/                     Next.js: app/, components/, lib/, e2e/ (browser tests), openapi.json
-├─ evals/                   run.py, grade.py, extra.py, results/
 ├─ data/                    provided dataset, unchanged
-├─ docs/
+├─ docs/                    this file, AI_USAGE.md
 ├─ .github/workflows/
 ├─ .gitleaks.toml
 ├─ compose.yaml             local Postgres
 ├─ .env.example
+├─ ARCHITECTURE.md
 └─ README.md
 ```
 
@@ -910,7 +912,7 @@ Times are IST and are elapsed time, including tests, your commit and the deploy.
 | | 23. Weather and Hinglish | 1 h | Works when the weather service is down. Built on 25 Dec |
 | | 24. Ratings, reorder, "your usual", ranking (migration 0006) | 2 h | A new user gets the same answers as before: 1,728 searches and menus compared with the version before. Built on 25 Dec |
 | | 25. Voice in and out | 1.5 h | Works in Chrome and on a phone. Built on 25 Dec, the phone is still to be checked |
-| | 26. Drafts: README, `ARCHITECTURE.md`, AI usage log, test logins | 1 h | Setup works from a clean clone |
+| | 26. Drafts: README, `ARCHITECTURE.md`, AI usage log, test logins | 1 h | Setup works from a clean clone. Drafts written on 25 Dec |
 | | 27. Group orders (migration 0007) | 3 h | All isolation tests of §16.5 pass |
 | **Sun 27** | 28. Full check: contract suite, accessibility, phone, incognito, microphone, Claude | 09:00–11:00 | No open problem |
 | | 29. Final eval run, numbers in the README | 11:00–12:00 | Report matches the live commit |

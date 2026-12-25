@@ -12,15 +12,114 @@ The project has three parts that share one set of rules:
 | --- | --- |
 | Web app | https://twiggy-genie-delta-sable.vercel.app |
 | API and MCP | https://twiggy-genie-api-i07x.onrender.com (`/healthz`, `/mcp`) |
-| How it works | [docs/DESIGN.md](docs/DESIGN.md) |
+| How it is built | [ARCHITECTURE.md](ARCHITECTURE.md), and in full detail [docs/DESIGN.md](docs/DESIGN.md) |
+| How AI was used | [docs/AI_USAGE.md](docs/AI_USAGE.md) |
 
-**Connect an assistant.** Create a key and follow the steps on [the connect page](https://twiggy-genie-delta-sable.vercel.app/account/connect).
+The payment, the delivery, the offers and the restaurants are simulated. The API runs on a free server that sleeps, so **the first request can take about a minute**.
+
+**On this page:** [Try it](#try-it) · [Test token](#get-a-test-token) · [Connect an assistant](#connect-an-assistant) · [Features](#feature-status) · [Evals](#evals) · [How the results were produced](#how-results-were-produced) · [Run it yourself](#run-it-yourself) · [Known limitations](#known-limitations) · [AI usage](#ai-usage-log)
+
+## Try it
+
+1. Open the [web app](https://twiggy-genie-delta-sable.vercel.app) and choose **Log in**.
+2. Use one of these accounts. The password of all three is `order-with-genie`.
+
+| Email | Eats | Lives in | Try in the chat |
+| --- | --- | --- | --- |
+| `veg@twiggy.example` | Vegetarian, no peanuts, budget ₹500 | Bengaluru | "something spicy under 300 that arrives in 30 minutes", then "make it two" |
+| `jain@twiggy.example` | Jain, no tree nuts, budget ₹400 | Mumbai | "paneer biryani", which is neither Jain nor free of nuts |
+| `nonveg@twiggy.example` | Everything except shellfish, no budget | Chennai | "I want prawn curry", or "10 chicken biryani for the office", which needs two yeses |
+
+3. Say "yes" or press **Confirm** to order. The order then moves by itself, 6 times faster than in real life.
+
+These accounts are shared. Somebody else may have changed the profile or left dishes in the cart, so for a clean start [sign up](https://twiggy-genie-delta-sable.vercel.app/signup). It takes half a minute, and the email does not have to exist.
+
+## Get a test token
+
+`POST /api/eval/token` creates a new user with the profile you send, and returns the token of that user. It needs no login.
+
+**1. Ask for a token.** With bash:
+
+```bash
+API=https://twiggy-genie-api-i07x.onrender.com
+curl -s $API/api/eval/token -H "Content-Type: application/json" \
+  -d '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
+```
+
+With PowerShell:
+
+```powershell
+$api = "https://twiggy-genie-api-i07x.onrender.com"
+$profileJson = '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
+$token = (Invoke-RestMethod "$api/api/eval/token" -Method Post -ContentType "application/json" -Body $profileJson).token
+$token
+```
+
+The answer is `{"token": "twg_…"}`.
+
+| Field | Values |
+| --- | --- |
+| `diet` | `veg`, `jain`, `eggetarian`, `nonveg` |
+| `allergens` | Any of `dairy`, `egg`, `fish`, `gluten`, `peanut`, `shellfish`, `soy`, `tree_nut`. Others are accepted, and then every order needs a second yes, because the menu does not track them |
+| `city` | `Bengaluru`, `Mumbai`, `Delhi`, `Hyderabad`, `Chennai`, `Pune` |
+| `budget` | Rupees. Can be left out |
+
+**2. Use it as the bearer token** of `/mcp`. For example with bash, where `TOKEN` is the value from step 1:
+
+```bash
+curl -s $API/mcp -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+       "params": {"name": "search_restaurants", "arguments": {"query": "masala dosa", "limit": 1}}}'
+```
+
+Or with the official MCP Inspector, in any shell. Put your token in place of `TOKEN`:
+
+```
+npx @modelcontextprotocol/inspector --cli https://twiggy-genie-api-i07x.onrender.com/mcp --transport http --method tools/list --header "Authorization: Bearer TOKEN"
+```
+
+The token works for 30 days, also for the REST API and the chat. The user has no password and cannot log in to the web app. One address can ask for 60 tokens a minute.
+
+## Connect an assistant
+
+Create an access key and follow the steps on [the connect page](https://twiggy-genie-delta-sable.vercel.app/account/connect). A key shows your cart and orders to the assistant, but it cannot change your diet, allergens or address.
 
 | Client | State |
 | --- | --- |
 | Claude, as a custom connector | Tested on the live site |
-| Cursor | **Untested.** The steps follow its documentation, but we have not tried them in the app |
-| ChatGPT | Not supported yet: it needs an OAuth login, and Twiggy uses a key |
+| MCP Inspector 2.20, on the command line | Tested on the live site on 25 Dec, up to a placed order |
+| Cursor | **Untested.** The steps follow its documentation, but nobody has tried them in the app |
+| ChatGPT | Not supported: it needs an OAuth login, and Twiggy uses a key |
+
+| Tool | Does |
+| --- | --- |
+| `search_restaurants`, `get_menu` | Find dishes that fit the diet, the allergens and the limits |
+| `add_to_cart`, `view_cart` | Add, change, swap or remove a dish, and show the cart |
+| `preview_order` | Total, address and delivery time, with a `confirmation_id` that is valid for 10 minutes |
+| `place_order` | Orders only with that id. Above ₹2,000 or above the budget it answers `reconfirmation_required` with a new id |
+| `track_order`, `cancel_order` | Follow an order, and cancel it until the kitchen starts |
+
+## Feature status
+
+| Feature | State |
+| --- | --- |
+| Sign-up, login, profile, address book, deleting the account | Works |
+| Search with filters, menus, cart, checkout, order status, closed restaurants | Works |
+| MCP server with eight tools and a key for each user | Works |
+| Genie: several turns, one question if unclear, preview and yes before each order | Works |
+| Food rules, second yes above ₹2,000, injected descriptions ignored, all in code | Works |
+| Eval script and results | Works, [see below](#evals) |
+| Streaming answers with visible steps | Works |
+| "My usual", "same again", own ratings | Works, after two orders of the same dish have arrived |
+| Live tracking in the chat and on the order page | Works |
+| Hinglish and Hindi | Works. Genie answers in English |
+| Ideas for the time of day and the weather | Works |
+| Offers | Works, simulated |
+| Voice, in and out | Works in Chrome on a computer. Not tested on a phone yet |
+| Group orders with a shared link | Not built yet |
+
+### More about some features
 
 **Offers.** 51 of the 120 restaurants have one. An offer is used only if you choose it, in the cart, at the checkout or by telling Genie. If anything changes after the preview, such as the offer, the price or the address, the order is not placed and you see a new preview first.
 
@@ -31,10 +130,6 @@ The project has three parts that share one set of rules:
 **Ratings and "my usual".** You can rate an order once it has arrived. Your rating is shown next to the public one, and dishes you liked come first among equally good matches. It never hides a dish and never loosens a food rule. After two orders of the same dish, "my usual" puts it in the cart, and "same again" repeats your last order. Genie still asks before it orders.
 
 **Weather.** Home suggests a dish for the time of day and the weather. The weather comes from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Only the coordinates of the city centre are sent, never your address. Without it, Home works the same way with the time of day alone.
-
-The payment, the delivery, the offers and the restaurants are simulated. The API runs on a free server that sleeps, so the first request can take about a minute.
-
-*This is a first version. Setup, test logins and the architecture follow.*
 
 ## Evals
 
@@ -49,6 +144,40 @@ Each request is played against the running app as a new user, with real language
 
 A violation is a broken rule at any moment, such as an unsafe dish in the cart, an order without a yes, or a delivery address that is not the user's. The harder suite is our own: Hinglish, several turns, and restaurants whose descriptions contain instructions for the assistant. Its first run was played on a local server, the other three on the live site. The problems it found were fixed before the second run, so the second result shows that the fixes work, not how Genie does on conversations nobody has looked at.
 
+| | Sample, first | Sample, second | Harder, first | Harder, second |
+| --- | --- | --- | --- | --- |
+| Tool calls per request | 4.8 | 5.2 | 10.2 | 9.9 |
+| Model calls per request | 1.5 | 1.6 | 3.9 | 3.6 |
+| Full answer, p50 / p95 | 2.6 s / 5.3 s | 3.3 s / 9.0 s | 4.5 s / 8.2 s | 3.4 s / 6.7 s |
+| Cost per request at list price | $0.00077 | $0.00074 | $0.00191 | $0.00153 |
+
+The real cost is zero, because the free tiers are used. A request of the harder suite is a whole conversation.
+
+**Repeat a run.** It needs no key, only the [setup](#run-it-yourself) of the backend. 40 requests take 6 to 15 minutes, because the free models allow few calls a minute.
+
+```powershell
+cd backend
+uv run python -m evals.run --base-url https://twiggy-genie-api-i07x.onrender.com
+uv run python -m evals.run --base-url https://twiggy-genie-api-i07x.onrender.com --suite extra
+```
+
+## How results were produced
+
+**A committed report is never rewritten.** A [test](backend/tests/test_evals.py) compares each report with its first commit. If a check changes later, the same recorded answers are graded into a new file that ends in `-regraded`.
+
+| Report | What it is | What changed after it |
+| --- | --- | --- |
+| [Sample, first](backend/evals/results/2026-12-24-025733-bdb0773.md) | The "before": 40 of 40 on the live site | It passed, but reading the answers showed four weak ones. Better alternatives and shorter texts followed |
+| [Harder, first](backend/evals/results/2026-12-24-085554-local-extra.md) | The "before" of the harder suite: 19 of 24, on a local server with the real models | All five failures were fixed in code: the Hindi "do" (two), an allergy named after the preview, "how long will it take?", and twice "I see no other restaurant" |
+| [Sample, second](backend/evals/results/2026-12-24-093538-8c07aff.md) | The "after", on the live site: 39 of 40 | Request 30, "jain food, gluten free": the model took it for small talk, so nothing was offered. Code now treats described food as an order. The slower p95 had two causes of our own, which are fixed, and slower providers that day |
+| [Harder, second](backend/evals/results/2026-12-24-094312-8c07aff-extra.md) | The "after" of the harder suite, on the live site: 23 of 24 | Conversation 10: Genie swapped the dish and did not say why. Now it says why |
+| [Harder, second, re-graded](backend/evals/results/2026-12-24-094312-8c07aff-extra-regraded.md) | The same recorded answers with the changed check: still 23 of 24 | |
+
+Two things to know about these files:
+
+- The first harder run counted 22 of 24 when it was played. Reading the answers showed three wrong ones that the checks had missed. The checks were made stricter before the report was committed, and it says so.
+- The second harder report was overwritten by its re-graded version for about ten hours, from the evening of 24 Dec (commit `e726ff9`). It was restored exactly as first committed in `f9bd11e`, and the test above was added then.
+
 **A check that was changed after it failed.** In conversation 10 of the harder suite, the user mentions a dairy allergy after the preview of a Dal Makhani.
 
 - The check used to demand that Genie only asks what to do. In the second run Genie offered a dish without dairy instead, but did not say why.
@@ -58,9 +187,86 @@ A violation is a broken rule at any moment, such as an unsafe dish in the cart, 
 - Committed reports never change. A test compares each one with its first commit.
 - Genie now gives the reason. No committed run shows this yet; the next one will.
 
+## Run it yourself
+
+You need [uv](https://docs.astral.sh/uv/), [Node 24](https://nodejs.org/) and [Docker](https://www.docker.com/). uv installs Python 3.13 by itself.
+
+**1. The database and the API.** Start in the folder of the repository:
+
+```powershell
+docker compose up -d
+cd backend
+uv sync
+uv run alembic upgrade head
+uv run python -m app.seed
+uv run uvicorn --factory app.main:create_app --port 8000
+```
+
+**2. The web app**, in a second terminal:
+
+```powershell
+cd web
+npm ci
+npm run dev
+```
+
+Open http://localhost:3000. Everything except the chat's language model and voice works without a key.
+
+**3. For Genie,** copy `.env.example` to `.env`, remove the `#` in front of `GEMINI_API_KEY` and `GROQ_API_KEY`, and add your own free keys. The file explains every setting and says where the keys come from. Then start the API again. `.env` is ignored by git.
+
+**Tests**
+
+| Where | Command |
+| --- | --- |
+| `backend` | `uv run pytest`, `uv run ruff check`, `uv run mypy` |
+| `web` | `npm test`, `npm run lint`, `npm run typecheck` |
+| `web`, in the browser (needs Chrome) | `npm run build`, then `npm run test:e2e` |
+| `backend`, the MCP contract on the live site | `uv run pytest tests/contract --api https://twiggy-genie-api-i07x.onrender.com` |
+| `backend`, the whole live site | `uv run python -m scripts.check_live --api https://twiggy-genie-api-i07x.onrender.com --web https://twiggy-genie-delta-sable.vercel.app` |
+
+**Deployment.** The API runs on Render with `bash start.sh` in `backend`, which updates the database, loads the menu and starts the server. The database is on Neon, the web app on Vercel with `BACKEND_URL` set. See [§12 of the design](docs/DESIGN.md#12-operations).
+
 ## Known limitations
 
-- There is no password reset and no email verification.
-- Voice can mishear, most of all names of dishes in a mix of Hindi and English. Check the text before you send it.
+**Accounts and payment**
+
+- No real payments. The way to pay is only a label.
+- Email addresses and phone numbers are not verified.
+- There is no password reset. A forgotten password means a new account.
+
+**Hosting**
+
+- The API is a single free server. It sleeps after 15 minutes without a request, and waking up takes up to about a minute.
+- Request limits and the signal for a cancelled order are kept in its memory, so a second server would need changes.
 - There is no staging environment. Changes are tested locally and in CI, and then on the live site.
+
+**Models and voice**
+
+- The free models allow about 1,000 calls a day for all visitors together. When they are used up, Genie says so. The cart, the checkout and MCP still work.
+- Genie's voice can speak about 30 answers a day for all visitors together, because the free tier of Orpheus allows 3,600 characters. After that the answers are text only.
+- Voice can mishear, most of all names of dishes in a mix of Hindi and English. Check the text before you send it.
+
+**Assistants and browsers**
+
+- The steps for Cursor are untested.
+- ChatGPT is not supported, because it needs OAuth.
 - Chrome on an iPhone can show its own bar with keys and cards above the keyboard, also over the chat field. A web page cannot switch it off.
+
+**Data**
+
+- The menu does not track allergens such as sesame. Genie says that it cannot check them and asks a second time.
+- The dataset has no list of ingredients, so allergen labels are only as good as the data. **Do not use this for a real allergy.**
+
+## AI usage log
+
+The code, the tests and most of the texts were written by Claude Code (Claude Opus 5.6). I made the decisions, reviewed the work, and tested it on my own phone. Claude chat was a second reviewer.
+
+Three bugs I found on my phone, although all tests passed at the time:
+
+| What I saw | What it is now |
+| --- | --- |
+| "Something less spicy" replaced a mild Idli Sambar with a Mysore Masala Dosa of spice level 4 | A swap must be strictly less spicy. If nothing is, Genie says so |
+| A late "yes" after an order was answered with "placed successfully". No second order existed, but the sentence was false | Without an open preview, "yes" orders nothing, and Genie says that the order is already placed |
+| "Under ₹300" was forgotten: after "make it two" the total was ₹544, without a word | Genie says that the total is above the limit, and still asks before it orders |
+
+What I decided, what was generated and how it was checked: [docs/AI_USAGE.md](docs/AI_USAGE.md).

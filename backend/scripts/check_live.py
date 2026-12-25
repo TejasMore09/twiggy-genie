@@ -282,6 +282,18 @@ async def check_account(web: str, api: str) -> bool:
     return report("Sign up, log out, log in through the web app", passed, detail) and deleted
 
 
+async def check_demo_logins(web: str) -> bool:
+    """The accounts that the README offers. Visitors may change them, so only the login counts."""
+    found = []
+    for name in ("veg", "jain", "nonveg"):
+        login = {"email": f"{name}@twiggy.example", "password": "order-with-genie"}
+        async with httpx2.AsyncClient(timeout=90, headers={"Origin": web}) as browser:
+            await browser.post(f"{web}/api/auth/login", json=login)
+            found.append((await browser.get(f"{web}/api/me")).status_code)
+            await browser.post(f"{web}/api/auth/logout")
+    return report("Test logins of the README", found == [200] * 3, str(found))
+
+
 async def check_key_and_delete(
     browser: httpx2.AsyncClient, web: str, api: str, login: dict[str, str]
 ) -> bool:
@@ -382,6 +394,7 @@ async def main(api: str, web: str) -> bool:
             await check_status(http, "Web page loads", "GET", web, 200),
             await check_status(http, "Web app reaches the API", "GET", f"{web}/healthz", 200),
             await check_account(web, api),
+            await check_demo_logins(web),
             await check_home(http, web, api),
             await check_checkout(http, web, api),
             await check_genie(http, web, api),
@@ -391,6 +404,9 @@ async def main(api: str, web: str) -> bool:
 
 
 if __name__ == "__main__":
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        # On Windows, output that goes to a file could not hold a rupee sign otherwise.
+        sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="Check a live deployment.")
     parser.add_argument("--api", required=True, help="for example https://name.onrender.com")
     parser.add_argument("--web", required=True, help="for example https://name.vercel.app")

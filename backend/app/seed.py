@@ -1,4 +1,4 @@
-"""Load the restaurants and dishes from data/, and our own offers, into the database.
+"""Load the restaurants and dishes from data/, our own offers and the demo logins.
 
     uv run python -m app.seed
 
@@ -19,12 +19,13 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.config import REPO_ROOT, MigrationSettings
-from app.db.engine import create_engine
+from app.db.engine import Database, create_engine
 from app.db.models import Dish, Offer, Restaurant
 from app.domain.lifecycle import PREPARING_AFTER_MINUTES
 from app.domain.menu_data import complete_allergens, has_unexpected_text
 from app.domain.offers import code_of, offer_of
 from app.domain.vocabulary import Allergen, City, VegType
+from app.services.demo_logins import create_demo_logins
 
 DATA_DIR = REPO_ROOT / "data"
 
@@ -123,6 +124,7 @@ async def main() -> None:
     engine = create_engine(MigrationSettings().migration_database_url)
     async with engine.begin() as connection:
         await seed(connection)
+    print(f"Added {await create_demo_logins(Database(engine))} demo logins")
     await engine.dispose()
 
 

@@ -14,7 +14,12 @@ from app.db.models import LoginSession, Profile, User
 from app.domain.places import CITY_CENTRE
 from app.services import tokens
 from app.services.addresses import first_address, put_in_use
-from app.services.errors import EmailTakenError, NotLoggedInError, WrongPasswordError
+from app.services.errors import (
+    EmailTakenError,
+    ForbiddenError,
+    NotLoggedInError,
+    WrongPasswordError,
+)
 from app.services.profiles import (
     AccountProfile,
     FoodRules,
@@ -25,6 +30,9 @@ from app.services.profiles import (
 from app.services.secrets import hash_password, hash_token, new_token, password_matches
 
 SESSION_LIFETIME = timedelta(days=7)
+
+# The accounts in services/demo_logins.py. No real address can end in ".example".
+DEMO_DOMAIN = "@twiggy.example"
 
 Email = Annotated[
     str,
@@ -157,6 +165,11 @@ async def delete_account(database: Database, user_id: UUID, password: SecretStr)
         user = await session.get_one(User, user_id)
     if not await password_matches(password.get_secret_value(), user.password_hash):
         raise WrongPasswordError("This password is not right.", "Nothing was deleted.")
+    if user.email and user.email.endswith(DEMO_DOMAIN):
+        raise ForbiddenError(
+            "This demo account is shared, so it cannot be deleted.",
+            "Sign up for your own account to try this.",
+        )
     async with database.for_user(user_id) as session:
         # The app itself may not delete orders. See migration 0004.
         await session.execute(text("SELECT delete_my_account()"))
