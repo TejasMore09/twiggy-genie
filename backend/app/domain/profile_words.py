@@ -8,6 +8,7 @@ import re
 from collections.abc import Iterable
 from enum import StrEnum
 
+from app.domain.hindi import one_spelling
 from app.domain.vocabulary import Allergen, City, Diet
 
 DIETS = {
@@ -28,13 +29,13 @@ CITIES = {
     "poona": City.PUNE,
 }
 
-# English and Hindi words that mean each allergen. "Nuts" is ambiguous, so it is listed under
-# both kinds.
+# English and Hindi words that mean each allergen, in the spelling of `one_spelling`. "Nuts" is
+# ambiguous, so it is listed under both kinds.
 ALLERGEN_WORDS = {
     Allergen.DAIRY: "milk lactose cheese butter ghee paneer curd doodh dahi makhan malai".split(),
     Allergen.EGG: ["eggs", "anda", "ande"],
-    Allergen.FISH: ["seafood", "machli", "machhli"],
-    Allergen.GLUTEN: ["wheat", "gehu", "gehun", "maida"],
+    Allergen.FISH: ["seafood", "machli"],
+    Allergen.GLUTEN: ["wheat", "gehun", "maida"],
     Allergen.PEANUT: [
         "peanuts",
         "groundnut",
@@ -42,10 +43,18 @@ ALLERGEN_WORDS = {
         "nut",
         "nuts",
         "mungfali",
-        "moongfali",
-        "moongphali",
     ],
-    Allergen.SHELLFISH: ["shell fish", "prawn", "prawns", "shrimp", "crab", "lobster", "seafood"],
+    Allergen.SHELLFISH: [
+        "shell fish",
+        "prawn",
+        "prawns",
+        "shrimp",
+        "shrimps",
+        "crab",
+        "lobster",
+        "seafood",
+        "jhinga",
+    ],
     Allergen.SOY: ["soya", "soybean", "soybeans"],
     Allergen.TREE_NUT: [
         "tree nuts",
@@ -111,7 +120,7 @@ def parse_allergens(texts: Iterable[str]) -> tuple[list[Allergen], list[str]]:
     known: set[Allergen] = set()
     unverified: set[str] = set()
     for text in texts:
-        plain = _plain(text)
+        plain = _plain(one_spelling(text))
         matches = {a for a in Allergen if plain == _plain(a) or plain in ALLERGEN_WORDS[a]}
         if matches:
             known |= matches

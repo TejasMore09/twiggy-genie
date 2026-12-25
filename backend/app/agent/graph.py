@@ -13,7 +13,14 @@ from langgraph.graph import END, START, StateGraph
 
 from app.agent import cards, texts
 from app.agent.about_step import about, dishes_meant
-from app.agent.approval import begins_with_yes, is_no, is_thanks, is_yes, wants_checkout
+from app.agent.approval import (
+    asks_to_cancel,
+    begins_with_yes,
+    is_no,
+    is_thanks,
+    is_yes,
+    wants_checkout,
+)
 from app.agent.cart_steps import edit, kind_of_edit, possible_swaps, shop, take
 from app.agent.chat_step import chat
 from app.agent.intent import (
@@ -83,7 +90,9 @@ async def fast_path(state: Turn, runtime: Run) -> Turn:
         return {"next": "preview", "note": texts.OLD_PREVIEW}
     pending = chat.pending
     if pending and pending.waiting is not Waiting.ANSWER:
-        if is_yes(message):
+        # "Cancel it" is a no to anything except the question whether to cancel an order.
+        cancels = pending.waiting is Waiting.CANCEL and asks_to_cancel(message)
+        if cancels or is_yes(message):
             return _accept(state, pending)
         if is_no(message):
             return await _decline(runtime, pending)

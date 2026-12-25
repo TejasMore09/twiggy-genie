@@ -664,6 +664,37 @@ async def test_track_and_cancel(stage: Stage) -> None:
     assert (await visitor.orders())[0].status == "CANCELLED"
 
 
+async def test_a_conversation_in_hinglish(stage: Stage) -> None:
+    """The model misreads each message, and the words of the user win."""
+    visitor = await stage.visitor()
+    await visitor.say("ek masala dosa bhejo", **DOSA)
+    await visitor.say("do kar do", action="agree")
+    [(dosa, quantity)] = (await visitor.items()).items()
+    assert quantity == 2
+    assert await visitor.orders() == []
+    # "It is not OK, show me something else."
+    turn = await visitor.say("theek nahi hai, kuch aur dikhao", action="chat")
+    assert await visitor.orders() == []
+    [(other, quantity)] = (await visitor.items()).items()
+    assert (other != dosa, quantity) == (True, 2), turn.text
+    await visitor.say("haan theek h, bhej do")
+    assert len(await visitor.orders()) == 1
+
+
+@pytest.mark.parametrize("message", ["cancel it", "cancel kar do", "haan, cancel kar do"])
+async def test_cancel_is_a_yes_to_the_question_whether_to_cancel(
+    stage: Stage, message: str
+) -> None:
+    visitor = await stage.visitor()
+    await visitor.say("a masala dosa", **DOSA)
+    await visitor.say("theek h, krdo")
+    assert len(await visitor.orders()) == 1
+    await visitor.say("I had enough of this", action="cancel")
+    turn = await visitor.say(message)
+    assert "was cancelled" in turn.text
+    assert (await visitor.orders())[0].status == "CANCELLED"
+
+
 async def test_cancel_in_the_users_own_words(stage: Stage) -> None:
     visitor = await stage.visitor()
     await visitor.say("a masala dosa", **DOSA)
@@ -882,6 +913,14 @@ async def test_another_dish_can_be_taken_instead_of_the_pick(stage: Stage, by: s
     else:
         turn = await visitor.say("the second one", action="order", dish="the second one")
     assert turn.previews[0].items == {second["dish"]["id"]: 2}
+
+
+async def test_the_pick_that_is_in_the_cart_is_not_ordered_twice(stage: Stage) -> None:
+    visitor = await stage.visitor(city="Pune", diet="veg")
+    light = {"action": "order", "light": True, "max_total": 300}
+    first = await visitor.say("something light under 300", **light)
+    turn = await visitor.say("pehla wala", **light)
+    assert turn.previews[0].items == first.previews[0].items
 
 
 async def test_adding_an_alternative_asks_before_the_pick_goes(stage: Stage) -> None:

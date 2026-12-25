@@ -132,7 +132,8 @@ async def order_ops(state: Turn, runtime: Run) -> Turn:
     if state.get("is_late_yes"):
         return await order_facts(state, runtime, texts.already_placed)
     tools, emit, pending = runtime.context.shop, runtime.context.emit, state["chat"].pending
-    agreed = pending.order_id if pending and is_yes(state["message"]) else None
+    is_clear = is_yes(state["message"]) or asks_to_cancel(state["message"])
+    agreed = pending.order_id if pending and is_clear else None
     try:
         order = await tools.call("track_order", **({"order_id": agreed} if agreed else {}))
         wants_to_cancel = "intent" not in state or state["intent"].action is not Action.TRACK

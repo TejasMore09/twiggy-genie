@@ -49,6 +49,12 @@ def test_allergens(texts: list[str], known: list[str], unverified: list[str]) ->
     assert parse_allergens(texts) == (known, unverified)
 
 
+def test_allergens_in_hindi() -> None:
+    known, unverified = parse_allergens(["मूंगफली", "doodh", "अंडा", "jhinga"])
+    assert set(known) == {Allergen.PEANUT, Allergen.DAIRY, Allergen.EGG, Allergen.SHELLFISH}
+    assert unverified == []
+
+
 @pytest.mark.parametrize(
     "text",
     ["9123456789", "+91 91234 56789", "91-9123456789", "09123456789", "(+91) 9123456789"],

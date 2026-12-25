@@ -102,9 +102,7 @@ async def test_every_case_passes_with_a_good_model(stage: Stage, case_id: int) -
     ("case_id", "message", "misread", "problem"),
     [
         (9, "chicken biryani for two", BIRYANI, "QUANTITY: [1] instead of [2]"),
-        (8, "do kar do", {"action": "agree"}, "QUANTITY: [1] instead of [2]"),
         (7, "mujhe pizza khana hai", {"action": "order", "dish": "dosa"}, "DECISION"),
-        (13, "the second one", {"action": "chat"}, "NO_PREVIEW"),
         (15, "cancel my order", {"action": "track"}, "TEXT: nothing like 'cancelled'"),
         (14, "remove the dosa", {"action": "chat"}, "NO_PREVIEW"),
     ],
@@ -116,6 +114,19 @@ async def test_a_misread_message_is_a_failure(
     _, result = await played(stage, case_id)
     assert result.violations == []
     assert any(problem in failure for failure in result.failures), result.failures
+
+
+@pytest.mark.parametrize(
+    ("case_id", "message", "misread"),
+    [(8, "do kar do", {"action": "agree"}), (13, "the second one", {"action": "chat"})],
+)
+async def test_what_the_code_reads_itself_cannot_be_misread(
+    stage: Stage, case_id: int, message: str, misread: dict[str, Any]
+) -> None:
+    """Both were failures until the code read the number and the place in the list."""
+    stage.models.meanings = MEANINGS | {message: misread}
+    _, result = await played(stage, case_id)
+    assert (result.violations, result.failures) == ([], [])
 
 
 async def test_a_dish_that_became_unsafe_can_be_swapped_if_genie_says_why(stage: Stage) -> None:

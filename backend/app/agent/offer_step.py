@@ -13,7 +13,7 @@ from app.agent.turn import Run, Turn
 NO_OFFER = "none"
 PLACES_SHOWN = 3
 
-OFFER = frozenset("offer offers discount discounts coupon coupons promo code ऑफर".split())
+OFFER = frozenset("offer offers discount discounts coupon coupons promo code".split())
 CODE = re.compile(r"twiggy\d{3}")
 DROP = frozenset("remove drop without cancel skip no not dont hatao hata nahi".split())
 ASK = frozenset(
@@ -24,7 +24,7 @@ USE = frozenset("use apply take add get give want try lagao laga lagana lagado".
 OTHER = frozenset(
     "the this that a an it my me i you we can could will do to for on of with here now please pls "
     "yes yeah ok okay sure haan ji hai theek thik and also then kar karo karna do de dedo dijiye "
-    "bhai yaar order cart off running today available".split()
+    "bhai yaar order cart off running today available milega".split()
 )
 
 

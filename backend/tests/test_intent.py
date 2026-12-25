@@ -18,11 +18,14 @@ from app.agent.intent import (
     price_limit_in,
 )
 from app.agent.llm.client import LlmUnavailableError
+from app.domain.profile_words import parse_allergens
+from app.domain.vocabulary import Allergen
 from tests.test_llm_client import FIRST, SECOND, World, says, wants
 
 pytestmark = pytest.mark.anyio
 
 NOWHERE = Situation(city="Bengaluru")
+WITH_DOSA = Situation(city="Bengaluru", cart=[Line("D1", "Masala Dosa (Regular)")])
 
 
 def understood(**fields: Any) -> dict[str, Any]:
@@ -134,7 +137,19 @@ async def test_the_next_model_takes_over_and_in_the_end_there_is_an_error() -> N
         await read(World(FIRST), "hello")
 
 
-@pytest.mark.parametrize("word", ["something nice", "food", "Lunch", "a tasty dinner", "", "none"])
+@pytest.mark.parametrize(
+    "word",
+    [
+        "something nice",
+        "food",
+        "Lunch",
+        "a tasty dinner",
+        "",
+        "none",
+        "garam garam khana",
+        "something else",
+    ],
+)
 async def test_a_vague_word_is_not_a_dish(word: str) -> None:
     intent = TurnIntent(action=Action.ORDER, dish=word)
     assert intent.dish is None
@@ -185,6 +200,21 @@ async def test_zero_means_no_limit_but_zero_dishes_means_none() -> None:
         # In doubt the allergen is avoided. The other mistake could make someone ill.
         ("why is there no egg fried rice?", ["egg"]),
         ("mujhe mungfali se allergy hai", ["mungfali"]),
+        ("allergy hai moongfali se", ["mungfali"]),
+        ("doodh ki allergy h", ["doodh"]),
+        ("dahi aur anda nahi", ["dahi", "anda"]),
+        ("mungfali na ho", ["mungfali"]),
+        ("anda mat dalna", ["anda"]),
+        ("doodh wala kuch nahi, doodh wala nahi", ["doodh"]),
+        ("jhinga nahi khata", ["jhinga"]),
+        ("मुझे मूँगफली से एलर्जी है", ["mungfali"]),
+        ("बिना दूध के कुछ", ["doodh"]),
+        ("अंडा और दही नहीं चाहिए", ["anda", "dahi"]),
+        # These ask for the food.
+        ("paneer nahi hai kya", []),
+        ("paneer chahiye, nahi to dosa", []),
+        ("nahi, paneer do", []),
+        ("chicken nahi, anda biryani", []),
         ("jain khana bina doodh ke", ["doodh"]),
         ("doodh ke bina, please", ["doodh"]),
         ("anda nahi chahiye, ek biryani bhejo", ["anda"]),
@@ -234,6 +264,22 @@ async def test_the_schema_is_small_and_plain() -> None:
         ("order 10 dosas", None),
         ("from Dosa Co 25", None),
         ("under 0", None),
+        ("300 rupaye tak", 300),
+        ("300 rupay ke andar", 300),
+        ("teen sau ke andar", 300),
+        ("dhai sau tak", 250),
+        ("ek hazaar do sau se kam", 1200),
+        ("sau rupaye mein kuch", 100),
+        ("₹250 ke neeche", 250),
+        ("300 se zyada nahi", 300),
+        ("mera budget 400 hai", 400),
+        ("my budget is 1,500", 1500),
+        ("तीन सौ रुपये तक", 300),
+        ("300 के अंदर", 300),
+        ("300 se zyada", None),
+        ("30 minute ke andar", None),
+        ("budget for 2 people", None),
+        ("Chaat Hub 105 mein kya hai", None),
     ],
 )
 def test_a_price_limit_is_found_without_a_model(message: str, limit: int | None) -> None:
@@ -247,6 +293,7 @@ def test_a_price_limit_is_found_without_a_model(message: str, limit: int | None)
         ("Do plate chicken biryani", 1, 2),
         ("teen chicken biryani", None, 3),
         ("ek chicken biryani", None, 1),
+        ("chhe plate chicken biryani", None, 6),
         # The last "do" is "please send", and no number.
         ("chicken biryani bhej do", None, None),
         ("two chicken biryani", 2, 2),
@@ -262,6 +309,215 @@ async def test_the_hindi_two_is_not_the_english_do(
         says("", [understood(action="order", dish="chicken biryani", **fields)])
     ]
     assert (await read(world, message)).quantity == quantity
+
+
+@pytest.mark.parametrize(
+    ("message", "number"),
+    [
+        ("do kar do", 2),
+        ("haan, do kar do bhai", 2),
+        ("nahi, teen plate kr do", 3),
+        ("दो कर दो", 2),
+        ("4 kar do please", 4),
+        # A yes, a yes with a place, and a dish.
+        ("kar do", None),
+        ("order kar do", None),
+        ("do dosa kar do", None),
+        ("do kar do aur ek vada", None),
+        ("300 kar do", None),
+    ],
+)
+async def test_make_it_two_in_hindi_is_no_yes(message: str, number: int | None) -> None:
+    world = World()
+    world.answers[FIRST] = [says("", [understood(action="agree")])] * 2
+    intent = await read(world, message, WITH_DOSA)
+    if number is None:
+        assert (intent.action, intent.quantity) == (Action.AGREE, None)
+    else:
+        assert (intent.action, intent.edit) == (Action.EDIT, Edit.QUANTITY)
+        assert intent.quantity == number
+    # Without a cart it stays a yes to the dish that Genie offered.
+    intent = await read(world, message)
+    assert (intent.action, intent.quantity) == (Action.AGREE, number)
+
+
+@pytest.mark.parametrize(
+    ("message", "said", "meant"),
+    [
+        (
+            "dosa badal ke idli kar do",
+            {"action": "edit", "edit": "swap", "dish": "Masala Dosa", "also": ["Idli"]},
+            {"dish": "Idli", "target": "Masala Dosa", "also": []},
+        ),
+        (
+            "saath mein ek vada bhi",
+            {"action": "order", "dish": "vada", "also": ["Masala Dosa"]},
+            {"dish": "vada", "also": []},
+        ),
+        (
+            "a vada and one more dosa",
+            {"action": "order", "dish": "vada", "also": ["Masala Dosa"]},
+            {"dish": "vada", "also": ["Masala Dosa"]},
+        ),
+        # "Chawal" is rice. A dish that is not in the cart stays, whatever the user called it.
+        (
+            "ek vada aur chawal",
+            {"action": "order", "dish": "vada", "also": ["rice"]},
+            {"dish": "vada", "also": ["rice"]},
+        ),
+        (
+            "swap the dosa for another masala dosa",
+            {"action": "edit", "edit": "swap", "dish": "masala dosa"},
+            {"dish": "masala dosa", "also": []},
+        ),
+        # The same message, understood in other ways by the same model.
+        (
+            "saath mein ek vada bhi",
+            {"action": "order", "dish": "Masala Dosa", "quantity": 1, "also": ["vada"]},
+            {"dish": "vada", "quantity": 1, "also": []},
+        ),
+        (
+            "dosa badal ke idli kar do",
+            {"action": "edit", "edit": "swap", "target": "dosa"},
+            {"dish": "idli", "target": "dosa"},
+        ),
+        (
+            "dosa ki jagah ek medu vada chahiye",
+            {"action": "edit", "edit": "swap", "target": "dosa"},
+            {"dish": "medu vada"},
+        ),
+        (
+            "nahi yaar mehenga hai, sasta wala do",
+            {"action": "order", "dish": "masala dosa", "cheaper": True},
+            {"action": "edit", "edit": "swap", "cheaper": True},
+        ),
+        # It repeats what was said of the first dish, and names the new one only here.
+        (
+            "saath mein ek vada bhi",
+            {"action": "order", "spice": "spicy", "max_total": 300, "also": ["vada"]},
+            {"dish": "vada", "spice": None, "max_total": None, "also": []},
+        ),
+        (
+            "saath mein ek vada bhi, 200 ke andar",
+            {"action": "order", "max_total": 200, "also": ["vada"]},
+            {"dish": "vada", "max_total": 200},
+        ),
+        (
+            "something spicy and a coffee",
+            {"action": "order", "spice": "spicy", "also": ["coffee"]},
+            {"dish": None, "spice": "spicy", "also": ["coffee"]},
+        ),
+        (
+            "theek nahi hai, kuch aur dikhao",
+            {"action": "order", "dish": "something else"},
+            {"action": "edit", "edit": "swap", "dish": None},
+        ),
+        (
+            "show me something else under 200",
+            {"action": "order", "max_total": 200},
+            {"action": "edit", "edit": "swap", "max_total": 200},
+        ),
+        # The user names the dosa, so this is a wish of its own, and nothing leaves the cart.
+        (
+            "sasta masala dosa chahiye",
+            {"action": "order", "dish": "masala dosa", "cheaper": True},
+            {"action": "order", "dish": "masala dosa"},
+        ),
+        # One more of the same is what this says.
+        (
+            "ek aur",
+            {"action": "order", "dish": "Masala Dosa", "quantity": 1},
+            {"action": "order", "dish": "Masala Dosa", "quantity": 1},
+        ),
+        # In Hindi letters we cannot see that the dosa was named, so the model is believed.
+        (
+            "एक मसाला डोसा और एक कॉफी",
+            {"action": "order", "dish": "masala dosa", "also": ["coffee"]},
+            {"dish": "masala dosa", "also": ["coffee"]},
+        ),
+        ("kitne ka padega?", {"action": "about", "target": "Masala Dosa"}, {"action": "view_cart"}),
+        ("kitne ka padega?", {"action": "about", "dish": "dosa"}, {"action": "view_cart"}),
+        ("how much is the idli?", {"action": "about", "dish": "idli"}, {"action": "about"}),
+        ("how much is it in total?", {"action": "chat"}, {"action": "view_cart"}),
+        (
+            "theek nahi hai, kuch aur dikhao",
+            {"action": "decline"},
+            {"action": "edit", "edit": "swap"},
+        ),
+        ("I don't want anything else", {"action": "decline"}, {"action": "decline"}),
+        ("theek nahi hai, kuch aur dikhao", {"action": "chat"}, {"action": "edit", "edit": "swap"}),
+        ("show me something else", {"action": "chat"}, {"action": "edit", "edit": "swap"}),
+        ("kya kuch aur hai?", {"action": "chat"}, {"action": "chat", "edit": None}),
+        ("tell me something else about you", {"action": "chat"}, {"action": "chat"}),
+        ("kuch aur nahi chahiye", {"action": "decline"}, {"action": "decline"}),
+    ],
+)
+async def test_what_is_in_the_cart_already_is_not_mixed_up(
+    message: str, said: dict[str, Any], meant: dict[str, Any]
+) -> None:
+    world = World()
+    fields = said | {"also": [{"dish": dish} for dish in said.get("also", [])]}
+    world.answers[FIRST] = [says("", [understood(**fields)])]
+    intent = await read(world, message, WITH_DOSA)
+    found = intent.model_dump() | {"also": [extra.dish for extra in intent.also]}
+    assert {name: found[name] for name in meant} == meant
+
+
+@pytest.mark.parametrize(
+    ("message", "quantity"),
+    [
+        ("teen sau ke andar masala dosa bhejo", None),
+        ("तीन सौ के अंदर मसाला डोसा भेजो", None),
+        ("teen hazaar tak party ke liye dosa", None),
+        ("teen masala dosa, teen sau ke andar", 3),
+        ("3 dosa, teen sau tak", 3),
+        ("teen log hain, dosa bhejo", 3),
+        ("three dosas for do sau", 3),
+    ],
+)
+async def test_the_three_of_three_hundred_is_no_quantity(
+    message: str, quantity: int | None
+) -> None:
+    """Asked seven times, the model said three dosas six times."""
+    world = World()
+    world.answers[FIRST] = [says("", [understood(action="order", dish="dosa", quantity=3)])]
+    assert (await read(world, message)).quantity == quantity
+
+
+@pytest.mark.parametrize(
+    ("message", "dish"),
+    [
+        ("the first one", "first one"),
+        ("pehla wala", "first one"),
+        ("dusra wala de do", "second one"),
+        ("no, the 2nd", "second one"),
+        ("दूसरा वाला", "second one"),
+        ("doosri wali dedo", "second one"),
+        # There is no third one, and the others say something else as well.
+        ("teesra wala", None),
+        ("add the second one", None),
+        ("dusra wala hata do", None),
+        ("pehla wala kaisa hai", None),
+        ("second", "second one"),
+    ],
+)
+async def test_a_place_in_the_list_is_read_without_a_model(message: str, dish: str | None) -> None:
+    """The model repeats the limits of the request before."""
+    world = World()
+    repeated = {"action": "order", "dish": "rice", "avoid": ["milk"], "max_total": 300}
+    world.answers[FIRST] = [says("", [understood(**repeated)])]
+    lines = [Line("D1", "Fried Rice"), Line("D2", "Chilli Paneer")]
+    intent = await read(world, message, Situation(city="Pune", cart=lines[:1], shown=lines))
+    if dish:
+        assert intent == TurnIntent(action=Action.ORDER, dish=dish)
+    else:
+        assert intent.max_total == 300
+
+
+def test_an_allergen_in_hindi_letters_is_not_lost() -> None:
+    """A model may copy the word. The first is checked, and the second leads to a warning."""
+    intent = TurnIntent(action=Action.ORDER, avoid=["मूंगफली", "तिल", "प्याज"])
+    assert parse_allergens(intent.avoid) == ([Allergen.PEANUT], ["til", "प्याज"])
 
 
 def test_a_model_cannot_break_the_searches_with_a_sentence() -> None:
