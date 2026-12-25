@@ -225,23 +225,27 @@ const NEAR_THE_END_PX = 160;
  */
 function useFollow({ turns, confirmationId }: Conversation, list: React.RefObject<HTMLElement | null>) {
   const isFollowing = useRef(true);
+  const before = useRef(0);
   const newest = turns.at(-1)?.id;
-  useEffect(() => {
-    let before = window.scrollY;
-    const look = () => {
-      const { scrollHeight, clientHeight } = document.documentElement;
-      // Only a person scrolls up. This page only ever scrolls down.
-      if (window.scrollY < before) isFollowing.current = false;
-      if (scrollHeight - clientHeight - window.scrollY < NEAR_THE_END_PX) isFollowing.current = true;
-      before = window.scrollY;
-    };
-    window.addEventListener("scroll", look, { passive: true });
-    return () => window.removeEventListener("scroll", look);
+  const look = useCallback(() => {
+    const { scrollHeight, clientHeight } = document.documentElement;
+    // Only a person scrolls up. This page only ever scrolls down.
+    if (window.scrollY < before.current) isFollowing.current = false;
+    if (scrollHeight - clientHeight - window.scrollY < NEAR_THE_END_PX) isFollowing.current = true;
+    before.current = window.scrollY;
   }, []);
   useEffect(() => {
+    before.current = window.scrollY;
+    window.addEventListener("scroll", look, { passive: true });
+    return () => window.removeEventListener("scroll", look);
+  }, [look]);
+  useEffect(() => {
     isFollowing.current = true;
+    before.current = window.scrollY;
   }, [newest]);
   useEffect(() => {
+    // The browser tells of a scroll one frame later, and the answer can be faster than that.
+    look();
     const turn = list.current?.lastElementChild;
     if (!turn || !isFollowing.current) return;
     const { scrollHeight, clientHeight } = document.documentElement;
@@ -249,7 +253,8 @@ function useFollow({ turns, confirmationId }: Conversation, list: React.RefObjec
     const start = turn.getBoundingClientRect().top + window.scrollY;
     const top = confirmationId ? end : Math.min(end, start);
     if (top > window.scrollY) window.scrollTo({ top });
-  }, [turns, confirmationId, list]);
+    before.current = window.scrollY;
+  }, [turns, confirmationId, list, look]);
 }
 
 /**
