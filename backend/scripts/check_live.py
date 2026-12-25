@@ -283,15 +283,20 @@ async def check_account(web: str, api: str) -> bool:
 
 
 async def check_demo_logins(web: str) -> bool:
-    """The accounts that the README offers. Visitors may change them, so only the login counts."""
+    """The accounts that the README offers: they can log in, but they cannot be changed."""
     found = []
     for name in ("veg", "jain", "nonveg"):
         login = {"email": f"{name}@twiggy.example", "password": "order-with-genie"}
         async with httpx2.AsyncClient(timeout=90, headers={"Origin": web}) as browser:
             await browser.post(f"{web}/api/auth/login", json=login)
-            found.append((await browser.get(f"{web}/api/me")).status_code)
+            reply = await browser.get(f"{web}/api/addresses")
+            found.append(str(reply.status_code))
+            if reply.is_success:
+                # Choosing the address that is in use already would change nothing.
+                url = f"{web}/api/addresses/{reply.json()[0]['id']}/use"
+                found[-1] = (await browser.post(url)).json().get("code", "can be changed")
             await browser.post(f"{web}/api/auth/logout")
-    return report("Test logins of the README", found == [200] * 3, str(found))
+    return report("Test logins of the README", found == ["DEMO_ACCOUNT"] * 3, str(found))
 
 
 async def check_key_and_delete(

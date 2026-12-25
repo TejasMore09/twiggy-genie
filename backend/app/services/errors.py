@@ -35,6 +35,16 @@ class WrongPasswordError(ServiceError):
     code = "WRONG_PASSWORD"
 
 
+class DemoAccountError(ServiceError):
+    code = "DEMO_ACCOUNT"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "This is a shared demo account, so it can't be changed or deleted.",
+            "Sign up for your own account to try this.",
+        )
+
+
 class AddressInUseError(ServiceError):
     code = "ADDRESS_IN_USE"
 

@@ -1,13 +1,15 @@
 """Three accounts that anybody can log in to. The README names them.
 
-Their password is public on purpose. They hold no real data, and nobody can delete them.
+Their password is public on purpose, and they hold no real data. Nobody can change their profile
+or delete them (services/demo.py).
 """
 
 from pydantic import SecretStr
 
 from app.db.engine import Database
 from app.domain.vocabulary import Allergen, City, Diet
-from app.services.accounts import DEMO_DOMAIN, SignUpInput, sign_up
+from app.services.accounts import SignUpInput, sign_up
+from app.services.demo import DEMO_DOMAIN
 from app.services.errors import EmailTakenError
 from app.services.profiles import ProfileInput
 

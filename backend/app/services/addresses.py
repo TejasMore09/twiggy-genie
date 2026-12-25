@@ -15,6 +15,7 @@ from app.db.engine import Database
 from app.db.models import Address, Profile
 from app.domain.places import find_place
 from app.domain.vocabulary import City
+from app.services.demo import refuse_for_demo
 from app.services.errors import AddressInUseError, InvalidArgumentError, NotFoundError
 from app.services.profiles import OneLine, PlaceInput, load_profile
 
@@ -69,6 +70,11 @@ async def _open_book(session: AsyncSession, user_id: UUID) -> Profile:
     return profile
 
 
+async def _open_to_change(session: AsyncSession, user_id: UUID) -> Profile:
+    await refuse_for_demo(session, user_id)
+    return await _open_book(session, user_id)
+
+
 async def _find(session: AsyncSession, user_id: UUID, address_id: UUID) -> Address:
     address = await session.scalar(
         select(Address).where(Address.id == address_id, Address.user_id == user_id)
@@ -103,7 +109,7 @@ async def list_addresses(database: Database, user_id: UUID) -> list[AddressView]
 async def add_address(database: Database, user_id: UUID, data: AddressInput) -> AddressView:
     """Adding an address does not change where food goes."""
     async with database.for_user(user_id) as session:
-        profile = await _open_book(session, user_id)
+        profile = await _open_to_change(session, user_id)
         count = await session.scalar(select(func.count()).where(Address.user_id == user_id))
         if count is not None and count >= MAX_ADDRESSES:
             raise InvalidArgumentError(
@@ -120,7 +126,7 @@ async def change_address(
     database: Database, user_id: UUID, address_id: UUID, data: AddressInput
 ) -> AddressView:
     async with database.for_user(user_id) as session:
-        profile = await _open_book(session, user_id)
+        profile = await _open_to_change(session, user_id)
         address = await _find(session, user_id, address_id)
         address.label = data.label
         _write(address, data)
@@ -132,7 +138,7 @@ async def change_address(
 
 async def use_address(database: Database, user_id: UUID, address_id: UUID) -> AddressView:
     async with database.for_user(user_id) as session:
-        profile = await _open_book(session, user_id)
+        profile = await _open_to_change(session, user_id)
         address = await _find(session, user_id, address_id)
         put_in_use(profile, address)
         await session.flush()
@@ -143,7 +149,7 @@ async def delete_address(database: Database, user_id: UUID, address_id: UUID) ->
     """The address in use stays, so one always remains and food never goes somewhere else
     without the user choosing it."""
     async with database.for_user(user_id) as session:
-        profile = await _open_book(session, user_id)
+        profile = await _open_to_change(session, user_id)
         address = await _find(session, user_id, address_id)
         if address.id == profile.address_id:
             raise AddressInUseError(

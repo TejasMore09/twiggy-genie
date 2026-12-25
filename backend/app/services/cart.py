@@ -7,7 +7,7 @@ from typing import Annotated
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select, text
+from sqlalchemy import delete, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,6 +28,8 @@ from app.services.catalog import (
     restaurant_problems,
     travel_to,
 )
+from app.services.clock import utc_now
+from app.services.demo import CART_KEPT_FOR, is_demo
 from app.services.errors import (
     CartEmptyError,
     CartRestaurantConflictError,
@@ -184,10 +186,38 @@ def _check_dish(dish: Dish, restaurant: Restaurant, rules: EatingRules) -> None:
         )
 
 
-async def active_cart(session: AsyncSession, user_id: UUID, *, lock: bool = False) -> Cart | None:
+async def _find_cart(session: AsyncSession, user_id: UUID, lock: bool) -> Cart | None:
     query = select(Cart).where(Cart.user_id == user_id, Cart.status == "active")
-    found: Cart | None = await session.scalar(query.with_for_update() if lock else query)
+    if lock:
+        # After waiting for another request, its changes have to be seen.
+        query = query.with_for_update().execution_options(populate_existing=True)
+    found: Cart | None = await session.scalar(query)
     return found
+
+
+def _is_left_behind(cart: Cart | None) -> bool:
+    return (
+        cart is not None
+        and cart.restaurant_id is not None
+        and utc_now() - cart.changed_at > CART_KEPT_FOR
+    )
+
+
+async def active_cart(session: AsyncSession, user_id: UUID, *, lock: bool = False) -> Cart | None:
+    """Lock it to change or preview it. That also counts as using the cart.
+
+    In a demo account the next visitor must not find the dishes of the last one, so a cart that
+    nobody used for a while is emptied here, where every request passes."""
+    cart = await _find_cart(session, user_id, lock)
+    if _is_left_behind(cart) and await is_demo(session, user_id):
+        # Someone else may have used it a moment ago, so look again with the lock.
+        cart = await _find_cart(session, user_id, lock=True)
+        if cart is not None and _is_left_behind(cart):
+            await session.execute(delete(CartItem).where(CartItem.cart_id == cart.id))
+            move_to(cart, None)
+    if cart is not None and lock:
+        cart.changed_at = utc_now()
+    return cart
 
 
 async def lock_cart(session: AsyncSession, user_id: UUID) -> Cart:

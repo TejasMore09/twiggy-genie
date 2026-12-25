@@ -141,7 +141,7 @@ erDiagram
 | `restaurants` | `id text` (R001), `name`, `city`, `cuisine`, `description_raw`, `injection_flag`, `lat`, `lng`, `rating`, `open_hours`, `is_open`, `price_band` | Index `(city, cuisine)`. `price_band` 1 to 4 |
 | `dishes` | `id text` (D0001), `restaurant_id`, `name`, `veg_type`, `jain_friendly`, `spice_level`, `allergens text[]`, `price_paise`, `prep_minutes`, `rating` | Index on `restaurant_id`. Spice **0** to 5. Check: Jain-friendly implies `veg` |
 | `offers` | `code` PK, `restaurant_id`, `percent null`, `amount_paise null`, `max_discount_paise null`, `min_total_paise` | One per restaurant (§16.2). The app can only read it |
-| `carts` | `id uuid`, `user_id`, `restaurant_id null`, `offer_code null`, `status` | **Partial unique index: one active cart per user**. Composite FK `(offer_code, restaurant_id)`, so a cart cannot use the offer of another restaurant |
+| `carts` | `id uuid`, `user_id`, `restaurant_id null`, `offer_code null`, `status`, `changed_at` | **Partial unique index: one active cart per user**. Composite FK `(offer_code, restaurant_id)`, so a cart cannot use the offer of another restaurant |
 | `cart_items` | `cart_id`, `user_id`, `dish_id`, `quantity` | Unique `(cart_id, dish_id)`. Quantity 1 to 50. Composite FK `(cart_id, user_id)` |
 | `order_confirmations` | `id text`, `user_id`, `cart_id`, `cart_hash`, `subtotal_paise`, `discount_paise`, `offer_code null`, `total_paise`, `payment_method`, `stage`, `reasons text[]`, `parent_id null`, `expires_at`, `consumed_at` | Composite FK `(cart_id, user_id)`, index `(user_id, expires_at)`. Total = subtotal − discount. No discount without an offer |
 | `orders` | `id text`, `user_id`, `restaurant_id`, `confirmation_id`, `subtotal_paise`, `discount_paise`, `offer_code null`, `total_paise`, `payment_method`, `address_snapshot jsonb`, `prep_minutes`, `travel_minutes`, `sim_speed`, `placed_at`, `cancelled_at` | **Unique `confirmation_id`**. Index `(user_id, placed_at desc)`. No `status` column (§7) |
@@ -167,7 +167,7 @@ The first line of defence is that every service function takes a `user_id`, and 
 
 ### Seeding
 
-An idempotent upsert from `data/*.json` that keeps all ids and validates every row. It also adds the three demo accounts of the README if they are missing (`services/demo_logins.py`). Their password is public, they hold no real data, and they cannot be deleted. Findings the seed and code must handle, all **[verified]**:
+An idempotent upsert from `data/*.json` that keeps all ids and validates every row. It also adds the three demo accounts of the README if they are missing (`services/demo_logins.py`). Their password is public and they hold no real data. Because many people share them, `services/demo.py` refuses every change of their profile and addresses, and deleting them, with `DEMO_ACCOUNT`. Their cart is emptied by the next request after 30 minutes without a change or a preview, so nobody needs a background job. Findings the seed and code must handle, all **[verified]**:
 
 - `spice_level` runs from **0** to 5, not 1 to 5. 430 dishes have level 0. A 1 to 5 check would reject 14% of the menu.
 - Restaurant names do not match what they sell. "Biryani Hub 70" is Healthy and "Dosa Junction 7" is Desserts. Search must match dish and cuisine, never infer food from a restaurant's name.
@@ -810,7 +810,7 @@ Live addresses: web `https://twiggy-genie-delta-sable.vercel.app`, API and MCP `
 
 Both database URLs use Neon's direct host, not the pooled one. One backend instance with a small pool of its own does not need a second pooler, and prepared statements and migration locks work without special handling.
 
-`backend/scripts/check_live.py` checks a deployment from the outside: health, MCP auth, tool calls, an order, and a conversation with Genie through the web proxy (order, "make it two", swap, "yes"), which also shows that the events are not held back. It also signs up, logs out and logs in through the web app with a made-up email, and deletes that account again. It logs in to the three demo accounts of the README. And it opens every filter that the home page offers, and compares what Explore finds with what was promised. It shows the weather there, or "no weather", which is no failure. One order goes the way of the checkout page, with an offer: it checks that the bill adds up, and that an offer taken off after the preview stops the order. For voice it sends one second of a hum, and shows whether Genie's own voice answers, which is no failure if it does not.
+`backend/scripts/check_live.py` checks a deployment from the outside: health, MCP auth, tool calls, an order, and a conversation with Genie through the web proxy (order, "make it two", swap, "yes"), which also shows that the events are not held back. It also signs up, logs out and logs in through the web app with a made-up email, and deletes that account again. It logs in to the three demo accounts of the README and checks that they cannot be changed. And it opens every filter that the home page offers, and compares what Explore finds with what was promised. It shows the weather there, or "no weather", which is no failure. One order goes the way of the checkout page, with an offer: it checks that the bill adds up, and that an offer taken off after the preview stops the order. For voice it sends one second of a hum, and shows whether Genie's own voice answers, which is no failure if it does not.
 
 ### 12.2 Configuration
 
@@ -913,7 +913,7 @@ Times are IST and are elapsed time, including tests, your commit and the deploy.
 | | 24. Ratings, reorder, "your usual", ranking (migration 0006) | 2 h | A new user gets the same answers as before: 1,728 searches and menus compared with the version before. Built on 25 Dec |
 | | 25. Voice in and out | 1.5 h | Works in Chrome and on a phone. Built on 25 Dec, the phone is still to be checked |
 | | 26. Drafts: README, `ARCHITECTURE.md`, AI usage log, test logins | 1 h | Setup works from a clean clone. Drafts written on 25 Dec |
-| | 27. Group orders (migration 0007) | 3 h | All isolation tests of §16.5 pass |
+| | 27. Group orders (migration 0008) | 3 h | All isolation tests of §16.5 pass |
 | **Sun 27** | 28. Full check: contract suite, accessibility, phone, incognito, microphone, Claude | 09:00–11:00 | No open problem |
 | | 29. Final eval run, numbers in the README | 11:00–12:00 | Report matches the live commit |
 | | 30. Secret scan of the full history, documents finished | 12:00–13:00 | Every submission item ticked |
@@ -1319,7 +1319,8 @@ The guide shows the address of the API itself, because assistants cannot connect
 | 0004 | 21 | Table `addresses`, filled from the profiles. `profiles`: `phone`, `payment_preference`, `address_id`. `llm_calls.user_id` may be empty. Function `delete_my_account()` |
 | 0005 | 22 | Table `offers`. `offer_code` in `carts`, `order_confirmations` and `orders`, with foreign keys. Check: no discount without an offer |
 | 0006 | 24 | Tables `order_ratings` and `dish_ratings`. `delete_my_account()` deletes their rows too |
-| 0007 | 27 | Tables `group_orders`, `group_members`, `group_items`. Functions `is_group_member()` and `join_group()` |
+| 0007 | 26 | `carts.changed_at`, to empty a cart that was left in a demo account |
+| 0008 | 27 | Tables `group_orders`, `group_members`, `group_items`. Functions `is_group_member()` and `join_group()` |
 
 0003 comes first on purpose. Orders then have the right shape from the first one, and offers only have to fill in a discount that until then is 0.
 

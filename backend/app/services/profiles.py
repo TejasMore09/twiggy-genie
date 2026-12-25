@@ -21,6 +21,7 @@ from app.domain.guardrails import EatingRules
 from app.domain.places import CITY_CENTRE, find_place
 from app.domain.profile_words import parse_allergens, parse_city, parse_diet, parse_phone
 from app.domain.vocabulary import Allergen, City, Diet, PaymentMethod
+from app.services.demo import refuse_for_demo
 from app.services.errors import NotFoundError
 
 DietWord = Annotated[
@@ -159,6 +160,7 @@ async def get_profile(database: Database, user_id: UUID) -> ProfileView:
 
 async def update_profile(database: Database, user_id: UUID, data: ProfileChange) -> AccountProfile:
     async with database.for_user(user_id) as session:
+        await refuse_for_demo(session, user_id)
         profile = await load_profile(session, user_id)
         apply_preferences(profile, data)
         profile.display_name = data.display_name

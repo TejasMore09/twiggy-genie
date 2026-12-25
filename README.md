@@ -32,7 +32,7 @@ The payment, the delivery, the offers and the restaurants are simulated. The API
 
 3. Say "yes" or press **Confirm** to order. The order then moves by itself, 6 times faster than in real life.
 
-These accounts are shared. Somebody else may have changed the profile or left dishes in the cart, so for a clean start [sign up](https://twiggy-genie-delta-sable.vercel.app/signup). It takes half a minute, and the email does not have to exist.
+These accounts are shared. Nobody can change their food rules, budget or address, and a cart that nobody used for 30 minutes is emptied. Two people at the same moment do share the cart and the list of orders, so for an account of your own [sign up](https://twiggy-genie-delta-sable.vercel.app/signup). It takes half a minute, and the email does not have to exist.
 
 ## Get a test token
 

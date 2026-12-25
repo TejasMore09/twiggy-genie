@@ -295,6 +295,8 @@ class Cart(Base):
     offer_code: Mapped[str | None]
     status: Mapped[str] = mapped_column(server_default="active")
     created_at: Mapped[datetime] = _created_at()
+    # Or previewed.
+    changed_at: Mapped[datetime] = _created_at()
 
 
 class CartItem(Base):
