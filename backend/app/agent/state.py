@@ -40,6 +40,8 @@ class Pending(BaseModel):
     order_id: str | None = None
     dish_ids: list[str] = []
     quantity: int | None = None
+    # The limit said with the request that this question is about.
+    max_total: int | None = None
 
 
 class ChatState(BaseModel):
@@ -51,6 +53,8 @@ class ChatState(BaseModel):
     # Limits of the request that filled the cart. A swap has to keep them.
     diet: DietName | None = None
     max_total: int | None = None
+    # The same limit, but it outlives an edit. "Make it two" may pass it, and then Genie says so.
+    said_limit: int | None = None
     # Chosen for this order. Without it, the one from the profile is used.
     payment_method: PaymentMethod | None = None
     # The confirmation of the last order, so that a second press of the button is understood.

@@ -552,6 +552,7 @@ A *signal* is any of: dish, cuisine, course ("dessert"), spice, "light", a state
 - "The second one" is the second dish that Genie's last message named.
 - Every edit changes the cart hash, so the old confirmation stops working and a new preview is shown.
 - "Do kar do" means "make it two" and is an edit, although "kar do" alone is a yes.
+- **A limit said earlier is not forgotten.** "Under ₹300" chooses the dish. If a later message takes the total above it, Genie says so once: "That's ₹544, above the ₹300 you mentioned." Then it asks as always. A newer limit replaces it, and it ends with the order or an empty cart.
 - "Yes, but make it two" is an edit, not a yes. The fast path only accepts a message that is entirely an approval.
 
 ### 9.4 Confirmation gate

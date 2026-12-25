@@ -58,6 +58,8 @@ class Turn(TypedDict, total=False):
     is_late_yes: bool
     # Said before the main text, such as what Genie assumed.
     note: str
+    # What the cart cost before this message.
+    total_before: int
     # The most the cart may cost after this request.
     limit: int | None
     next: str

@@ -17,6 +17,7 @@ SPICE = ("not spicy", "mild", "medium", "spicy", "very spicy", "extremely spicy"
 # The card next to it has the dishes, the total, the time, the address and the warnings.
 SHALL_I = "Shall I place this order?"
 HOW_LONG = "It takes about {} min from the moment you order."
+ABOVE_LIMIT = "That's {}, above the {} you mentioned."
 PLACED = "Your order is placed. You can cancel it until the kitchen starts."
 ASK_AGAIN = "Nothing is ordered yet. Do you still want to order?"
 WELCOME = "You're welcome!"

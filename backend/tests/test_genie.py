@@ -463,6 +463,70 @@ async def test_the_limit_covers_all_dishes_of_a_message(stage: Stage) -> None:
         assert asked == {"max_total": limit}
 
 
+async def with_a_limit(stage: Stage) -> tuple[Visitor, Any]:
+    visitor = await stage.visitor()
+    first = await visitor.say("masala dosa under 300", **DOSA, max_total=300)
+    assert first.previews[0].total <= 300
+    assert "you mentioned" not in first.text
+    return visitor, first
+
+
+async def test_an_edit_that_passes_the_limit_says_so_and_still_asks(stage: Stage) -> None:
+    visitor, _ = await with_a_limit(stage)
+    turn = await visitor.say("make it two", action="edit", edit="quantity", quantity=2)
+    total = turn.previews[0].total
+    assert total > 300
+    assert f"That's ₹{total}, above the ₹300 you mentioned. Shall I place this order?" in turn.text
+    assert await visitor.orders() == []
+    # Said once. The next message is about something else.
+    turn = await visitor.say("make it three", action="edit", edit="quantity", quantity=3)
+    assert "you mentioned" not in turn.text
+    # Back below it, and above it again.
+    turn = await visitor.say("just one", action="edit", edit="quantity", quantity=1)
+    assert "you mentioned" not in turn.text
+    turn = await visitor.say("make it two", action="edit", edit="quantity", quantity=2)
+    assert "above the ₹300 you mentioned" in turn.text
+    await visitor.say("yes")
+    assert len(await visitor.orders()) == 1
+
+
+async def test_a_dish_that_is_added_can_pass_the_limit_too(stage: Stage) -> None:
+    visitor, first = await with_a_limit(stage)
+    turn = await visitor.say("add another dosa", **DOSA)
+    assert turn.previews[0].total > 300 >= first.previews[0].total
+    assert "above the ₹300 you mentioned" in turn.text
+
+
+async def test_the_newest_limit_is_the_one_that_counts(stage: Stage) -> None:
+    visitor, _ = await with_a_limit(stage)
+    two = {"action": "edit", "edit": "quantity", "quantity": 2}
+    turn = await visitor.say("make it two, up to 5000 is fine", **two, max_total=5000)
+    assert "you mentioned" not in turn.text
+
+
+async def test_the_limit_of_a_question_counts_for_its_answer(stage: Stage) -> None:
+    """Nothing fits all of it, so Genie offers something close, and the user takes that."""
+    visitor = await stage.visitor(diet="veg")
+    offer = await visitor.say(
+        "two prawn curries under 700", action="order", dish="prawn curry", quantity=2, max_total=700
+    )
+    assert offer.decisions[0]["kind"] == "offer"
+    taken = await visitor.say("yes")
+    price = taken.previews[0].total // 2
+    turn = await visitor.say("make it five", action="edit", edit="quantity", quantity=5)
+    assert ("above the ₹700 you mentioned" in taken.text) == (price * 2 > 700)
+    assert "above the ₹700 you mentioned" in turn.text
+
+
+async def test_a_limit_ends_with_its_order(stage: Stage) -> None:
+    visitor, _ = await with_a_limit(stage)
+    await visitor.say("yes")
+    await visitor.say("a masala dosa", **DOSA)
+    turn = await visitor.say("make it two", action="edit", edit="quantity", quantity=2)
+    assert turn.previews[0].total > 300
+    assert "you mentioned" not in turn.text
+
+
 async def test_a_limit_does_not_count_what_was_there_before(
     stage: Stage, database: Database
 ) -> None:

@@ -72,13 +72,27 @@ async def preview(state: Turn, runtime: Run) -> Turn:
         await runtime.context.emit("cart.updated", {"cart": view["cart"]})
     await runtime.context.emit("preview", {"preview": view | {"stage": 1}})
     unknown = texts.cannot_track_what(parse_allergens(avoid)[1])
+    above = _above_the_limit(state, view["total"])
     waiting = Pending(waiting=Waiting.ORDER, confirmation_id=view["confirmation_id"])
     return {
-        "text": texts.sentences(note, unknown, "" if note == texts.SAY_YES else texts.SHALL_I),
+        "text": texts.sentences(
+            note, above, unknown, "" if note == texts.SAY_YES else texts.SHALL_I
+        ),
         # With the offer that was just used, so that it is not suggested again.
         "cart": view["cart"],
         "memory": remember(state, pending=waiting),
     }
+
+
+def _above_the_limit(state: Turn, total: int) -> str:
+    """Said once, by the message that takes the cart over a limit the user named earlier."""
+    said, limit = state["memory"].said_limit, state["limit"]
+    if said is None or not state["total_before"] <= said < total:
+        return ""
+    if limit is not None and total > limit:
+        # The preview itself already warns about a limit from this very message.
+        return ""
+    return texts.ABOVE_LIMIT.format(texts.rupees(total), texts.rupees(said))
 
 
 async def confirm(state: Turn, runtime: Run) -> Turn:

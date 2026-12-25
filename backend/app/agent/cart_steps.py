@@ -59,13 +59,17 @@ async def shop(state: Turn, runtime: Run) -> Turn:
         return {"next": "respond", "text": texts.problem(error)}
     before = 0 if situation.may_replace_cart else state["cart"]["total"]
     choices = _choices_to_show(state, toolbox.added[0], options)
+    memory = remember(state, diet=intent.diet, max_total=intent.max_total, shown=choices)
+    if not before:
+        # "Add a coffee under 100" is about the coffee, not about the whole cart.
+        memory.said_limit = intent.max_total
     await cards.show_options(runtime.context.emit, choices, has_pick=True)
     return {
         "next": "preview",
         "cart": toolbox.cart,
         "note": texts.sentences(decision.assumption, texts.picked(choices), missing),
         "limit": before + intent.max_total if intent.max_total else None,
-        "memory": remember(state, diet=intent.diet, max_total=intent.max_total, shown=choices),
+        "memory": memory,
     }
 
 
@@ -172,7 +176,11 @@ async def take(state: Turn, runtime: Run) -> Turn:
             "memory": remember(state, pending=waiting, shown=[option]),
         }
     await announce(runtime, Kind.ACT, Rule.ACT, "The user chose an offered dish.")
-    return {"next": "preview", "cart": toolbox.cart}
+    said_limit = state["memory"].said_limit
+    if pending and (pending.waiting is Waiting.NEW_CART or not state["situation"].cart):
+        said_limit = pending.max_total
+    memory = remember(state, said_limit=intent.max_total or said_limit)
+    return {"next": "preview", "cart": toolbox.cart, "memory": memory}
 
 
 async def edit(state: Turn, runtime: Run) -> Turn:
@@ -211,8 +219,15 @@ async def edit(state: Turn, runtime: Run) -> Turn:
     else:
         old = next(row for row in state["cart"]["items"] if row["dish_id"] == target.dish_id)
         note = f"I removed {_with_reason(target.name, old, state['situation'])}."
-    # "Under 300" was about the number that the user has now changed.
-    return _after_edit(state, cart, note) | {"memory": remember(state, max_total=None)}
+    # "Under 300" was about the number that the user has now changed. A swap need not keep it.
+    memory = _with_limit(state, max_total=None)
+    return _after_edit(state, cart, note) | {"memory": memory}
+
+
+def _with_limit(state: Turn, **changes: Any) -> ChatState:
+    """ "Make it two, under 500" is a new limit. Without one, the earlier one still counts."""
+    said = state["intent"].max_total or state["memory"].said_limit
+    return remember(state, said_limit=said, **changes)
 
 
 def kind_of_edit(intent: TurnIntent) -> Edit:
@@ -341,7 +356,8 @@ async def _swap(state: Turn, runtime: Run, target: Line) -> Turn:
     compared = texts.spice_change(old["spice_level"], new.spice_level) if asked.spice else ""
     gone = _with_reason(target.name, old, situation)
     comma = "," if gone != target.name else ""
-    return _after_edit(state, cart, f"I swapped {gone}{comma} for {new.dish}{compared}.")
+    note = f"I swapped {gone}{comma} for {new.dish}{compared}."
+    return _after_edit(state, cart, note) | {"memory": _with_limit(state)}
 
 
 def _spice_range(asked: TurnIntent, old: int) -> tuple[int, int]:

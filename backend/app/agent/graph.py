@@ -55,8 +55,13 @@ async def load(state: Turn, runtime: Run) -> Turn:
     chat = state["chat"]
     cart = await runtime.context.shop.call("view_cart")
     place = cart["restaurant"]
+    forgotten: dict[str, Any] = {"pending": None, "shown": [], "about_order": False}
+    if not cart["items"]:
+        # The limit was for what is gone.
+        forgotten["said_limit"] = None
     return {
         "cart": cart,
+        "total_before": cart["total"],
         "situation": Situation(
             city=state["city"],
             cart=cart_lines(cart),
@@ -67,7 +72,7 @@ async def load(state: Turn, runtime: Run) -> Turn:
             already_asked=bool(chat.pending and chat.pending.waiting is Waiting.ANSWER),
         ),
         # What was pending or shown counts for this message only.
-        "memory": chat.model_copy(update={"pending": None, "shown": [], "about_order": False}),
+        "memory": chat.model_copy(update=forgotten),
         "note": "",
         "limit": None,
     }
@@ -286,7 +291,9 @@ async def ask(state: Turn, runtime: Run) -> Turn:
         waiting = Waiting.NEW_CART
     elif decision.kind is Kind.OFFER and decision.options:
         waiting = Waiting.CHOICE
-    pending: Pending | None = Pending(waiting=waiting, quantity=intent.quantity)
+    pending: Pending | None = Pending(
+        waiting=waiting, quantity=intent.quantity, max_total=intent.max_total
+    )
     if decision.kind is Kind.OFFER and not decision.options:
         pending = None
     # The text of P4 names one dish, so a yes means that dish.
