@@ -9,7 +9,7 @@ from enum import StrEnum
 from typing import Protocol
 from uuid import UUID
 
-from sqlalchemy import insert, select
+from sqlalchemy import func, insert, select
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.db.engine import Database
@@ -71,3 +71,17 @@ class DatabaseCallLog:
         )
         async with self._database.without_user() as session:
             return [(at, tokens) for at, tokens in await session.execute(query)]
+
+    async def answered_for(self, user_id: UUID, model: str, start: datetime) -> int:
+        query = (
+            select(func.count())
+            .select_from(LlmCall)
+            .where(
+                LlmCall.user_id == user_id,
+                LlmCall.model == model,
+                LlmCall.created_at >= start,
+                LlmCall.status == CallStatus.OK,
+            )
+        )
+        async with self._database.without_user() as session:
+            return await session.scalar(query) or 0

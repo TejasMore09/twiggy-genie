@@ -26,6 +26,8 @@ The project has three parts that share one set of rules:
 
 **Hinglish.** Genie understands Hindi in both scripts, such as "teen sau ke andar kuch teekha, mungfali nahi" or "हाँ, कर दो", and answers in English.
 
+**Voice.** Tap the microphone and speak in English, Hindi or both. What you said appears in the message box, and nothing is sent until you press Send. Genie then reads the most important part of its answer out, in English. [Groq](https://groq.com/) turns speech into text and text into speech. Twiggy does not keep the recording. The free service allows 100 recordings and about 30 spoken answers a day for all visitors together, and at most 15 of each for one visitor. Typing always works.
+
 **Ratings and "my usual".** You can rate an order once it has arrived. Your rating is shown next to the public one, and dishes you liked come first among equally good matches. It never hides a dish and never loosens a food rule. After two orders of the same dish, "my usual" puts it in the cart, and "same again" repeats your last order. Genie still asks before it orders.
 
 **Weather.** Home suggests a dish for the time of day and the weather. The weather comes from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Only the coordinates of the city centre are sent, never your address. Without it, Home works the same way with the time of day alone.
@@ -59,5 +61,6 @@ A violation is a broken rule at any moment, such as an unsafe dish in the cart, 
 ## Known limitations
 
 - There is no password reset and no email verification.
+- Voice can mishear, most of all names of dishes in a mix of Hindi and English. Check the text before you send it.
 - There is no staging environment. Changes are tested locally and in CI, and then on the live site.
 - Chrome on an iPhone can show its own bar with keys and cards above the keyboard, also over the chat field. A web page cannot switch it off.

@@ -198,7 +198,7 @@ class LlmTurn:
             if response.status_code != 200:
                 # The body can repeat parts of the conversation, so only the code is logged.
                 logger.warning("%s answered HTTP %d", model.name, response.status_code)
-                return _Result(_after_refusal(limits, response))
+                return _Result(after_refusal(limits, response))
             data = response.json()
             limits.answered()
         except (TimeoutError, httpx2.TimeoutException):
@@ -258,7 +258,7 @@ class _Result:
     problem: str = ""
 
 
-def _after_refusal(limits: ModelLimits, response: httpx2.Response) -> CallStatus:
+def after_refusal(limits: ModelLimits, response: httpx2.Response) -> CallStatus:
     """What a refusal means, and how long to leave the model alone."""
     code = response.status_code
     # A 400 is about this one request. The model may be fine for the next one.

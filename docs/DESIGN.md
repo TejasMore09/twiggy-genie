@@ -41,7 +41,7 @@ Facts marked **[verified]** were checked against the dataset or the vendor's cur
 | Bonus | Own ratings, reorder, personal ranking | `domain/taste.py`, `services/ratings.py`, migration 0006 | `test_ratings.py`: a better match stays before a liked dish, no food rule is loosened, and without ratings nothing moves |
 | G3 | Live order tracking in the chat and on the order page | `orders/events` SSE | `test_order_events.py`: every step at its time, a cancellation at once. `check_live.py` cancels an order while its page is open |
 | Bonus | Hinglish | Interpreter prompt, and word lists for yes, no, thanks, allergens, prices and numbers | 8 Hinglish conversations in `evals/extra.py`; `test_hindi.py`, `test_approval.py` and `test_intent.py` with more than 100 Hindi sentences |
-| Bonus | Voice | Groq Whisper (speech to text) and Orpheus (text to speech), §9.7 | Manual check in Chrome and on a phone |
+| Bonus | Voice | Groq Whisper (speech to text) and Orpheus (text to speech), §9.7 | `test_voice.py`, `voice.spec.ts`, `check_live.py`, and by hand in Chrome and on a phone |
 | Bonus | Time-of-day suggestions | Code rule on the IST hour, shown as starter chips | Unit test |
 | Bonus | Weather suggestions | `domain/weather.py`, `services/weather.py` (Open-Meteo) | `test_weather.py`: every dish against the provided files, and Home in ten kinds of failure |
 | Contract | `POST /api/eval/token` | `api/accounts.py`, `services/accounts.py` | Contract test, including aliases and a missing budget |
@@ -624,13 +624,35 @@ Both models use the same `GROQ_API_KEY`, and only the backend calls them.
 
 | Use | Model | Requests/min | Requests/day | Other limits **[verified]** |
 |---|---|---|---|---|
-| Speech to text | `whisper-large-v3-turbo` | 10 | 100 | 25 MB per file, many languages |
-| Text to speech | `canopylabs/orpheus-v1-english` | 10 | 100 | **200 characters per request**, English only, WAV only |
+| Speech to text | `whisper-large-v3-turbo` | 10 | 100 | 1,800 seconds of sound an hour and 7,200 a day. Each recording counts as 10 seconds or more |
+| Text to speech | `canopylabs/orpheus-v1-english` | 10 | 100 | **200 characters per request**, English only, WAV only. 1,200 tokens a minute and 3,600 a day, and a token is one character |
 
 - The transcript goes into the message box for the user to check and send. A misheard word therefore never reaches the agent on its own, and it can never confirm an order.
-- Orpheus reads one short sentence written from a template, such as the preview total and the question. A full reply would need several of the 100 daily requests.
-- Replies are spoken only when the user asked by voice.
+- Replies are spoken only when the user asked by voice. "Stop reading" also keeps the next answers silent, until the user presses "Listen".
 - When a limit is reached, the microphone or the speaker is switched off with a short note. Typing always works.
+
+**Hearing** (`agent/llm/voice.py`, `use-recorder.ts`)
+
+- The browser records up to 60 seconds and sends the file as it is: WebM in Chrome, MP4 on an iPhone. The microphone is on only while the page says "Listening".
+- Whisper gets a short text with names of dishes. Without it, "chole bhature" became "Cholbatore".
+- **Whisper invents words for silence**, such as "Thank you.". They land in the message box like any other text, under "Check the text, then send it.", and the user deletes them. If no words come back, the page says "Didn't catch that. Try again, or type."
+- The browser does not decide whether anybody spoke. A first version measured the loudness and refused silent recordings, but on a busy computer it also refused real sound. Now the measured level only moves the bar next to the time.
+- Whisper sometimes writes Hindi in Urdu letters, which Genie does not read. Then it is asked a second time, for Hindi.
+
+**Speaking** (`spoken` in `agent/llm/voice.py`, `spoken-answer.tsx`)
+
+- `POST /api/voice/speak` takes the id of a conversation and reads its last answer. It does not take a text, so nobody can use it as a free speech service, and only the user's own conversation is found.
+- At most 200 characters are read. The last sentence always stays, because it holds the question. The total of a preview comes next, and then as much of the start as fits.
+- Stored answers never contain the address, so none is sent to Groq.
+- A browser plays sound only after a tap. The tap on "Send" counts, and if the browser refuses anyway, there is a "Listen" button.
+- Orpheus takes 1 to 3 seconds for an answer. Its WAV files say that their length is unknown, so our server fills it in, because a browser may refuse to play them otherwise.
+- Orpheus answers only after the owner of the Groq account has accepted its terms in the Groq console.
+
+**Limits**
+
+- Both models have their own counters in our server, filled from `llm_calls` after a restart. For Orpheus the 3,600 characters a day run out first, after about 30 spoken answers for all visitors together.
+- `llm_calls` stores seconds of sound for Whisper and characters for Orpheus in `input_tokens`, because those are what costs money. It never stores a recording or a text.
+- Each user has 15 answered requests a day of each model, and one at a time.
 
 ---
 
@@ -788,7 +810,7 @@ Live addresses: web `https://twiggy-genie-delta-sable.vercel.app`, API and MCP `
 
 Both database URLs use Neon's direct host, not the pooled one. One backend instance with a small pool of its own does not need a second pooler, and prepared statements and migration locks work without special handling.
 
-`backend/scripts/check_live.py` checks a deployment from the outside: health, MCP auth, tool calls, an order, and a conversation with Genie through the web proxy (order, "make it two", swap, "yes"), which also shows that the events are not held back. It also signs up, logs out and logs in through the web app, which leaves one account with a made-up email. And it opens every filter that the home page offers, and compares what Explore finds with what was promised. It shows the weather there, or "no weather", which is no failure. One order goes the way of the checkout page, with an offer: it checks that the bill adds up, and that an offer taken off after the preview stops the order.
+`backend/scripts/check_live.py` checks a deployment from the outside: health, MCP auth, tool calls, an order, and a conversation with Genie through the web proxy (order, "make it two", swap, "yes"), which also shows that the events are not held back. It also signs up, logs out and logs in through the web app, which leaves one account with a made-up email. And it opens every filter that the home page offers, and compares what Explore finds with what was promised. It shows the weather there, or "no weather", which is no failure. One order goes the way of the checkout page, with an offer: it checks that the bill adds up, and that an offer taken off after the preview stops the order. For voice it sends one second of a hum, and shows whether Genie's own voice answers, which is no failure if it does not.
 
 ### 12.2 Configuration
 
@@ -887,7 +909,7 @@ Times are IST and are elapsed time, including tests, your commit and the deploy.
 | **Sat 26** | 22. Offers and checkout page (migration 0005) | 2.5 h | A changed offer always gives `CART_CHANGED`. Built on 25 Dec |
 | | 23. Weather and Hinglish | 1 h | Works when the weather service is down. Built on 25 Dec |
 | | 24. Ratings, reorder, "your usual", ranking (migration 0006) | 2 h | A new user gets the same answers as before: 1,728 searches and menus compared with the version before. Built on 25 Dec |
-| | 25. Voice in and out | 1.5 h | Works in Chrome and on a phone |
+| | 25. Voice in and out | 1.5 h | Works in Chrome and on a phone. Built on 25 Dec, the phone is still to be checked |
 | | 26. Drafts: README, `ARCHITECTURE.md`, AI usage log, test logins | 1 h | Setup works from a clean clone |
 | | 27. Group orders (migration 0007) | 3 h | All isolation tests of §16.5 pass |
 | **Sun 27** | 28. Full check: contract suite, accessibility, phone, incognito, microphone, Claude | 09:00–11:00 | No open problem |
@@ -1027,7 +1049,7 @@ New fields are marked **+**. All other fields are live today or already specifie
 | Part | States | API and fields |
 |---|---|---|
 | Greeting and suggestion | Morning, lunch, snack, dinner, late night; with weather; without weather when it cannot be fetched; festive | `GET /api/home` → `greeting`, `day_part`, `weather` {`text`, `source`, `source_url`} or null, `suggestion` and `usual` (`Suggestion` or null). The theme is in the web app (§16.7) |
-| Genie input | Empty, typing, recording, transcribing, sending, too long, chat limit reached, microphone refused, voice limit reached | `POST /api/chat`; `POST /api/voice/transcribe` |
+| Genie input | Empty, typing, recording, transcribing, sending, too long, chat limit reached, microphone refused, voice limit reached | `POST /api/chat`; `POST /api/voice/transcribe`, `POST /api/voice/speak` |
 | Quick chips | Loading; only chips that have a result for this user; three fixed ideas if the page cannot load them | `chips[]` (§15.4) |
 | Cuisine rail | Loading; only cuisines with an open restaurant in the user's city | `cuisines[]` {`label`, `filters`, `restaurant_count`} |
 | Order again | Hidden without a delivered order; restaurant closed; some dishes no longer allowed | `order_again[]` {`order_id`, `restaurant`, `items_text`, `total`, `available`, `reason`} (up to 3) |
@@ -1231,7 +1253,7 @@ sequenceDiagram
 
 ### 16.6 Voice, Hinglish, time of day and weather
 
-- **Voice** as planned in §9.7. Recording stops at 60 seconds. `POST /api/voice/speak` takes the id of a message, not a text, so nobody can use it as a free speech service. Each user gets 15 of the 100 daily requests of each model.
+- **Voice** as described in §9.7. The plan was that `POST /api/voice/speak` takes the id of a message. It takes the id of the conversation instead, because the web app does not know the ids of messages, and only the newest answer is ever read out.
 - **Hinglish** as planned in §1: the interpreter and the word lists (§9.2). Genie understands Hindi in both scripts and answers in English. Spoken replies stay English, because Orpheus speaks only English.
 - **Time of day:** a fixed table from the IST hour to a suggestion.
 - **Weather:** Open-Meteo needs no key and allows 10,000 calls a day for non-commercial use, with a credit line **[verified]**. We send only the coordinates of the city centre, never the user's address. The answer is kept for 30 minutes per city, which is at most 288 calls a day, and visitors who come at the same time share one call. It is fetched only when someone opens Home, with a 2 second limit. If it fails, the suggestion uses the time of day alone, and it is tried again after 5 minutes.
@@ -1268,7 +1290,7 @@ The guide shows the address of the API itself, because assistants cannot connect
 | `PUT /api/cart/offer` | Any user | Choose an offer, or none |
 | `PUT /api/orders/{order_id}/rating` | Any user | Rate, or change the rating |
 | `POST /api/orders/{order_id}/reorder` | Any user | Put the dishes of an old order in the cart, with today's rules and prices |
-| `POST /api/voice/transcribe`, `POST /api/voice/speak` | Any user | Speech to text, text to speech |
+| `POST /api/voice/transcribe`, `POST /api/voice/speak` | Any user | A recording becomes text; the last answer of a conversation becomes sound |
 | `POST /api/groups`, `POST /api/groups/join` | Session | Start, join |
 | `GET /api/groups/{group_id}`, `GET …/events` | Session, member | Read, live updates |
 | `PUT /api/groups/{group_id}/items` | Session, member | Set the quantity of one of your own dishes |

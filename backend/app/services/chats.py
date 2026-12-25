@@ -85,6 +85,24 @@ async def read_chat(database: Database, user_id: UUID, chat_id: UUID) -> SavedCh
         return SavedChat(state=found.state, messages=messages[::-1])
 
 
+async def last_answer(database: Database, user_id: UUID, chat_id: UUID) -> SavedMessage:
+    """What Genie said last, as it is stored: without the user's address, see `_as_shown`."""
+    async with database.for_user(user_id) as session:
+        found = await session.scalar(
+            select(ChatMessage)
+            .where(
+                ChatMessage.session_id == chat_id,
+                ChatMessage.user_id == user_id,
+                ChatMessage.role == "assistant",
+            )
+            .order_by(ChatMessage.id.desc())
+            .limit(1)
+        )
+        if found is None:
+            raise _not_found()
+        return SavedMessage.model_validate(found, from_attributes=True)
+
+
 def _as_shown(row: ChatMessage) -> SavedMessage:
     """Until 24 December, texts could name the address. Those are saved twice: without it, for the
     models that read the conversation later, and as the user saw it."""

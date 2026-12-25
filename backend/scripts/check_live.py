@@ -3,15 +3,18 @@
     uv run python -m scripts.check_live --api https://API_HOST --web https://WEB_HOST
 
 It needs no secrets. The tokens come from the public test token endpoint, so every run creates
-five test users, and one account with a made-up email, which it deletes again. The conversation
-with Genie uses about six calls of the free models.
+six test users, and one account with a made-up email, which it deletes again. The conversation
+with Genie uses about six calls of the free models, and the voice check one of each voice model.
 """
 
 import argparse
+import io
 import json
+import math
 import secrets
 import sys
 import time
+import wave
 from collections.abc import Generator
 from typing import Any
 
@@ -330,6 +333,41 @@ async def check_home(http: httpx2.AsyncClient, web: str, api: str) -> bool:
     return report("Home and Explore through the web app", passed, detail)
 
 
+def tone() -> bytes:
+    """One second of a hum, as a WAV file. Nobody has to speak to check that Groq answers."""
+    rate = 8000
+    samples = (round(9000 * math.sin(i * 440 * math.tau / rate)) for i in range(rate))
+    file = io.BytesIO()
+    with wave.open(file, "wb") as sound:
+        sound.setnchannels(1)
+        sound.setsampwidth(2)
+        sound.setframerate(rate)
+        sound.writeframes(b"".join(sample.to_bytes(2, "little", signed=True) for sample in samples))
+    return file.getvalue()
+
+
+async def check_voice(http: httpx2.AsyncClient, web: str, api: str) -> bool:
+    """Uses one of the 100 free requests a day of each voice model."""
+    profile = {"diet": "veg", "allergens": [], "city": "Pune"}
+    token = (await http.post(f"{api}/api/eval/token", json=profile)).json()["token"]
+    signed_in = {"Authorization": f"Bearer {token}"}
+    wav = signed_in | {"Content-Type": "audio/wav"}
+    heard = await http.post(f"{web}/api/voice/transcribe", content=tone(), headers=wav)
+    # A hum is no word, but speech recognition sometimes hears one.
+    passed = heard.status_code == 200 or heard.json().get("code") == "NOTHING_HEARD"
+
+    chat = await http.post(f"{web}/api/chat", json={"action": "preview"}, headers=signed_in)
+    session_id = json.loads(chat.text.partition("data: ")[2].splitlines()[0])["session_id"]
+    spoken = await http.post(
+        f"{web}/api/voice/speak", json={"session_id": session_id}, headers=signed_in
+    )
+    # Genie also works without its voice, so a missing one is shown here and is no failure.
+    is_sound = spoken.content.startswith(b"RIFF")
+    voice = f"{len(spoken.content) // 1000} kB of sound" if is_sound else spoken.json().get("code")
+    detail = f"microphone: {heard.status_code}, Genie's voice: {voice}"
+    return report("Voice", passed, detail)
+
+
 async def main(api: str, web: str) -> bool:
     # Generous timeout: a sleeping free instance needs about a minute to wake up.
     async with httpx2.AsyncClient(timeout=90) as http:
@@ -347,6 +385,7 @@ async def main(api: str, web: str) -> bool:
             await check_home(http, web, api),
             await check_checkout(http, web, api),
             await check_genie(http, web, api),
+            await check_voice(http, web, api),
         ]
     return all(results)
 

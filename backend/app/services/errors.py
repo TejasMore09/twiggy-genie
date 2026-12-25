@@ -139,6 +139,26 @@ class RateLimitedError(ServiceError):
         self.retry_after_seconds = retry_after_seconds
 
 
+class VoiceUnavailableError(ServiceError):
+    code = "VOICE_UNAVAILABLE"
+
+    def __init__(self) -> None:
+        super().__init__("Voice is not available right now.", "You can always type.")
+
+
+class VoiceLimitError(ServiceError):
+    """For the rest of the day, so the web app switches voice off."""
+
+    code = "VOICE_LIMIT"
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, "You can always type.")
+
+
+class NothingHeardError(ServiceError):
+    code = "NOTHING_HEARD"
+
+
 def describe_problems(problems: Iterable[Mapping[str, Any]]) -> str:
     """What pydantic found wrong, without the values, because one could be a password."""
     texts = []

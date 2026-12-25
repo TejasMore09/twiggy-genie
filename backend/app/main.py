@@ -8,8 +8,9 @@ from fastapi import FastAPI
 
 from app.agent.genie import Genie
 from app.agent.llm.client import create_llm_client
+from app.agent.llm.voice import Voice
 from app.agent.turns import Turns
-from app.api import accounts, cart, catalog, chat, health, home, orders
+from app.api import accounts, cart, catalog, chat, health, home, orders, voice
 from app.api.errors import add_error_handlers
 from app.api.rate_limit import LimitPerToken, Limits
 from app.config import Settings
@@ -29,7 +30,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     mcp = create_mcp_server(settings, database)
     mcp_http_app = create_mcp_http_app(mcp, settings)
     http = httpx2.AsyncClient()
-    llm = create_llm_client(settings, DatabaseCallLog(database), http)
+    log = DatabaseCallLog(database)
+    llm = create_llm_client(settings, log, http)
     turns = Turns(Genie(database, mcp, llm))
 
     @asynccontextmanager
@@ -46,6 +48,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.database = database
     app.state.turns = turns
+    app.state.voice = Voice(settings.groq_api_key, log, http)
     app.state.weather = WeatherService(http, url) if (url := settings.weather_url) else None
     app.state.limits = limits = Limits()
     add_error_handlers(app)
@@ -56,6 +59,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(cart.router)
     app.include_router(orders.router)
     app.include_router(chat.router)
+    app.include_router(voice.router)
 
     # Keep this last. A mount at "/" matches every path, so any route added after it is
     # unreachable. The MCP app itself serves /mcp.
