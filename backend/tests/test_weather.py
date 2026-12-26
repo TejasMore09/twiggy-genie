@@ -109,12 +109,12 @@ BROKEN: dict[str, httpx2.Response | Exception] = {
 
 @pytest.mark.parametrize("problem", BROKEN)
 async def test_no_failure_reaches_the_visitor(problem: str) -> None:
-    sky = Sky(BROKEN[problem], reply())
+    sky = Sky(BROKEN[problem], BROKEN[problem], reply())
     assert await sky.service.now_in(City.PUNE) is None
     # Nobody waits again right away, and after a while it is tried again.
     sky.time += PAUSE - 1
     assert await sky.service.now_in(City.PUNE) is None
-    assert len(sky.requests) == 1
+    assert len(sky.requests) == 2
     sky.time += 1
     assert await sky.service.now_in(City.PUNE) == Weather(24.4, 0)
 
@@ -156,6 +156,71 @@ async def test_a_service_that_never_answers_costs_a_moment(monkeypatch: pytest.M
     async with asyncio.timeout(1):
         # Everybody who came at the same time leaves together, not one after the other.
         assert await asyncio.gather(*[service.now_in(City.PUNE) for _ in range(30)]) == [None] * 30
+
+
+@pytest.mark.parametrize("problem", BROKEN)
+async def test_one_failure_is_not_noticed(problem: str) -> None:
+    """Seen on 26 Dec: the service answered 503 for Mumbai, and a second later 200."""
+    sky = Sky(BROKEN[problem], reply())
+    assert await sky.service.now_in(City.MUMBAI) == Weather(24.4, 0)
+
+
+def test_a_bad_day_stays_within_the_free_limit() -> None:
+    assert 2 * (24 * 60 * 60 / PAUSE) * len(City) < 10_000
+
+
+async def test_a_slow_answer_is_there_for_the_next_visitor(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Seen live: 1 of 20 answers took more than two seconds, and then the home page had no
+    weather for five minutes."""
+    monkeypatch.setattr(weather, "PATIENCE", 0.05)
+    may_answer, asked = asyncio.Event(), 0
+
+    async def slow(_: httpx2.Request) -> httpx2.Response:
+        nonlocal asked
+        asked += 1
+        await may_answer.wait()
+        return reply()
+
+    service = WeatherService(httpx2.AsyncClient(transport=httpx2.MockTransport(slow)), URL)
+    assert await service.now_in(City.PUNE) is None
+    assert await service.now_in(City.PUNE) is None
+    may_answer.set()
+    assert await service.now_in(City.PUNE) == Weather(24.4, 0)
+    assert asked == 1
+
+
+async def test_a_visitor_who_leaves_does_not_stop_the_request_of_the_others() -> None:
+    may_answer = asyncio.Event()
+
+    async def slow(_: httpx2.Request) -> httpx2.Response:
+        await may_answer.wait()
+        return reply()
+
+    service = WeatherService(httpx2.AsyncClient(transport=httpx2.MockTransport(slow)), URL)
+    leaves, stays = (asyncio.create_task(service.now_in(City.PUNE)) for _ in range(2))
+    await asyncio.sleep(0)
+    leaves.cancel()
+    await asyncio.sleep(0)
+    may_answer.set()
+    assert await stays == Weather(24.4, 0)
+
+
+async def test_even_the_slow_request_ends(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert weather.SLOWEST == 10
+    monkeypatch.setattr(weather, "SLOWEST", 0.05)
+
+    async def never(_: httpx2.Request) -> httpx2.Response:
+        await asyncio.sleep(30)
+        return reply()
+
+    service = WeatherService(httpx2.AsyncClient(transport=httpx2.MockTransport(never)), URL)
+    async with asyncio.timeout(1):
+        assert await service.now_in(City.PUNE) is None
+
+
+async def test_the_log_says_what_the_service_answered(caplog: pytest.LogCaptureFixture) -> None:
+    assert await Sky(httpx2.Response(429)).service.now_in(City.PUNE) is None
+    assert "No weather for Pune: HTTP 429" in caplog.text
 
 
 async def at(

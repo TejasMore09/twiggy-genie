@@ -20,6 +20,7 @@ from pydantic import BaseModel, SecretStr, ValidationError
 from app.agent.llm.client import after_refusal
 from app.agent.llm.limits import ModelLimits, Use
 from app.agent.llm.models import Model, Provider
+from app.domain.roman import romanize
 from app.services.clock import utc_now
 from app.services.errors import (
     GenieBusyError,
@@ -107,7 +108,7 @@ class Voice:
         self._busy: set[tuple[UUID, Model]] = set()
 
     async def hear(self, user_id: UUID, recording: bytes, kind: str) -> str:
-        """What was said, in English, in Hindi or in both."""
+        """What was said, in English, in Hindi or in both, and always in English letters."""
         with self._one_at_a_time(user_id, WHISPER):
             heard = await self._transcribe(user_id, recording, kind)
             if _OTHER_SCRIPT.search(heard):
@@ -115,7 +116,7 @@ class Voice:
                 heard = await self._transcribe(user_id, recording, kind, language="hi")
         if not re.search(r"\w", heard):
             raise NothingHeardError("Didn't catch that. Try again, or type.")
-        return heard
+        return romanize(heard)
 
     async def speak(self, user_id: UUID, text: str) -> bytes:
         """At most 200 characters of English, as a WAV file."""

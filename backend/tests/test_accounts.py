@@ -34,6 +34,7 @@ CHANGE = {name: value for name, value in PROFILE.items() if name not in ADDRESS}
 PROFILE_VIEW = PROFILE | {
     "phone": None,
     "payment_preference": "pay_on_delivery",
+    "reply_language": "match",
     "allergens": ["peanut"],
     "unverified_allergens": ["sesame"],
     "city": "Bengaluru",
@@ -53,7 +54,7 @@ async def test_sign_up_logs_in_and_saves_the_profile(client: httpx2.AsyncClient)
     email = new_email()
     reply = await sign_up(client, f"  {email.upper()} ")
     assert reply.status_code == 201
-    assert reply.json() == {"email": email, "profile": PROFILE_VIEW}
+    assert reply.json() == {"email": email, "profile": PROFILE_VIEW, "is_demo": False}
     me = await client.get("/api/me")
     assert me.json() == reply.json()
     assert me.headers["cache-control"] == "no-store"

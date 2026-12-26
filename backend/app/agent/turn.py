@@ -64,8 +64,12 @@ class Turn(TypedDict, total=False):
     # The most the cart may cost after this request.
     limit: int | None
     next: str
+    # The user lives in one city and asks for food in another one.
+    asks_about_other_city: bool
     # What comes out.
     text: str
+    # Before it was said in Hinglish, for the voice that only speaks English.
+    english: str
     memory: ChatState
 
 

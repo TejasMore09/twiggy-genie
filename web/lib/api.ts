@@ -4,6 +4,7 @@ import { noteServerTime } from "./clock.ts";
 type Schemas = components["schemas"];
 export type AccessKey = Schemas["TokenView"];
 export type Account = Schemas["Account"];
+export type ReplyLanguage = Schemas["ReplyLanguage"];
 export type Address = Schemas["AddressView"];
 export type AddressInput = Schemas["AddressInput"];
 export type Allergen = Schemas["Allergen"];

@@ -63,7 +63,7 @@ export function Details({ email, profile }: Account) {
   );
 }
 
-function Facts({ email, profile }: Account) {
+function Facts({ email, profile }: Pick<Account, "email" | "profile">) {
   const checked = profile.allergens.map((allergen) => ALLERGENS[allergen as Allergen]);
   const notVerified = <span className="text-muted-foreground"> (not verified)</span>;
   const rows: [string, React.ReactNode][] = [

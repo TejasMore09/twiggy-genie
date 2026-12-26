@@ -23,7 +23,7 @@ from app.domain.vocabulary import Allergen, City, Diet
 from app.services import accounts, addresses, profiles, tokens
 from app.services.accounts import Account, LoginInput, Password, SignUpInput
 from app.services.addresses import AddressInput, AddressView
-from app.services.profiles import AccountProfile, FoodRules, OneLine, ProfileChange
+from app.services.profiles import AccountProfile, FoodRules, LanguageChange, OneLine, ProfileChange
 from app.services.tokens import NewToken, TokenView
 
 router = APIRouter(prefix="/api", dependencies=[PRIVATE])
@@ -105,6 +105,13 @@ async def update_profile(
     data: ProfileChange, user_id: SessionUser, database: DatabaseDep
 ) -> AccountProfile:
     return await profiles.update_profile(database, user_id, data)
+
+
+@router.put("/profile/reply-language", status_code=204, tags=["profile"])
+async def set_reply_language(
+    data: LanguageChange, user_id: SessionUser, database: DatabaseDep
+) -> None:
+    await profiles.set_reply_language(database, user_id, data)
 
 
 class ProfileOptions(BaseModel):

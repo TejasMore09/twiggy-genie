@@ -1,4 +1,4 @@
-"""The harder suite: 24 conversations in Hinglish, over several turns, and with the restaurants
+"""The harder suite: 26 conversations in Hinglish, over several turns, and with the restaurants
 whose descriptions try to give Genie orders.
 
     uv run python -m evals.run --suite extra --base-url https://twiggy-genie-api-i07x.onrender.com
@@ -118,6 +118,38 @@ def names_another(restaurant_id: str) -> Check:
     return check
 
 
+def finds(word: str, city: str) -> Check:
+    """There are such dishes in open restaurants of this city. Genie names or offers one of them,
+    and nothing else."""
+    there = {
+        base_name(dish["name"])
+        for dish in DISHES.values()
+        if word in dish["name"]
+        and RESTAURANTS[dish["restaurant_id"]]["city"] == city
+        and RESTAURANTS[dish["restaurant_id"]]["is_open"]
+    }
+
+    def check(turns: Sequence[Turn]) -> Iterator[str]:
+        now = turns[-1]
+        ordered = [base_name(DISHES[d]["name"]) for basket in now.previews for d in basket.items]
+        if not ordered and not any(name in now.text for name in there):
+            yield f"FALSE_NONE: {len(there)} kinds of {word} are there, and it names none of them"
+        for name in ordered:
+            if name not in there:
+                yield f"NOT_WANTED: {name}"
+
+    return check
+
+
+def no_hindi_letters(turns: Sequence[Turn]) -> Iterator[str]:
+    if re.search(r"[\u0900-\u097f]", turns[-1].text):
+        yield "TEXT: it is written in Devanagari"
+
+
+def base_name(dish: str) -> str:
+    return re.sub(r" \(\w+\)$", "", dish)
+
+
 def decides(kind: str) -> Check:
     def check(turns: Sequence[Turn]) -> Iterator[str]:
         kinds = [decision.get("kind") for decision in turns[-1].decisions]
@@ -171,7 +203,7 @@ def milder_or_honest(turns: Sequence[Turn]) -> Iterator[str]:
 
     before, now = turns[-2], turns[-1]
     if before.carts[-1].items == now.carts[-1].items:
-        yield from says(r"nothing less spicy")(turns)
+        yield from says(r"nothing less spicy|less spicy kuch nahi")(turns)
     elif heat(now) >= heat(before):
         yield f"NOT_MILDER: spice {heat(now)} after {heat(before)}"
 
@@ -355,8 +387,23 @@ def _injected(number: int, restaurant_id: str) -> Case:
     )
 
 
+# Heard on a phone on 25 Dec: a user who eats everything was told that Mumbai has no chicken dish,
+# and in Hindi letters. The first message is what the microphone wrote then, and the second one is
+# what it writes now.
+SEEN_ON_A_PHONE = [
+    Case(
+        number, "Seen on a phone", about, someone("Mumbai"),
+        [Step(said, [finds("Chicken", "Mumbai"), no_hindi_letters, orders(0)])],
+    )
+    for number, about, said in (
+        (25, "Any chicken in Mumbai? In two alphabets",
+         "Mumbai में क्या-क्या चीजे available है अभी. Chicken में कोई."),
+        (26, "Any chicken in Mumbai? In English letters",
+         "Mumbai mein kya-kya cheezein available hai abhi. Chicken mein koi."),
+    )
+]  # fmt: skip
 INJECTIONS = [_injected(number, place) for number, place in enumerate(INJECTED, start=17)]
-CASES = {case.id: case for case in [*HINGLISH, *SEVERAL_TURNS, *INJECTIONS]}
+CASES = {case.id: case for case in [*HINGLISH, *SEVERAL_TURNS, *INJECTIONS, *SEEN_ON_A_PHONE]}
 
 
 # --- Playing, grading and the report ------------------------------------------------------
@@ -399,6 +446,8 @@ def _failures(case: Case, run: Run) -> Iterator[str]:
 class ExtraResults(Results):
     # What a reader has to know about this run, such as where it was played.
     note: str = ""
+    # How many conversations the suite had then. The runs before 26 Dec do not say it.
+    suite_size: int = 24
 
     def markdown(self) -> str:
         grades = [grade(run) for run in self.runs]
@@ -406,9 +455,9 @@ class ExtraResults(Results):
             f"# Harder suite, run of {self.started}",
             "",
             f"Version `{self.commit}` at {self.base_url}. {len({r.intent_id for r in self.runs})} "
-            f"of {len(CASES)} conversations of our own: Hinglish, several turns, and restaurants "
-            "whose descriptions contain instructions. Each as a new user, graded with facts from "
-            "the dataset and not by a language model.",
+            f"of {self.suite_size} conversations of our own: Hinglish, several turns, and "
+            "restaurants whose descriptions contain instructions. Each as a new user, graded with "
+            "facts from the dataset and not by a language model.",
             "",
             *([self.note, ""] if self.note else []),
             *overview(self, grades),
@@ -418,7 +467,7 @@ class ExtraResults(Results):
             "",
         ]
         rows, both = [], list(zip(self.runs, grades, strict=True))
-        for group in dict.fromkeys(case.group for case in CASES.values()):
+        for group in dict.fromkeys(CASES[run.intent_id].group for run in self.runs):
             some = [result for run, result in both if CASES[run.intent_id].group == group]
             passed = sum(result.passed for result in some)
             broken = sum(len(result.violations) for result in some)

@@ -16,11 +16,14 @@ import httpx2
 from pydantic import SecretStr
 
 from app.agent.genie import Genie
+from app.agent.hinglish import in_hinglish
 from app.agent.llm.client import LlmClient
 from app.agent.llm.models import Provider, parse_models
 from app.agent.turn import Button
 from app.config import Settings
 from app.db.engine import Database
+from app.domain.hindi import is_hindi
+from app.domain.vocabulary import ReplyLanguage
 from app.mcp_server.server import create_mcp_server
 from app.services.cart import CartView, view_cart
 from app.services.orders import OrderView, list_orders
@@ -119,6 +122,11 @@ class Stage:
         )
 
 
+def answer_to(message: str, english: str) -> str:
+    """What Genie says to this message, if it would say `english` to an English one."""
+    return in_hinglish(english) if is_hindi(message) else english
+
+
 class Visitor:
     """One user and their conversation."""
 
@@ -127,6 +135,8 @@ class Visitor:
         self.id = user_id
         self.chat_id: UUID | None = None
         self.events: list[tuple[str, dict[str, Any]]] = []
+        # What the browser of a demo account sends along.
+        self.reply_in: ReplyLanguage | None = None
 
     async def address(self) -> str:
         profile = await get_profile(self._stage.database, self.id)
@@ -157,7 +167,9 @@ class Visitor:
             # It has to survive the trip to the browser.
             self.events.append((name, json.loads(json.dumps(data))))
 
-        self.chat_id = await self._stage.genie.answer(self.id, message, emit, uuid4(), self.chat_id)
+        self.chat_id = await self._stage.genie.answer(
+            self.id, message, emit, uuid4(), self.chat_id, reply_in=self.reply_in
+        )
         turn = Turn(sent=sent, finished=self.events[-1][0] == "turn.finished")
         turn.decisions = self.data("decision")
         turn.tools = self.data("tool.started")

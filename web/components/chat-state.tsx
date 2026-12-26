@@ -17,6 +17,7 @@ import {
   type Turn,
 } from "@/lib/chat";
 import { rememberChat, rememberedChat } from "@/lib/remembered-chat";
+import { rememberedReplyLanguage } from "@/lib/reply-language";
 import { readSse } from "@/lib/sse";
 
 const NOT_SENT = "The connection broke, and this message was not answered.";
@@ -56,7 +57,8 @@ export function ChatProvider({
   isSignedIn: boolean;
   children: React.ReactNode;
 }) {
-  const { logInAgain } = useSession();
+  const { session, logInAgain } = useSession();
+  const isDemo = session.status === "signed-in" && session.account.is_demo;
   const cart = useCart();
   const { refresh: refreshCart } = cart;
   const [chat, setChat] = useState<Chat>(NEW_CHAT);
@@ -121,7 +123,12 @@ export function ChatProvider({
     };
     try {
       await cart.saved();
-      const body = await openStream("/api/chat", { ...turn.input, session_id: id });
+      const body = await openStream("/api/chat", {
+        ...turn.input,
+        session_id: id,
+        // For everyone else, the server knows it.
+        ...(isDemo && { reply_in: rememberedReplyLanguage() }),
+      });
       for await (const message of readSse(body)) {
         const event = readEvent(message);
         if (current.current !== started) return;

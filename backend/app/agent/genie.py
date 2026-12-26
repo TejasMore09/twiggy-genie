@@ -11,11 +11,13 @@ from mcp.server import MCPServer
 
 from app.agent.events import Emit, WatchedShop
 from app.agent.graph import MAX_STEPS, build_graph
+from app.agent.language import language_for
 from app.agent.llm.client import LlmClient
 from app.agent.shop import Shop
 from app.agent.state import ChatState
 from app.agent.turn import Button, Context, Turn
 from app.db.engine import Database
+from app.domain.vocabulary import ReplyLanguage
 from app.identity import acting_as
 from app.services.chats import Said, open_chat, save_turn
 from app.services.profiles import ProfileView, get_profile
@@ -51,9 +53,11 @@ class Genie:
         turn_id: UUID,
         chat_id: UUID | None = None,
         gemini_only: bool = False,
+        reply_in: ReplyLanguage | None = None,
     ) -> UUID:
         """Returns the id of the conversation. If a model is needed and none is free, this
-        raises LlmUnavailableError and the conversation stays as it was."""
+        raises LlmUnavailableError and the conversation stays as it was. `reply_in` replaces
+        the language that is saved in the profile."""
         started = time.monotonic()
         chat = await open_chat(self._database, user_id, chat_id, HISTORY_MESSAGES)
         profile = await get_profile(self._database, user_id)
@@ -68,10 +72,12 @@ class Genie:
 
         llm = self._llm.turn(user_id, gemini_only, turn_id)
         button = message if isinstance(message, Button) else None
+        said, state = "" if button else str(message), ChatState.model_validate(chat.state)
+        state.language = language_for(reply_in or profile.reply_language, said, state.language)
         turn = Turn(
-            message=message if isinstance(message, str) else "",
+            message=said,
             button=button,
-            chat=ChatState.model_validate(chat.state),
+            chat=state,
             history=_history(chat.messages),
             facts=_facts(profile),
             city=profile.city,
@@ -109,7 +115,7 @@ class Genie:
             said=message if isinstance(message, str) else _pressed(message),
             answer=result["text"],
             state=result["memory"].model_dump(mode="json"),
-            trace={"events": kept, "usage": usage},
+            trace={"events": kept, "usage": usage, "english": result["english"]},
         )
         await emit("turn.finished", usage)
         return chat.id

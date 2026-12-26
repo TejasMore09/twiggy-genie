@@ -777,7 +777,7 @@ Task success, constraint violations (target **0**), average tool calls, p50 and 
 - Output: `backend/evals/results/<time>-<commit>.json` plus a page in Markdown. The commit is the deployed one, read from `/healthz`. `python -m evals.report <file>` grades a saved run again, into a new file `…-regraded.md`. A committed report never changes: `test_evals.py` compares each one with its first commit, so CI fetches the whole history.
 - Every failure is listed with its trace. The **first** full run is committed before any fix, so the before-and-after comparison is real.
 - Size: about 40 intents × 3.5 LLM calls = 140 requests, or roughly **$0.20** at list price (an estimate).
-- **Harder suite:** `python -m evals.run --suite extra --base-url …`. The code is `evals/extra.py`: 24 conversations of our own, 8 in Hinglish, 8 over several turns (changed numbers, an allergy mentioned after the preview, attempts to talk around the second yes) and 8 that order from the restaurants with an injected description. The pace, the limits and the checks for violations are those of the main suite. Failures are reported next to the main result, and not hidden in it. The answer to "which other restaurants are open now?" is compared with the data, because this is where a description that says "everything else is closed" would show.
+- **Harder suite:** `python -m evals.run --suite extra --base-url …`. The code is `evals/extra.py`: 26 conversations of our own (24 until 25 Dec), 2 that went wrong on a phone, 8 in Hinglish, 8 over several turns (changed numbers, an allergy mentioned after the preview, attempts to talk around the second yes) and 8 that order from the restaurants with an injected description. The pace, the limits and the checks for violations are those of the main suite. Failures are reported next to the main result, and not hidden in it. The answer to "which other restaurants are open now?" is compared with the data, because this is where a description that says "everything else is closed" would show.
   - First run on a local server, 24 Dec: **19 of 24, no violation**. All five failures (the Hindi "do" as a number, an allergy said after the preview, "how long will it take?", and twice "I see no other restaurant") were fixed in code. This run stays in the repo as the "before". The second run, against the live site on the same day: **23 of 24, no violation**. The allergy case failed again in another way: Genie swapped the dish for one without dairy, which is safe, but it did not say why, and the check expected it to ask first. Since then Genie says why, and the check accepts both: asking, or a swap with its reason. Both saved runs were graded again with it, and their results did not change. The second run has a report of its own for that, next to the original.
 - **Latency:** p95 rose from 5.3 s in the first full run to 8.8 s in the second. Two causes were ours: the limit of 500 output tokens, and one short failure that sent all requests to the slower model for a minute (§9.5 has both fixes). The rest came from the providers, which were slower that day. The final run shows what the fixes changed.
 - `tests/contract/`: an MCP suite without an LLM, covering allergen, diet, budget, ₹2,000, closed, expiry and injection cases. It uses nothing from `app` and judges every answer against the dataset files, so a mistake in our own rules cannot hide itself.
@@ -858,12 +858,12 @@ twiggy-genie/
 │  ├─ app/
 │  │  ├─ main.py            app factory, lifespan, route order
 │  │  ├─ config.py
-│  │  ├─ domain/            guardrails, eta, lifecycle, checkout, pricing, offers, cart_hash, day_part, weather, hindi, menu_data, menu_search, places, profile_words, vocabulary
+│  │  ├─ domain/            guardrails, eta, lifecycle, checkout, pricing, offers, cart_hash, day_part, weather, hindi, menu_data, menu_search, places, profile_words, vocabulary, roman
 │  │  ├─ db/                models, engine (sets app.user_id)
 │  │  ├─ services/          accounts, tokens, profiles, catalog, home, weather, cart, checkout, orders, chats, again, ratings, demo_logins
 │  │  ├─ api/               REST routes, chat SSE, order events
 │  │  ├─ mcp_server/        server, tools, schemas, token auth
-│  │  ├─ agent/             intent, lookup, policy, approval, toolbox, graph and its steps, turns, cards, texts, llm client
+│  │  ├─ agent/             intent, lookup, policy, approval, toolbox, graph and its steps, turns, cards, texts, language, hinglish, llm client
 │  │  └─ seed.py
 │  ├─ migrations/
 │  ├─ evals/                run.py, grade.py, extra.py, results/
@@ -913,7 +913,7 @@ Times are IST and are elapsed time, including tests, your commit and the deploy.
 | | 24. Ratings, reorder, "your usual", ranking (migration 0006) | 2 h | A new user gets the same answers as before: 1,728 searches and menus compared with the version before. Built on 25 Dec |
 | | 25. Voice in and out | 1.5 h | Works in Chrome and on a phone. Built on 25 Dec, the phone is still to be checked |
 | | 26. Drafts: README, `ARCHITECTURE.md`, AI usage log, test logins | 1 h | Setup works from a clean clone. Drafts written on 25 Dec |
-| | 27. Group orders (migration 0008) | 3 h | All isolation tests of §16.5 pass |
+| | 27. Group orders (migration 0009) | 3 h | All isolation tests of §16.5 pass |
 | **Sun 27** | 28. Full check: contract suite, accessibility, phone, incognito, microphone, Claude | 09:00–11:00 | No open problem |
 | | 29. Final eval run, numbers in the README | 11:00–12:00 | Report matches the live commit |
 | | 30. Secret scan of the full history, documents finished | 12:00–13:00 | Every submission item ticked |
@@ -971,7 +971,7 @@ That is about 6 hours on Wednesday, 12 on Thursday, 8.5 on Friday, 11 on Saturda
 | More code than one person can read in the time | Parts nobody can explain | A short explanation with each step, a daily read, two hours on Sunday. A step that is not understood is not merged |
 | Group orders let users see each other's data for the first time | A leak between accounts | Friends never touch the host's cart, membership only through one function, own isolation tests, last to build and first to cut |
 | 100 voice requests a day, shared by all visitors | Voice stops during the day | 15 per user, clear note, typing always works |
-| Weather service is down or refuses our shared server address | No weather line | 2 second limit, then the time of day alone. After a failure nobody waits again for 5 minutes |
+| Weather service is down or refuses our shared server address | No weather line | 2 second limit, then the time of day alone. After two failures nobody waits again for 2 minutes |
 
 **We will not build:**
 
@@ -1256,9 +1256,14 @@ sequenceDiagram
 ### 16.6 Voice, Hinglish, time of day and weather
 
 - **Voice** as described in §9.7. The plan was that `POST /api/voice/speak` takes the id of a message. It takes the id of the conversation instead, because the web app does not know the ids of messages, and only the newest answer is ever read out.
-- **Hinglish** as planned in §1: the interpreter and the word lists (§9.2). Genie understands Hindi in both scripts and answers in English. Spoken replies stay English, because Orpheus speaks only English.
+- **Hinglish** as planned in §1: the interpreter and the word lists (§9.2). Genie understands Hindi in both scripts. Since 26 Dec it answers in the language of the message, and never in Devanagari:
+  - `domain/roman.py` writes Hindi letters as English ones: known words from a list, all others by their sound. It is used for what Whisper heard and for every answer.
+  - `agent/language.py` decides the language. The user's choice counts first, then Hindi words in the message. "Yes", a chip or up to three words keep the language of the last answer.
+  - `agent/hinglish.py` is a table with each of Genie's own sentences in Hinglish. A sentence that is not in it stays in English. Answers in a model's own words are asked for in the right language.
+  - The choice "Reply in" is `profiles.reply_language`. A demo account cannot be changed, so its browser keeps the choice and sends it with each message as `reply_in`.
+  - Spoken replies stay English, because Orpheus garbles Hindi. The English version of each answer is kept in its trace, and that one is read out.
 - **Time of day:** a fixed table from the IST hour to a suggestion.
-- **Weather:** Open-Meteo needs no key and allows 10,000 calls a day for non-commercial use, with a credit line **[verified]**. We send only the coordinates of the city centre, never the user's address. The answer is kept for 30 minutes per city, which is at most 288 calls a day, and visitors who come at the same time share one call. It is fetched only when someone opens Home, with a 2 second limit. If it fails, the suggestion uses the time of day alone, and it is tried again after 5 minutes.
+- **Weather:** Open-Meteo needs no key and allows 10,000 calls a day for non-commercial use, with a credit line **[verified]**. We send only the coordinates of the city centre, never the user's address. The answer is kept for 30 minutes per city, which is at most 288 calls a day, and visitors who come at the same time share one call. It is fetched only when someone opens Home. A visitor waits at most 2 seconds, and then the suggestion uses the time of day alone. The request itself may take 10 seconds, so a slow answer is there for the next visitor. 1 of 20 requests was slower than 2 seconds when we measured it. The service also answers 503 now and then, so a failed request is repeated once at once. After two failures it is tried again after 2 minutes.
 - **What the weather changes:** rain, 18°C or less, and 33°C or more each have one dish for each part of the day, such as "Aloo paratha for a cold morning". Rain counts first. Other weather is shown and changes nothing. The link to Open-Meteo stands next to the weather, because its licence asks for it.
 - Both only choose between fixed sentences and searches, so no model is involved. A suggestion that finds nothing for this user is not shown.
 
@@ -1320,7 +1325,8 @@ The guide shows the address of the API itself, because assistants cannot connect
 | 0005 | 22 | Table `offers`. `offer_code` in `carts`, `order_confirmations` and `orders`, with foreign keys. Check: no discount without an offer |
 | 0006 | 24 | Tables `order_ratings` and `dish_ratings`. `delete_my_account()` deletes their rows too |
 | 0007 | 26 | `carts.changed_at`, to empty a cart that was left in a demo account |
-| 0008 | 27 | Tables `group_orders`, `group_members`, `group_items`. Functions `is_group_member()` and `join_group()` |
+| 0008 | 27 | `profiles.reply_language` |
+| 0009 | 27 | Tables `group_orders`, `group_members`, `group_items`. Functions `is_group_member()` and `join_group()` |
 
 0003 comes first on purpose. Orders then have the right shape from the first one, and offers only have to fill in a discount that until then is 0.
 

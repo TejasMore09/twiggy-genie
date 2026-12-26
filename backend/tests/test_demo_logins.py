@@ -52,6 +52,7 @@ async def changes(client: httpx2.AsyncClient) -> dict[tuple[str, str], httpx2.Re
     one = f"/api/addresses/{first['id']}"
     bodies = {
         ("PUT", "/api/profile"): {"display_name": "Changed", "diet": "nonveg", "budget": 9000},
+        ("PUT", "/api/profile/reply-language"): {"reply_language": "hinglish"},
         ("POST", "/api/addresses"): ADDRESS,
         ("PUT", one): ADDRESS,
         ("POST", f"{one}/use"): None,

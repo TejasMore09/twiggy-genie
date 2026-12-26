@@ -923,7 +923,7 @@ test.describe("the cart", () => {
       expect(await bottom()).toBeGreaterThan(350);
       await cover(0);
       await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
-      await expect.poll(bottom).toBeGreaterThan(600);
+      await expect.poll(bottom).toBeGreaterThan(550);
     });
 
     test("the buttons in the sheet stay where they are", async ({ page }) => {
@@ -956,5 +956,61 @@ test.describe("the cart", () => {
       await openHome(page);
       await expect(page.getByRole("button", { name: "View cart" })).toHaveCount(0);
     });
+  });
+});
+
+test.describe("the language of the answers", () => {
+  const PLACE = "twiggy-reply-language";
+  const SAVE = "PUT /api/profile/reply-language";
+  const demo = { "GET /api/me": { body: { ...ACCOUNT, is_demo: true } } };
+  const stored = (page: Page) => page.evaluate((key) => localStorage.getItem(key), PLACE);
+
+  test("is saved with the profile", async ({ page }) => {
+    const { calls, handlers, sent } = await openHome(page, ["comparison"], {
+      [SAVE]: () => {
+        const profile = { ...ACCOUNT.profile, reply_language: "hinglish" };
+        handlers["GET /api/me"] = { body: { ...ACCOUNT, profile } };
+        return { status: 204 };
+      },
+    });
+    const choice = page.getByLabel("Reply in");
+    await expect(choice).toHaveValue("match");
+    expect((await choice.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await choice.selectOption("Hinglish");
+    await expect(choice).toBeEnabled();
+    expect(bodies(calls, SAVE)).toEqual([{ reply_language: "hinglish" }]);
+    expect(await stored(page)).toBeNull();
+    await write(page, "paneer biryani");
+    await expect.poll(sent).toEqual([{ message: "paneer biryani", session_id: null }]);
+    await page.reload();
+    await expect(choice).toHaveValue("hinglish");
+  });
+
+  test("goes back when it could not be saved", async ({ page }) => {
+    await openHome(page, [], { [SAVE]: problem(503, "UNAVAILABLE", "Please try again.") });
+    const choice = page.getByLabel("Reply in");
+    await choice.selectOption("English");
+    await expect(page.getByText("Please try again.")).toBeVisible();
+    await expect(choice).toHaveValue("match");
+  });
+
+  test("stays in the browser for a demo account", async ({ page }) => {
+    const { calls, sent } = await openHome(page, ["comparison"], {
+      ...demo,
+      "POST /api/auth/logout": { status: 204 },
+    });
+    await page.getByLabel("Reply in").selectOption("Hinglish");
+    await write(page, "paneer biryani");
+    await expect
+      .poll(sent)
+      .toEqual([{ message: "paneer biryani", session_id: null, reply_in: "hinglish" }]);
+    await page.reload();
+    await expect(page.getByLabel("Reply in")).toHaveValue("hinglish");
+    expect(bodies(calls, SAVE)).toEqual([]);
+    // The next person on this device chooses again.
+    await page.getByRole("link", { name: "Account" }).click();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL("/");
+    expect(await stored(page)).toBeNull();
   });
 });

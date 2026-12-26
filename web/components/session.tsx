@@ -8,6 +8,7 @@ import { ApiError, request, type Account } from "@/lib/api";
 import { rememberSignedIn, RETURNING_KEY } from "@/lib/first-paint";
 import { withNext } from "@/lib/paths";
 import { rememberChat } from "@/lib/remembered-chat";
+import { rememberReplyLanguage } from "@/lib/reply-language";
 
 type Session =
   | { status: "loading" }
@@ -59,6 +60,7 @@ function wasSignedIn(): boolean {
 export function forgetUser(): void {
   rememberSignedIn(false);
   rememberChat(null);
+  rememberReplyLanguage("match");
   // A full page load, so that nothing about this user stays in memory.
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   window.location.assign("/");

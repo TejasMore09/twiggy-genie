@@ -119,7 +119,7 @@ async def test_the_same_again_is_the_last_order(stage: Stage) -> None:
     visitor = await regular(stage, **{DOSA: 1})
     await delivered(stage.database, visitor.id, **{ELSEWHERE: 2})
     turn = await visitor.say("wahi phir se")
-    assert turn.text.startswith("The same as last time: 2 x ")
+    assert turn.text.startswith("Pichli baar jaisa: ") and " se 2 x " in turn.text
     assert await visitor.items() == {ELSEWHERE: 2}
     assert stage.models.prompts == []
 

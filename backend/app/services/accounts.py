@@ -14,7 +14,7 @@ from app.db.models import LoginSession, Profile, User
 from app.domain.places import CITY_CENTRE
 from app.services import tokens
 from app.services.addresses import first_address, put_in_use
-from app.services.demo import refuse_for_demo
+from app.services.demo import is_demo_email, refuse_for_demo
 from app.services.errors import EmailTakenError, NotLoggedInError, WrongPasswordError
 from app.services.profiles import (
     AccountProfile,
@@ -55,6 +55,13 @@ class SignUpInput(LoginInput):
 class Account(BaseModel):
     email: str | None
     profile: AccountProfile
+    # Shared by many people, so its profile cannot be changed.
+    is_demo: bool
+
+
+def _to_account(user: User, profile: Profile) -> Account:
+    view = to_account_view(profile)
+    return Account(email=user.email, profile=view, is_demo=is_demo_email(user.email))
 
 
 async def _create_user(session: AsyncSession, user: User, data: ProfileInput) -> Profile:
@@ -96,7 +103,7 @@ async def sign_up(database: Database, data: SignUpInput) -> tuple[Account, str]:
         async with database.for_user(user.id) as session:
             profile = await _create_user(session, user, data.profile)
             token = await _start_session(session, user.id)
-            return Account(email=user.email, profile=to_account_view(profile)), token
+            return _to_account(user, profile), token
     except IntegrityError as error:
         # The unique constraint decides, so two sign-ups at the same moment cannot both win.
         if "uq_users_email" in str(error.orig):
@@ -149,7 +156,7 @@ async def get_account(database: Database, user_id: UUID) -> Account:
     async with database.for_user(user_id) as session:
         user = await session.get_one(User, user_id)
         profile = await session.get_one(Profile, user_id)
-        return Account(email=user.email, profile=to_account_view(profile))
+        return _to_account(user, profile)
 
 
 async def delete_account(database: Database, user_id: UUID, password: SecretStr) -> None:

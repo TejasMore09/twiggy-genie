@@ -16,6 +16,8 @@ from app.agent.llm.wire import InvalidReplyError, Reply, Tool
 from app.domain.hindi import one_spelling
 from app.domain.menu_search import words
 from app.domain.profile_words import ALLERGEN_WORDS
+from app.domain.roman import romanize
+from app.domain.vocabulary import City
 from app.services.errors import describe_problems
 
 # Words that sound like a wish but say nothing about the food.
@@ -303,7 +305,7 @@ async def interpret(turn: LlmTurn, message: str, situation: Situation) -> TurnIn
         max_output=600,
         check=check,
     )
-    intent = _read(reply)
+    intent = without_city(_read(reply))
     said = one_spelling(message)
     if picked := picked_from(situation.shown, said):
         return picked
@@ -326,6 +328,29 @@ async def interpret(turn: LlmTurn, message: str, situation: Situation) -> TurnIn
             "restaurant": full_name(intent.restaurant, message),
         }
     )
+
+
+_IN_A_CITY = re.compile(rf"\b(?:(?:in|from) )?(?:{'|'.join(City)})\b", re.IGNORECASE)
+
+
+def without_city(intent: TurnIntent) -> TurnIntent:
+    """In "Mumbai mein chicken?" a model can take Mumbai for a restaurant or a cuisine, and then
+    nothing is found. Genie always looks in the city of the user's address."""
+    found = {}
+    for name in ("dish", "cuisine", "restaurant"):
+        if value := getattr(intent, name):
+            found[name] = " ".join(_IN_A_CITY.sub(" ", value).split()) or None
+    # A restaurant can have the name of a city, but not only that.
+    if found.get("restaurant"):
+        del found["restaurant"]
+    return intent.model_copy(update=found)
+
+
+def names_other_city(message: str, city: str) -> bool:
+    # Whole words only: a "Hyderabadi biryani" is not from Hyderabad.
+    cities = rf"\b(?:{'|'.join(City)})\b"
+    named = {name.casefold() for name in re.findall(cities, romanize(message), re.IGNORECASE)}
+    return bool(named) and city.casefold() not in named
 
 
 _HOT = r"(?:spic(?:y|e|ed)|hot|teekh\w*|tikh\w*|mirchi?)"

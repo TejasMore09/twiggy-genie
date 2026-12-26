@@ -10,7 +10,7 @@ import unicodedata
 _DEVANAGARI = """
 हां haan  जी ji  ठीक theek  सही sahi  बिल्कुल bilkul  बिलकुल bilkul  ज़रूर zaroor  चलेगा chalega
 नहीं nahi  नही nahi  ना na  न na  मत mat  रुको ruko  छोड़ो chhodo  रहने rehne  अभी abhi
-कर kar  करो karo  करना karna  कर्दो kardo  दो do  दे de  दीजिए dijiye  दीजिये dijiye  देना dena
+कर kar  करो karo  करना karna  कर्दो kar-do  दो do  दे de  दीजिए dijiye  दीजिये dijiye  देना dena
 भेज bhej  भेजो bhejo  मंगवा mangwa  मंगा mangwa  लो lo  लगा laga  लगाओ lagao  हटा hata  हटाओ hatao
 निकाल nikal  डालना daalna  डालो daalo  चलो chalo  अच्छा accha  हो ho  है hai  हैं hai  हूं hoon
 चाहिए chahiye  चाहिये chahiye  खाना khana  खाता khata  खाती khati  पीता peeta  पीती peeti
@@ -37,7 +37,8 @@ _DEVANAGARI = """
 _SPELLINGS = """
 haa haan  han haan  haanji haan-ji  hanji haan-ji  thik theek  thk theek  shi sahi  h hai
 nahin nahi  nhi nahi  nhin nahi  nai nahi  naa na  rahne rehne  chodo chhodo  abi abhi
-kr kar  krdo kar-do  kardo kar-do  krna karna  kro karo  dijie dijiye  dijiyega dijiye  dedo de-do
+hain hai  kripya please  kr kar  krdo kar-do  kardo kar-do  krna karna  kro karo
+dijie dijiye  dijiyega dijiye  dedo de-do
 bhejdo bhej-do  mangwao mangwa-do  mangao mangwa-do  achha accha  acha accha  chahie chahiye
 chaiye chahiye  chahye chahiye  khaata khata  pita peeta  piti peeti  dalna daalna  dalo daalo
 mai mein  ismein isme  usmein usme  kitni kitni  tym time  bhookh bhook  bhukh bhook  bhuk bhook
@@ -52,21 +53,49 @@ dhanyavaad dhanyavad  dhanyawad dhanyavad  dhanyawaad dhanyavad  shukria shukriy
 """
 
 
-def _same_letters(text: str) -> str:
+def same_letters(text: str) -> str:
     """The dot under a letter and the two signs for a nasal sound are often mixed up."""
     return unicodedata.normalize("NFC", text).replace("\u093c", "").replace("\u0901", "\u0902")
 
 
 def _pairs(text: str) -> dict[str, str]:
-    said = _same_letters(text).split()
+    said = same_letters(text).split()
     return {word: ours.replace("-", " ") for word, ours in zip(said[::2], said[1::2], strict=True)}
 
 
 _OURS = _pairs(_DEVANAGARI) | _pairs(_SPELLINGS)
 # A whole word in one of the two alphabets. `\w` would cut a Hindi word at its vowel signs.
-_WORD = re.compile(r"[\u0900-\u0963\u0970-\u097f]+|[a-z]+")
+HINDI_WORD = re.compile(r"[\u0900-\u0963\u0970-\u097f]+")
+_WORD = re.compile(rf"{HINDI_WORD.pattern}|[a-z]+")
+# Words of `_OURS` that nobody writes in an English sentence. "Paneer", "order" and "do" are not
+# among them, and neither is "peeta", because a pita bread would become one.
+_ONLY_HINDI = frozenset(
+    """
+    haan nahi theek sahi bilkul zaroor chalega ruko chhodo rehne abhi kar karo karna de dijiye dena
+    bhej bhejo mangwa lagao hata hatao nikal daalna daalo chalo accha hai hoon chahiye khana khata
+    khati mujhe mera meri bhai yaar ke ka ki ko mein tak aur bhi bina wala wali wale pehla pehle
+    pehli dusra dusre dusri teesra teesre teesri alag badal jagah dikhao kuch koi kya kab kahan
+    kaise kaun kitna kitni kitne samay der baje aayega milega lagega lagegi pahuchega isme usme
+    khaun khaye batao bhook lagi khila kam zyada andar neeche sasta sasti saste teekha teekhi teen
+    paanch chhe saat aath nau sau hazaar dhai dedh anda ande machli mungfali shukriya dhanyavad
+    bahut wahi phir dobara hamesha roz pichla
+    aap tum hum mere apna jaldi halka sab konsa kaunsa kyun hoga sakta sakte raha rahi liye paise
+    khilao dedo batado bolo matlab achhi acchi karke wapas
+    """.split()
+)
 
 
 def one_spelling(text: str) -> str:
     """In lower case, with every Hindi word that we know in our own spelling."""
-    return _WORD.sub(lambda word: _OURS.get(word[0], word[0]), _same_letters(text.casefold()))
+    return _WORD.sub(lambda word: _OURS.get(word[0], word[0]), same_letters(text.casefold()))
+
+
+def known_words(pairs: str = _DEVANAGARI) -> dict[str, str]:
+    """Words in Hindi letters, each with its spelling in English letters."""
+    return _pairs(pairs)
+
+
+def is_hindi(message: str) -> bool:
+    """Hindi in either alphabet, also if it is mixed with English."""
+    said = one_spelling(message)
+    return bool(HINDI_WORD.search(said) or _ONLY_HINDI & set(re.findall(r"[a-z]+", said)))

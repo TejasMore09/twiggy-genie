@@ -14,13 +14,18 @@
             ],
             "title": "Email"
           },
+          "is_demo": {
+            "title": "Is Demo",
+            "type": "boolean"
+          },
           "profile": {
             "$ref": "#/components/schemas/AccountProfile"
           }
         },
         "required": [
           "email",
-          "profile"
+          "profile",
+          "is_demo"
         ],
         "title": "Account",
         "type": "object"
@@ -78,6 +83,9 @@
             ],
             "title": "Phone"
           },
+          "reply_language": {
+            "$ref": "#/components/schemas/ReplyLanguage"
+          },
           "unverified_allergens": {
             "items": {
               "type": "string"
@@ -95,6 +103,7 @@
           "city",
           "locality",
           "address_line",
+          "reply_language",
           "phone",
           "payment_preference"
         ],
@@ -561,6 +570,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/PaymentMethod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reply_in": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReplyLanguage"
               },
               {
                 "type": "null"
@@ -1149,6 +1168,19 @@
           "offers"
         ],
         "title": "HomeView",
+        "type": "object"
+      },
+      "LanguageChange": {
+        "description": "On its own, because it is chosen next to the message box and not on the account page.",
+        "properties": {
+          "reply_language": {
+            "$ref": "#/components/schemas/ReplyLanguage"
+          }
+        },
+        "required": [
+          "reply_language"
+        ],
+        "title": "LanguageChange",
         "type": "object"
       },
       "LoginInput": {
@@ -1926,6 +1958,16 @@
         ],
         "title": "ReorderView",
         "type": "object"
+      },
+      "ReplyLanguage": {
+        "description": "What Genie answers in. Hinglish is Hindi in English letters.",
+        "enum": [
+          "match",
+          "hinglish",
+          "english"
+        ],
+        "title": "ReplyLanguage",
+        "type": "string"
       },
       "RestaurantView": {
         "properties": {
@@ -3362,6 +3404,40 @@
         ]
       }
     },
+    "/api/profile/reply-language": {
+      "put": {
+        "operationId": "set_reply_language_api_profile_reply_language_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LanguageChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Reply Language",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
     "/api/restaurants": {
       "get": {
         "operationId": "search_restaurants_api_restaurants_get",
@@ -3816,7 +3892,7 @@
     },
     "/api/voice/speak": {
       "post": {
-        "description": "Genie's last answer in this conversation, or the most important part of a long one.",
+        "description": "Genie's last answer in this conversation, or the most important part of a long one.\n\nThe voice speaks English only. So what Genie's own code said in Hinglish is read out in\nEnglish, and what a model wrote in Hinglish as it is.",
         "operationId": "speak_api_voice_speak_post",
         "requestBody": {
           "content": {

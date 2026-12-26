@@ -31,7 +31,9 @@ export const ACCOUNT: Account = {
     address_line: "12 Lane 4",
     phone: "+919876543210",
     payment_preference: "pay_on_delivery",
+    reply_language: "match",
   },
+  is_demo: false,
 };
 
 export const HOUSE: Address = {

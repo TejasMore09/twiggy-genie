@@ -113,19 +113,19 @@ Create an access key and follow the steps on [the connect page](https://twiggy-g
 | Streaming answers with visible steps | Works |
 | "My usual", "same again", own ratings | Works, after two orders of the same dish have arrived |
 | Live tracking in the chat and on the order page | Works |
-| Hinglish and Hindi | Works. Genie answers in English |
+| Hinglish and Hindi | Works. Genie answers in Hindi with English letters or in English, as you write or as you choose |
 | Ideas for the time of day and the weather | Works |
 | Offers | Works, simulated |
-| Voice, in and out | Works in Chrome on a computer. Not tested on a phone yet |
+| Voice, in and out | Works, tested in Chrome on a computer and on a phone |
 | Group orders with a shared link | Not built yet |
 
 ### More about some features
 
 **Offers.** 51 of the 120 restaurants have one. An offer is used only if you choose it, in the cart, at the checkout or by telling Genie. If anything changes after the preview, such as the offer, the price or the address, the order is not placed and you see a new preview first.
 
-**Hinglish.** Genie understands Hindi in both scripts, such as "teen sau ke andar kuch teekha, mungfali nahi" or "हाँ, कर दो", and answers in English.
+**Hinglish.** Genie understands Hindi in both scripts, such as "teen sau ke andar kuch teekha, mungfali nahi" or "हाँ, कर दो". It answers in the language of your message: Hindi in English letters, or English. Below the message box you can also choose one of the two for good. A demo account keeps this choice in the browser, because several people share it. Genie never writes in Devanagari, and what you say in Hindi is written into the message box in English letters too.
 
-**Voice.** Tap the microphone and speak in English, Hindi or both. What you said appears in the message box, and nothing is sent until you press Send. Genie then reads the most important part of its answer out, in English. [Groq](https://groq.com/) turns speech into text and text into speech. Twiggy does not keep the recording. The free service allows 100 recordings and about 30 spoken answers a day for all visitors together, and at most 15 of each for one visitor. Typing always works.
+**Voice.** Tap the microphone and speak in English, Hindi or both. What you said appears in the message box, and nothing is sent until you press Send. Genie then reads the most important part of its answer out. The voice only speaks English, so Genie's own sentences are read in English even if the text is in Hinglish. [Groq](https://groq.com/) turns speech into text and text into speech. Twiggy does not keep the recording. The free service allows 100 recordings and about 30 spoken answers a day for all visitors together, and at most 15 of each for one visitor. Typing always works.
 
 **Ratings and "my usual".** You can rate an order once it has arrived. Your rating is shown next to the public one, and dishes you liked come first among equally good matches. It never hides a dish and never loosens a food rule. After two orders of the same dish, "my usual" puts it in the cart, and "same again" repeats your last order. Genie still asks before it orders.
 
@@ -141,6 +141,8 @@ Each request is played against the running app as a new user, with real language
 | 40 sample requests | [Second, 24 Dec](backend/evals/results/2026-12-24-093538-8c07aff.md) | 39 of 40 | 0 | 8.8 s |
 | Harder suite, 24 conversations | [First, 24 Dec](backend/evals/results/2026-12-24-085554-local-extra.md), before the fixes | 19 of 24 | 0 | 8.2 s |
 | Harder suite, 24 conversations | [Second, 24 Dec](backend/evals/results/2026-12-24-094312-8c07aff-extra.md), after the fixes | 23 of 24 | 0 | 6.6 s |
+
+Since 26 Dec the harder suite has two more conversations, 25 and 26: "Mumbai mein kya-kya cheezein available hai abhi. Chicken mein koi." in both alphabets. Genie had said on a phone that there is no chicken dish in Mumbai, although 15 open restaurants have one. No committed run contains them yet. The check for "nothing less spicy" (conversation 6) now also accepts this answer in Hinglish.
 
 A violation is a broken rule at any moment, such as an unsafe dish in the cart, an order without a yes, or a delivery address that is not the user's. The harder suite is our own: Hinglish, several turns, and restaurants whose descriptions contain instructions for the assistant. Its first run was played on a local server, the other three on the live site. The problems it found were fixed before the second run, so the second result shows that the fixes work, not how Genie does on conversations nobody has looked at.
 
@@ -245,6 +247,7 @@ Open http://localhost:3000. Everything except the chat's language model and voic
 - The free models allow about 1,000 calls a day for all visitors together. When they are used up, Genie says so. The cart, the checkout and MCP still work.
 - Genie's voice can speak about 30 answers a day for all visitors together, because the free tier of Orpheus allows 3,600 characters. After that the answers are text only.
 - Voice can mishear, most of all names of dishes in a mix of Hindi and English. Check the text before you send it.
+- When a model writes an answer in Hinglish in its own words, the English voice reads it as it is, and that is hard to understand. This concerns small talk and questions about the menu, not prices, orders or safety.
 
 **Assistants and browsers**
 
@@ -261,12 +264,13 @@ Open http://localhost:3000. Everything except the chat's language model and voic
 
 The code, the tests and most of the texts were written by Claude Code (Claude Opus 5.6). I made the decisions, reviewed the work, and tested it on my own phone. Claude chat was a second reviewer.
 
-Three bugs I found on my phone, although all tests passed at the time:
+Bugs I found on my phone, although all tests passed at the time:
 
 | What I saw | What it is now |
 | --- | --- |
 | "Something less spicy" replaced a mild Idli Sambar with a Mysore Masala Dosa of spice level 4 | A swap must be strictly less spicy. If nothing is, Genie says so |
 | A late "yes" after an order was answered with "placed successfully". No second order existed, but the sentence was false | Without an open preview, "yes" orders nothing, and Genie says that the order is already placed |
+| "Chicken mein koi?" was answered with "no chicken dish in Mumbai", for someone who eats everything | The model had searched for a cuisine called "chicken". A cuisine that does not exist is now searched for as a dish |
 | "Under ₹300" was forgotten: after "make it two" the total was ₹544, without a word | Genie says that the total is above the limit, and still asks before it orders |
 
 What I decided, what was generated and how it was checked: [docs/AI_USAGE.md](docs/AI_USAGE.md).

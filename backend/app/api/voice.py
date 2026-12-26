@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict
 
 from app.agent.llm.voice import ENDINGS, Voice, spoken
 from app.api.dependencies import PRIVATE, AnyUser, DatabaseDep
+from app.domain.roman import romanize
 from app.services import chats
 from app.services.errors import InvalidArgumentError
 
@@ -70,11 +71,15 @@ async def transcribe(request: Request, user_id: AnyUser, voice: VoiceDep) -> Tra
 async def speak(
     body: SpeakInput, user_id: AnyUser, database: DatabaseDep, voice: VoiceDep
 ) -> Response:
-    """Genie's last answer in this conversation, or the most important part of a long one."""
+    """Genie's last answer in this conversation, or the most important part of a long one.
+
+    The voice speaks English only. So what Genie's own code said in Hinglish is read out in
+    English, and what a model wrote in Hinglish as it is."""
     answer = await chats.last_answer(database, user_id, body.session_id)
     events: Sequence[dict[str, Any]] = (answer.trace or {}).get("events", [])
     totals = [e["data"]["preview"]["total"] for e in events if e["event"] == "preview"]
-    text = spoken(answer.content, totals[-1] if totals else None)
+    english = (answer.trace or {}).get("english", answer.content)
+    text = spoken(romanize(english), totals[-1] if totals else None)
     sound = await voice.speak(user_id, text)
     # PRIVATE only reaches replies that FastAPI makes itself.
     return Response(sound, media_type="audio/wav", headers={"Cache-Control": "no-store"})

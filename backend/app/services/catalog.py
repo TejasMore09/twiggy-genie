@@ -528,7 +528,9 @@ def find_named(listings: list[Listing], data: Filters) -> tuple[list[Listing], f
     if data.cuisine:
         served = {listing.restaurant.id: words(listing.restaurant.cuisine) for listing in listings}
         cuisine = correct_spelling(words(data.cuisine), frozenset().union(*served.values()))
-        listings = [listing for listing in listings if cuisine <= served[listing.restaurant.id]]
+        of_cuisine = [listing for listing in listings if cuisine <= served[listing.restaurant.id]]
+        # Assistants also write "chicken" here. That is a dish, and not a reason to find nothing.
+        listings = of_cuisine or _find_words(listings, data.cuisine)[0]
     if data.query and data.query.strip():
         return _find_words(listings, data.query)
     return listings, frozenset()

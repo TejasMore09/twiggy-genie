@@ -125,7 +125,7 @@ async def test_a_longer_recording_costs_its_seconds() -> None:
 
 async def test_hindi_in_urdu_letters_is_asked_for_again_in_hindi() -> None:
     groq = Groq(heard("مجھے کچھ تیکھا چاہیے"), heard("मुझे कुछ तीखा चाहिए"))
-    assert await groq.hear() == "मुझे कुछ तीखा चाहिए"
+    assert await groq.hear() == "mujhe kuch teekha chahiye"
     first, second = (request.content.decode() for request in groq.requests)
     assert 'name="language"' not in first
     assert 'name="language"\r\n\r\nhi\r\n' in second
@@ -134,7 +134,7 @@ async def test_hindi_in_urdu_letters_is_asked_for_again_in_hindi() -> None:
 @pytest.mark.parametrize("text", ["मुझे डोसा चाहिए", "crème brûlée, ₹300", "Teen sau ke andar…"])
 async def test_what_genie_can_read_is_asked_for_once(text: str) -> None:
     groq = Groq(heard(text))
-    assert await groq.hear() == text
+    assert await groq.hear() == text.replace("मुझे डोसा चाहिए", "mujhe dosa chahiye")
     assert len(groq.requests) == 1
 
 

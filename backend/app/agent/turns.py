@@ -10,6 +10,7 @@ from uuid import UUID, uuid4
 from app.agent.genie import Genie
 from app.agent.llm.client import LlmUnavailableError
 from app.agent.turn import Button
+from app.domain.vocabulary import ReplyLanguage
 from app.services.errors import GenieBusyError, ServiceError
 
 logger = logging.getLogger(__name__)
@@ -35,6 +36,7 @@ class Turns:
         message: str | Button,
         chat_id: UUID | None = None,
         gemini_only: bool = False,
+        reply_in: ReplyLanguage | None = None,
     ) -> AsyncIterator[Event]:
         """The events of one turn. Whoever stops reading them does not stop the turn.
 
@@ -44,7 +46,7 @@ class Turns:
             raise GenieBusyError("Genie is still answering your last message.", "Wait for it.")
         events: asyncio.Queue[Event | ServiceError | None] = asyncio.Queue()
         self._running[user_id] = asyncio.create_task(
-            self._run(events, user_id, message, chat_id, gemini_only)
+            self._run(events, user_id, message, chat_id, gemini_only, reply_in)
         )
         first = await events.get()
         if isinstance(first, ServiceError):
@@ -58,6 +60,7 @@ class Turns:
         message: str | Button,
         chat_id: UUID | None,
         gemini_only: bool,
+        reply_in: ReplyLanguage | None,
     ) -> None:
         turn_id, sent = uuid4(), 0
 
@@ -68,7 +71,9 @@ class Turns:
 
         try:
             async with asyncio.timeout(MAX_TURN_SECONDS):
-                await self._genie.answer(user_id, message, emit, turn_id, chat_id, gemini_only)
+                await self._genie.answer(
+                    user_id, message, emit, turn_id, chat_id, gemini_only, reply_in
+                )
         except ServiceError as error:
             if sent:
                 await emit("error", _describe(error))

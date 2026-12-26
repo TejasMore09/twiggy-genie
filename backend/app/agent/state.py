@@ -2,13 +2,14 @@
 
 from collections.abc import Iterable
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel
 
 from app.agent.intent import DietName
 from app.agent.lookup import Option
 from app.domain.profile_words import parse_allergens
-from app.domain.vocabulary import PaymentMethod
+from app.domain.vocabulary import PaymentMethod, ReplyLanguage
 
 MAX_UNKNOWN_ALLERGENS = 10
 
@@ -56,6 +57,8 @@ class Pending(BaseModel):
 
 class ChatState(BaseModel):
     pending: Pending | None = None
+    # Of the last answer. "Yes" and "make it two" do not change it.
+    language: Literal[ReplyLanguage.ENGLISH, ReplyLanguage.HINGLISH] = ReplyLanguage.ENGLISH
     # The dishes that Genie's last message named.
     shown: list[Option] = []
     # Allergens named in this conversation. They apply until it ends.

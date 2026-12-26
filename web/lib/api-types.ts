@@ -424,6 +424,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/profile/reply-language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Reply Language */
+        put: operations["set_reply_language_api_profile_reply_language_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/restaurants": {
         parameters: {
             query?: never;
@@ -508,6 +525,9 @@ export interface paths {
         /**
          * Speak
          * @description Genie's last answer in this conversation, or the most important part of a long one.
+         *
+         *     The voice speaks English only. So what Genie's own code said in Hinglish is read out in
+         *     English, and what a model wrote in Hinglish as it is.
          */
         post: operations["speak_api_voice_speak_post"];
         delete?: never;
@@ -585,6 +605,8 @@ export interface components {
         Account: {
             /** Email */
             email: string | null;
+            /** Is Demo */
+            is_demo: boolean;
             profile: components["schemas"]["AccountProfile"];
         };
         /**
@@ -607,6 +629,7 @@ export interface components {
             payment_preference: components["schemas"]["PaymentMethod"];
             /** Phone */
             phone: string | null;
+            reply_language: components["schemas"]["ReplyLanguage"];
             /** Unverified Allergens */
             unverified_allergens: string[];
         };
@@ -783,6 +806,7 @@ export interface components {
             /** Message */
             message?: string | null;
             payment_method?: components["schemas"]["PaymentMethod"] | null;
+            reply_in?: components["schemas"]["ReplyLanguage"] | null;
             /** Session Id */
             session_id?: string | null;
         };
@@ -967,6 +991,13 @@ export interface components {
             suggestion: components["schemas"]["Suggestion"] | null;
             usual: components["schemas"]["Suggestion"] | null;
             weather: components["schemas"]["WeatherView"] | null;
+        };
+        /**
+         * LanguageChange
+         * @description On its own, because it is chosen next to the message box and not on the account page.
+         */
+        LanguageChange: {
+            reply_language: components["schemas"]["ReplyLanguage"];
         };
         /** LoginInput */
         LoginInput: {
@@ -1264,6 +1295,12 @@ export interface components {
             /** Skipped */
             skipped: components["schemas"]["SkippedDish"][];
         };
+        /**
+         * ReplyLanguage
+         * @description What Genie answers in. Hinglish is Hindi in English letters.
+         * @enum {string}
+         */
+        ReplyLanguage: "match" | "hinglish" | "english";
         /** RestaurantView */
         RestaurantView: {
             city: components["schemas"]["City"];
@@ -2182,6 +2219,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProfileOptions"];
+                };
+            };
+        };
+    };
+    set_reply_language_api_profile_reply_language_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LanguageChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

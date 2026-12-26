@@ -16,7 +16,7 @@ from app.agent.turn import Button
 from app.agent.turns import Event, Turns
 from app.api.dependencies import PRIVATE, AnyUser, DatabaseDep, LimitsDep
 from app.api.streaming import LIVE_STREAM
-from app.domain.vocabulary import PaymentMethod
+from app.domain.vocabulary import PaymentMethod, ReplyLanguage
 from app.services import chats
 from app.services.chats import SavedMessage
 
@@ -43,6 +43,9 @@ class ChatRequest(BaseModel):
     confirmation_id: Annotated[str | None, Field(max_length=100)] = None
     # Only with the action preview, from the checkout page.
     payment_method: PaymentMethod | None = None
+    # For this answer only, instead of the saved one. The shared demo accounts need it, because
+    # there each browser keeps its own choice.
+    reply_in: ReplyLanguage | None = None
     # Set by the eval runner, so that it never uses up the last fallback.
     gemini_only: bool = False
 
@@ -82,9 +85,11 @@ async def _start(
     if body.message is None:
         # Not limited: no model takes part, and ordering must work when they are used up.
         button = Button(confirmation_id=body.confirmation_id, payment_method=body.payment_method)
-        return await turns.start(user_id, button, body.session_id)
+        return await turns.start(user_id, button, body.session_id, reply_in=body.reply_in)
     limits.chat_per_user.check(str(user_id))
-    return await turns.start(user_id, body.message, body.session_id, body.gemini_only)
+    return await turns.start(
+        user_id, body.message, body.session_id, body.gemini_only, body.reply_in
+    )
 
 
 @router.post("", response_class=EventSourceResponse, dependencies=[LIVE_STREAM])

@@ -12,6 +12,7 @@ from sqlalchemy import select, update
 
 from app.agent import texts
 from app.agent.graph import build_graph, by_name
+from app.agent.hinglish import in_hinglish
 from app.agent.intent import Action, TurnIntent
 from app.agent.llm.client import LlmUnavailableError
 from app.agent.lookup import Option, suited, worth_comparing
@@ -22,12 +23,13 @@ from app.agent.turn import Button, Turn
 from app.config import Settings
 from app.db.engine import Database
 from app.db.models import ChatMessage, ChatSession, Profile
+from app.domain.hindi import is_hindi
 from app.services import checkout, orders
 from app.services.cart import CartChange, change_cart
 from app.services.clock import utc_now
 from app.services.errors import NotFoundError
 from evals.dataset import DISHES, RESTAURANTS, Row, allowed
-from tests.talk import DISH_ID, Stage, Visitor, calls
+from tests.talk import DISH_ID, Stage, Visitor, answer_to, calls
 from tests.test_llm_client import says
 
 pytestmark = pytest.mark.anyio
@@ -98,7 +100,7 @@ async def test_order_with_a_typed_yes(stage: Stage) -> None:
     assert kinds(visitor) == [("confirm", "CONFIRM")]
     assert [order.items for order in done.orders] == [shown.previews[0].items]
     assert done.carts[-1].items == {}
-    assert done.text == texts.PLACED
+    assert done.text == in_hinglish(texts.PLACED)
     assert len(stage.models.prompts) == before, "a yes must not depend on a model"
     assert done.usage["llm_calls"] == 0
 
@@ -166,7 +168,8 @@ async def test_a_yes_after_an_order_never_orders_again(stage: Stage, message: st
         turn = await visitor.say(message, action="agree")
         assert turn.orders == placed.orders
         assert len(turn.orders) == 1
-        assert turn.text == "That order is already placed, so nothing was ordered twice."
+        said = "That order is already placed, so nothing was ordered twice."
+        assert turn.text == answer_to(message, said)
         assert "has been placed successfully" not in turn.text
         assert (turn.previews, len(visitor.data("order.updated"))) == ([], 1)
         assert "place_order" not in [tool["name"] for tool in turn.tools]
@@ -251,7 +254,7 @@ async def test_no_keeps_the_cart_and_ends_the_preview(stage: Stage) -> None:
     visitor = await stage.visitor()
     await visitor.say("a masala dosa", **DOSA)
     turn = await visitor.say("mat karo")
-    assert "won't order" in turn.text
+    assert turn.text == in_hinglish(texts.NOT_ORDERED)
     assert turn.carts[-1].items
     assert (await visitor.say("yes", action="agree")).orders == []
 
@@ -343,7 +346,7 @@ async def test_less_spicy_is_strictly_less_spicy(
     [(new_id, quantity)] = turn.previews[0].items.items()
     assert DISHES[new_id]["spice_level"] < 2
     assert (DISHES[new_id]["restaurant_id"], quantity) == ("R074", 2)
-    assert "instead of medium" in turn.text
+    assert ("medium nahi" if is_hindi(message) else "instead of medium") in turn.text
 
 
 async def test_mild_never_makes_it_hotter(stage: Stage, database: Database) -> None:
@@ -831,7 +834,7 @@ async def test_cancel_is_a_yes_to_the_question_whether_to_cancel(
     assert len(await visitor.orders()) == 1
     await visitor.say("I had enough of this", action="cancel")
     turn = await visitor.say(message)
-    assert "was cancelled" in turn.text
+    assert ("cancel ho gaya" if is_hindi(message) else "was cancelled") in turn.text
     assert (await visitor.orders())[0].status == "CANCELLED"
 
 
@@ -1148,10 +1151,10 @@ async def test_thanks_gets_a_friendly_answer(stage: Stage, message: str) -> None
     await visitor.say("a masala dosa", **DOSA)
     await visitor.say("yes")
     turn = await visitor.say(message)
-    assert (turn.text, turn.usage["llm_calls"]) == (texts.WELCOME, 0)
+    assert (turn.text, turn.usage["llm_calls"]) == (answer_to(message, texts.WELCOME), 0)
     assert not visitor.data("order.updated")
     # A yes after that is still about the order that was placed.
-    assert (await visitor.say("yes")).text == texts.ALREADY_PLACED
+    assert (await visitor.say("yes")).text == answer_to(message, texts.ALREADY_PLACED)
     assert len(await visitor.orders()) == 1
 
 
@@ -1173,7 +1176,8 @@ async def test_how_long_is_about_the_open_preview(stage: Stage, message: str, ac
     shown = await visitor.say("a masala dosa", **DOSA)
     turn = await visitor.say(message, action=action)
     minutes = shown.previews[0].eta_minutes
-    assert turn.text == f"{texts.HOW_LONG.format(minutes)} {texts.SHALL_I}"
+    said = f"{texts.HOW_LONG.format(minutes)} {texts.SHALL_I}"
+    assert turn.text == answer_to(message, said)
     assert len((await visitor.say("yes")).orders) == 1
     # Now it is about the order, also with a new preview.
     await visitor.say("a masala dosa", **DOSA)

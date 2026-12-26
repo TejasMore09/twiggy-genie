@@ -174,6 +174,8 @@ async def main(options: argparse.Namespace, http: httpx2.AsyncClient) -> int:
             results = suite.results(
                 started=f"{now:%Y-%m-%d %H:%M} UTC", base_url=options.base_url, commit=commit
             )
+            if isinstance(results, extra.ExtraResults):
+                results.suite_size = len(suite.titles)
             path = RESULTS / f"{now:%Y-%m-%d-%H%M%S}-{commit}{suite.suffix}.json"
         wanted = [
             (intent_id, number) for number in range(1, options.runs + 1) for intent_id in intents

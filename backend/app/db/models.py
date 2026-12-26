@@ -32,7 +32,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
-from app.domain.vocabulary import Allergen, City, Diet, PaymentMethod, VegType
+from app.domain.vocabulary import Allergen, City, Diet, PaymentMethod, ReplyLanguage, VegType
 
 
 class Base(DeclarativeBase):
@@ -130,6 +130,7 @@ class Profile(Base):
         # With the user in the key, a profile can only point at an address of the same user.
         ForeignKeyConstraint(["address_id", "user_id"], ["addresses.id", "addresses.user_id"]),
         _one_of("payment_preference", PaymentMethod),
+        _one_of("reply_language", ReplyLanguage),
         CheckConstraint(r"phone ~ '^\+91[6-9][0-9]{9}$'", name="phone_indian_mobile"),
         _one_of("diet", Diet),
         _one_of("city", City),
@@ -147,6 +148,7 @@ class Profile(Base):
     # Not verified, and never given to a model.
     phone: Mapped[str | None]
     payment_preference: Mapped[str] = mapped_column(server_default="pay_on_delivery")
+    reply_language: Mapped[str] = mapped_column(server_default="match")
     # The address in use. Its fields are copied here, where search and checkout read them.
     # Empty only for a profile that the version before the address book created.
     address_id: Mapped[UUID | None]

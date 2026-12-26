@@ -5,6 +5,7 @@ import { useCallback, useId, useRef, useState, useSyncExternalStore } from "reac
 
 import { useChat } from "@/components/chat-state";
 import { ErrorText } from "@/components/form";
+import { ReplyIn } from "@/components/reply-in";
 import { useSession } from "@/components/session";
 import { Button } from "@/components/ui/button";
 import { controlStyle } from "@/components/ui/input";
@@ -114,6 +115,7 @@ export function Composer() {
           <ArrowUp aria-hidden />
         </Button>
       </div>
+      <ReplyIn />
     </form>
   );
 }

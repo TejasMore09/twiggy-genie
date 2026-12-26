@@ -152,6 +152,8 @@ A wrong preview costs the user one sentence, because nothing is ordered yet. So 
 4. **Shop, one to three model calls.** The model picks among dishes that code has already checked. If it picks none, the best match is taken.
 5. **Answer.** Everything about money, orders, status and safety is a fixed sentence filled with facts.
 
+**Language.** Code decides the language of an answer: what the user chose, or else what they wrote in. A fixed table turns Genie's own sentences into Hinglish, so no model translates a price or "nothing is ordered". Whatever a model writes, Devanagari is turned into English letters before it is shown.
+
 The rule number is shown in the tool trace and graded in the evals.
 
 **Three models in a row.** Gemini 3.5 Flash-Lite, then 3.1 Flash-Lite, then gpt-oss-120b on Groq. The client counts requests and tokens and goes to the next model before a limit is reached, or after an error, a timeout or an empty answer. If all fail, the cart, checkout, tracking and MCP still work.

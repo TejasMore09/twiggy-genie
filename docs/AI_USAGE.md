@@ -69,6 +69,12 @@ All tests passed when I found these. Each one now has a test.
 - The limit was used to choose the dish and then not looked at again.
 - Now Genie says "That's ₹544, above the ₹300 you mentioned" and still asks before it orders. The limit ends with the order.
 
+**4. No chicken in Mumbai.** I asked by voice which chicken dishes there are, and Genie said that there are none. It said so in Hindi letters, which I do not want.
+
+- 15 open restaurants in Mumbai sell chicken dishes. The model had searched for a cuisine called "chicken", and in other tries for a restaurant called "Mumbai".
+- Now a cuisine that does not exist is searched for as a dish, and the name of a city is never taken for a restaurant. My exact words are part of the harder suite.
+- Genie now answers Hindi in English letters. Its own sentences come from a fixed table, so a translation can never change what is true about an order.
+
 I also found checkboxes that were solid black in dark mode, dishes with the same name that could not be told apart, delivery times in the text that did not match the card, and a missing cart bar on small screens.
 
 ## Mistakes of the AI, and what caught them
@@ -80,6 +86,7 @@ I also found checkboxes that were solid black in dark mode, dishes with the same
 | Genie said that it knew of no other open restaurant, after a search with a wrong word | The harder suite |
 | Genie took "jain food, gluten free" for small talk | The second eval run, request 30 |
 | "Something spicy under 300" with a dosa already in the cart gave a total of ₹544, without a word about it | Trying the examples of the README with real models. Genie now names the total |
+| The weather was missing on two live checks. After one slow or failed answer, nobody asked again for five minutes | My reading of `check_live`. Now a slow answer is kept for the next visitor, and a failed one is asked for again at once |
 | The first version of voice refused real recordings as silent when the computer was busy | Browser tests that ran side by side |
 
 ## One failure, from start to end

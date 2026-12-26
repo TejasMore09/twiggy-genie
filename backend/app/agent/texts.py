@@ -22,6 +22,7 @@ ABOVE_LIMIT = "That's {}, above the {} you mentioned."
 WITH_EARLIER = "With what was already in your cart, the total is {}."
 PLACED = "Your order is placed. You can cancel it until the kitchen starts."
 ASK_AGAIN = "Nothing is ordered yet. Do you still want to order?"
+ONLY_HERE = "Your address is in {}, so I only looked there."
 WELCOME = "You're welcome!"
 VEG_TYPE = {"veg": "vegetarian", "egg": "made with egg", "nonveg": "not vegetarian"}
 NO_INGREDIENTS = "The menu does not list the other ingredients."
@@ -105,7 +106,7 @@ def places_with_offers(places: Sequence[Mapping[str, Any]]) -> str:
 
 
 def spice_change(old: int, new: int) -> str:
-    return f", which is {SPICE[new]} instead of {SPICE[old]}"
+    return f", which is {SPICE[new]} instead of {SPICE[old]}" if new != old else ""
 
 
 def picked(choices: Sequence[Option]) -> str:

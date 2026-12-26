@@ -345,6 +345,10 @@ async def check_home(http: httpx2.AsyncClient, web: str, api: str) -> bool:
     promised = [offer["restaurant_count"] for offer in cuisines]
     passed = bool(chips and cuisines) and all(found) and found[len(chips) :] == promised
     # The page has to work without the weather, so a missing one is shown here and is no failure.
+    if not home.get("weather"):
+        # The server goes on asking after the first visitor has left, so a second look finds it.
+        await anyio.sleep(8)
+        home = (await http.get(f"{web}/api/home", headers=signed_in)).json()
     weather = (home.get("weather") or {}).get("text", "no weather")
     detail = f"{len(chips)} chips, {len(cuisines)} cuisines, {weather}, found: {found}"
     return report("Home and Explore through the web app", passed, detail)

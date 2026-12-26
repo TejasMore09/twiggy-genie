@@ -24,6 +24,7 @@ from app.agent.approval import (
 )
 from app.agent.cart_steps import edit, kind_of_edit, possible_swaps, shop, take
 from app.agent.chat_step import chat
+from app.agent.hinglish import in_hinglish
 from app.agent.intent import (
     Action,
     Edit,
@@ -33,6 +34,7 @@ from app.agent.intent import (
     asks_how_long,
     interpret,
     is_adding,
+    names_other_city,
 )
 from app.agent.lookup import Option
 from app.agent.offer_step import about_offers, offer_wish
@@ -47,6 +49,8 @@ from app.agent.policy import PLACES, Kind, Rule, consider, matching_lines
 from app.agent.state import Pending, Waiting
 from app.agent.turn import Context, Run, Turn, announce, cart_lines, remember
 from app.domain.menu_search import words
+from app.domain.roman import romanize
+from app.domain.vocabulary import ReplyLanguage
 
 # The longest way through the graph has seven nodes. This stops a mistake in the edges.
 MAX_STEPS = 12
@@ -162,6 +166,8 @@ async def read(state: Turn, runtime: Run) -> Turn:
         "intent": intent,
         "situation": replace(state["situation"], avoid=avoid, may_replace_cart=new_cart),
         "memory": remember(state, avoid=avoid),
+        "asks_about_other_city": intent.action in (Action.ORDER, Action.CHAT)
+        and names_other_city(state["message"], state["city"]),
     }
 
 
@@ -329,12 +335,17 @@ async def ask(state: Turn, runtime: Run) -> Turn:
 
 
 async def respond(state: Turn, runtime: Run) -> Turn:
-    emit = runtime.context.emit
-    await emit("text.delta", {"text": state["text"]})
+    emit, english = runtime.context.emit, state["text"]
+    if state.get("asks_about_other_city"):
+        english = texts.sentences(texts.ONLY_HERE.format(state["city"]), english)
+    text = in_hinglish(english) if state["memory"].language is ReplyLanguage.HINGLISH else english
+    # Whatever a model wrote, no Hindi letter reaches the user.
+    text = romanize(text)
+    await emit("text.delta", {"text": text})
     swaps = await possible_swaps(state, runtime)
     if chips := cards.chips(state["memory"], state["cart"], swaps):
         await emit("suggestions", {"chips": [chip.model_dump() for chip in chips]})
-    return {}
+    return {"text": text, "english": english}
 
 
 NEXT = {

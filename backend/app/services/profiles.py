@@ -20,7 +20,7 @@ from app.db.models import Profile
 from app.domain.guardrails import EatingRules
 from app.domain.places import CITY_CENTRE, find_place
 from app.domain.profile_words import parse_allergens, parse_city, parse_diet, parse_phone
-from app.domain.vocabulary import Allergen, City, Diet, PaymentMethod
+from app.domain.vocabulary import Allergen, City, Diet, PaymentMethod, ReplyLanguage
 from app.services.demo import refuse_for_demo
 from app.services.errors import NotFoundError
 
@@ -101,6 +101,7 @@ class ProfileView(BaseModel):
     city: City
     locality: str
     address_line: str
+    reply_language: ReplyLanguage
 
 
 class AccountProfile(ProfileView):
@@ -127,6 +128,7 @@ def to_view(profile: Profile) -> ProfileView:
         city=City(profile.city),
         locality=profile.locality,
         address_line=profile.address_line,
+        reply_language=ReplyLanguage(profile.reply_language),
     )
 
 
@@ -168,3 +170,15 @@ async def update_profile(database: Database, user_id: UUID, data: ProfileChange)
         profile.payment_preference = data.payment_preference
         await session.flush()
         return to_account_view(profile)
+
+
+class LanguageChange(BaseModel):
+    """On its own, because it is chosen next to the message box and not on the account page."""
+
+    reply_language: ReplyLanguage
+
+
+async def set_reply_language(database: Database, user_id: UUID, data: LanguageChange) -> None:
+    async with database.for_user(user_id) as session:
+        await refuse_for_demo(session, user_id)
+        (await load_profile(session, user_id)).reply_language = data.reply_language

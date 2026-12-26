@@ -42,6 +42,14 @@ class Allergen(StrEnum):
     TREE_NUT = "tree_nut"
 
 
+class ReplyLanguage(StrEnum):
+    """What Genie answers in. Hinglish is Hindi in English letters."""
+
+    MATCH = "match"  # Whatever the message is written in.
+    HINGLISH = "hinglish"
+    ENGLISH = "english"
+
+
 class PaymentMethod(StrEnum):
     """Only a label on the order. Nothing is ever charged."""
 

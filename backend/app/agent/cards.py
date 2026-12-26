@@ -25,6 +25,10 @@ class Swap(StrEnum):
 
 YES, NO = "yes", "no"
 USE_OFFER = "Use the offer"
+MAKE_IT_TWO = "Make it two"
+CHEAPER = "Swap it for something cheaper"
+LESS_SPICY = "Swap it for something less spicy"
+CHIP_MESSAGES = {YES, NO, USE_OFFER, MAKE_IT_TWO, CHEAPER, LESS_SPICY}
 MAX_CHIPS = 3
 
 
@@ -100,9 +104,9 @@ def _changes(cart: Mapping[str, Any], swaps: Collection[Swap]) -> list[Chip]:
         return found
     [line] = cart["items"]
     if line["quantity"] == 1:
-        found.append(Chip(label="Make it two", message="Make it two"))
+        found.append(Chip(label="Make it two", message=MAKE_IT_TWO))
     if Swap.CHEAPER in swaps:
-        found.append(Chip(label="Something cheaper", message="Swap it for something cheaper"))
+        found.append(Chip(label="Something cheaper", message=CHEAPER))
     if Swap.LESS_SPICY in swaps:
-        found.append(Chip(label="Less spicy", message="Swap it for something less spicy"))
+        found.append(Chip(label="Less spicy", message=LESS_SPICY))
     return found[:MAX_CHIPS]
