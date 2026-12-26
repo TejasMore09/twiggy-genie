@@ -32,7 +32,15 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
-from app.domain.vocabulary import Allergen, City, Diet, PaymentMethod, ReplyLanguage, VegType
+from app.domain.vocabulary import (
+    Allergen,
+    City,
+    Diet,
+    GroupStatus,
+    PaymentMethod,
+    ReplyLanguage,
+    VegType,
+)
 
 
 class Base(DeclarativeBase):
@@ -450,6 +458,72 @@ class DishRating(Base):
     dish_id: Mapped[str] = mapped_column(primary_key=True)
     user_id: Mapped[UUID] = mapped_column(index=True)
     liked: Mapped[bool]
+
+
+# --- Group orders -------------------------------------------------------------------------
+
+
+class GroupOrder(Base):
+    """Friends choose dishes of one restaurant, and the host orders them. Migration 0009 says who
+    sees and changes what. These are the only rows that more than one user can read."""
+
+    __tablename__ = "group_orders"
+    __table_args__ = (
+        _one_of("status", GroupStatus),
+        _one_of("diet", Diet),
+        _all_of("allergens", Allergen),
+        # With the user in the key, a group can only point at a cart of its host.
+        ForeignKeyConstraint(["cart_id", "user_id"], ["carts.id", "carts.user_id"]),
+        Index(
+            "uq_group_orders_one_open_per_host",
+            "user_id",
+            unique=True,
+            postgresql_where=text("status = 'open'"),
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    # The host.
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    restaurant_id: Mapped[str] = mapped_column(ForeignKey("restaurants.id"))
+    # Whoever has it can join.
+    code: Mapped[str] = mapped_column(unique=True)
+    # The food rules of the host when the group began. The friends are told about them.
+    diet: Mapped[str]
+    allergens: Mapped[list[str]]
+    unverified_allergens: Mapped[list[str]]
+    status: Mapped[str] = mapped_column(server_default="open")
+    # Where the dishes went when the host closed the group.
+    cart_id: Mapped[UUID | None]
+    created_at: Mapped[datetime] = _created_at()
+    expires_at: Mapped[datetime]
+
+
+class GroupMember(Base):
+    """The host is one too. Only the database function `join_group()` adds a row."""
+
+    __tablename__ = "group_members"
+
+    group_id: Mapped[UUID] = mapped_column(ForeignKey("group_orders.id"), primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), primary_key=True, index=True)
+    # The first name only.
+    display_name: Mapped[str]
+    joined_at: Mapped[datetime] = _created_at()
+
+
+class GroupItem(Base):
+    __tablename__ = "group_items"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["group_id", "user_id"], ["group_members.group_id", "group_members.user_id"]
+        ),
+        CheckConstraint("quantity BETWEEN 1 AND 50", name="quantity_range"),
+    )
+
+    group_id: Mapped[UUID] = mapped_column(primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(primary_key=True, index=True)
+    dish_id: Mapped[str] = mapped_column(ForeignKey("dishes.id"), primary_key=True)
+    quantity: Mapped[int] = mapped_column(SmallInteger)
 
 
 # --- Genie --------------------------------------------------------------------------------

@@ -8,6 +8,8 @@ import type {
   Cart,
   Conversation,
   Dish,
+  Group,
+  GroupMenu,
   HomeView,
   Menu,
   NewAccessKey,
@@ -169,6 +171,53 @@ export const MENU: Menu = {
   constraints_applied: RULES,
   warnings: [],
 };
+const IDLI_SAMBAR = { dish_id: "d1", name: "Idli Sambar", quantity: 2, line_total: 240 };
+
+/** What the host sees. A friend has joined and has not chosen yet. */
+export const HOSTED: Group = {
+  id: "g1",
+  restaurant: { id: "r1", name: "Spice Corner 12", cuisine: "South Indian", city: "Pune" },
+  host_name: "Asha",
+  is_host: true,
+  status: "open",
+  rules_text: "Jain, no peanut, no tree nut, no sesame",
+  warnings: [],
+  members: [
+    { name: "Asha", is_you: true, is_host: true, items: [IDLI_SAMBAR], total: 240 },
+    { name: "Ravi", is_you: false, is_host: false, items: [], total: 0 },
+  ],
+  total: 240,
+  expires_at: "2026-12-26T15:00:00Z",
+  code: "example-code-0000000000",
+};
+/** The same group, as the friend sees it. */
+export const JOINED: Group = {
+  ...HOSTED,
+  is_host: false,
+  code: null,
+  members: HOSTED.members.map((person) => ({ ...person, is_you: !person.is_you })),
+};
+export const GROUP_MENU: GroupMenu = {
+  dishes: DISHES.map((dish) => ({
+    ...dish,
+    eta_minutes: null,
+    blocked_reasons: dish.orderable
+      ? []
+      : [
+          {
+            code: "GROUP_RULES",
+            message: `Does not fit the food rules of this group order: ${HOSTED.rules_text}.`,
+          },
+        ],
+  })),
+};
+
+/** One event of the stream of a group order. Then the connection ends. */
+export function groupEvent(group: Group): Reply {
+  const body = `event: group.updated\ndata: ${JSON.stringify({ group })}\n\n`;
+  return { body, headers: { "Content-Type": "text/event-stream" } };
+}
+
 /** For somebody who has rated this restaurant and two of its dishes. */
 export const RATED_MENU: Menu = {
   ...MENU,
@@ -370,6 +419,7 @@ export async function playApi(page: Page, changes: Record<string, Handler> = {})
     "GET /api/home": { body: HOME },
     "GET /api/addresses": signedIn({ body: [HOUSE, OFFICE] }),
     "GET /api/tokens": signedIn({ body: [] }),
+    "GET /api/groups": signedIn({ body: [] }),
     ...changes,
   };
   await page.route("**/api/**", async (route) => {

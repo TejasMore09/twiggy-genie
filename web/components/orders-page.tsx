@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { ErrorText } from "@/components/form";
+import { OpenGroups } from "@/components/open-groups";
 import { SignedInOnly, useSession } from "@/components/session";
 import { Problem, Waiting } from "@/components/states";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -15,7 +16,16 @@ import { useNow } from "@/lib/use-now";
 import { dayAndTimeOf, dishesOf, ORDER_STATUS, rupees } from "@/lib/words";
 
 export function OrdersPage() {
-  return <SignedInOnly>{() => <Orders />}</SignedInOnly>;
+  return (
+    <SignedInOnly>
+      {() => (
+        <>
+          <OpenGroups />
+          <Orders />
+        </>
+      )}
+    </SignedInOnly>
+  );
 }
 
 function Orders() {

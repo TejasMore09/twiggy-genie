@@ -73,13 +73,18 @@ erDiagram
   orders ||--o| order_ratings : "is rated by"
   order_items ||--o| dish_ratings : "is rated by"
   chat_sessions ||--o{ chat_messages : contains
+  users ||--o{ group_orders : hosts
+  group_orders ||--o{ group_members : has
+  users ||--o{ group_members : "takes part as"
+  group_members ||--o{ group_items : chooses
+  group_orders }o--o| carts : "is put into"
 ```
 
 `llm_calls` stands alone. It holds the cost, time and result of each model call, and no text.
 
 | Rule | How the database keeps it |
 | --- | --- |
-| Every row belongs to one user | Row-level security on every table with private data. The app connects as `twiggy_app`, a role that cannot switch it off |
+| Every row belongs to one user | Row-level security on every table with private data. Only the three tables of a group order can be read by others, and only by its members. The app connects as `twiggy_app`, a role that cannot switch it off |
 | An item cannot end up in another user's cart or order | Foreign keys that include the `user_id` |
 | One active cart per user | Partial unique index |
 | One order per confirmation | Unique `orders.confirmation_id` |
@@ -126,6 +131,23 @@ sequenceDiagram
 
 **What the server cannot prove:** that a person, and not the assistant, said yes in somebody else's app. There we rely on the client's own question before a tool runs. In Genie, only a typed yes or the Confirm button leads to `place_order`.
 
+## Group orders
+
+Friends choose dishes, the host orders them. It is the only place where one user sees rows of another, so the database decides who sees what (migration 0009).
+
+| Who | Reads | Changes |
+| --- | --- | --- |
+| Stranger, also one who knows the id of the group | Nothing | Nothing |
+| Friend | First names, food rules of the group, everybody's dishes | Only their own dishes |
+| Host | The same, and the code | Their own dishes, closing and cancelling |
+
+- **One way in.** The app has no right to write into `group_members`. It can only call `join_group(code)`, a database function that checks the code, the time and the number of people. The code has 128 random bits, and a wrong, an expired and a closed one get the same answer.
+- **Friends never touch the host's cart.** Their dishes are in `group_items`. When the host closes the group, the host's own request puts them into the cart, checked against the host's rules of that moment. Then it is an ordinary order with a preview and a yes.
+- **Two sets of food rules.** A dish has to fit the friend's own rules and the group's, which are those of the host.
+- **Closing and choosing wait for each other,** so a dish is either in the cart or its friend is told that the group is closed.
+
+[`test_groups.py`](backend/tests/test_groups.py) tries the same attacks twice: through the services, and in SQL past all of our own checks.
+
 ## Guardrails
 
 | Rule | Search | Add to cart | Preview | Place order |
@@ -171,7 +193,7 @@ Delivery time = longest cooking time in the cart + distance at 25 km/h.
 | Decision | Gained | Given up |
 | --- | --- | --- |
 | One process for REST, MCP and Genie | One deploy, no network between the parts, free | They cannot be scaled separately |
-| Rate limits and cancel signals in memory | No Redis | Only right with a single instance. More would need Redis or `LISTEN/NOTIFY` |
+| Rate limits and signals for live pages in memory | No Redis | Only right with a single instance. More would need Redis or `LISTEN/NOTIFY` |
 | Access keys instead of OAuth | Simple, can be revoked at once, works in Claude | ChatGPT cannot connect |
 | Random tokens instead of JWTs | Logout and revoking work at once | One indexed read per request |
 | Exactly eight MCP tools | The required contract, and a short list for the model | Edits are options of `add_to_cart`, not tools with their own names |
@@ -189,9 +211,9 @@ Delivery time = longest cooking time in the cart + distance at 25 km/h.
 
 | Kind | What it shows |
 | --- | --- |
-| Backend tests, about 2,100, on a real Postgres | Rules for all 3,000 dishes, checkout, two users against every route and tool, Genie with scripted models |
+| Backend tests, about 2,250, on a real Postgres | Rules for all 3,000 dishes, checkout, two users against every route and tool, Genie with scripted models |
 | [Contract suite](backend/tests/contract) | The MCP server from outside, judged by the dataset files. It imports none of the app's code, and it also runs against the live site |
-| Browser tests, about 500 | Every screen on a phone and a computer, light and dark, with an accessibility check |
+| Browser tests, about 600 | Every screen on a phone and a computer, light and dark, with an accessibility check |
 | [Evals](backend/evals) | Whole conversations with real models |
 | [`check_live.py`](backend/scripts/check_live.py) | A deployment, the way real clients reach it |
 

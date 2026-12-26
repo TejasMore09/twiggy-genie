@@ -19,6 +19,7 @@ from app.db.models import Cart, Order, OrderConfirmation, OrderItem
 from app.domain.cart_hash import CartSnapshot, cart_hash
 from app.domain.checkout import Reason, rupees
 from app.domain.vocabulary import PaymentMethod
+from app.services import signals
 from app.services.cart import (
     CartContents,
     CartView,
@@ -39,6 +40,7 @@ from app.services.errors import (
     OutOfDeliveryAreaError,
     RestaurantClosedError,
 )
+from app.services.groups import mark_ordered
 from app.services.orders import PAYMENT_NOTE, OrderView, order_view
 from app.services.profiles import eating_rules, load_profile
 
@@ -315,8 +317,13 @@ async def place_order(
         confirmation.consumed_at = now
         cart.status = "ordered"
         await session.flush()
-        return PlaceResult(
+        ordered_groups = await mark_ordered(session, cart)
+        result = PlaceResult(
             status="placed",
             message="The order is placed. It can be cancelled until the kitchen starts.",
             order=await order_view(session, order, now),
         )
+    # After the transaction, because whoever hears this reads the group again.
+    for group_id in ordered_groups:
+        signals.tell(str(group_id))
+    return result

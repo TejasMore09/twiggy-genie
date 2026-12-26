@@ -3,7 +3,7 @@
     uv run python -m scripts.check_live --api https://API_HOST --web https://WEB_HOST
 
 It needs no secrets. The tokens come from the public test token endpoint, so every run creates
-six test users, and one account with a made-up email, which it deletes again. The conversation
+six test users, and three accounts with made-up emails, which it deletes again. The conversation
 with Genie uses about six calls of the free models, and the voice check one of each voice model.
 """
 
@@ -282,6 +282,58 @@ async def check_account(web: str, api: str) -> bool:
     return report("Sign up, log out, log in through the web app", passed, detail) and deleted
 
 
+async def check_groups(web: str) -> bool:
+    """A host and a friend order together through the web app. The friend gets in only with the
+    code, sees no address, and the host's open page hears of each dish at once."""
+    password = secrets.token_hex()
+    address = "Secret Lane 7"
+    place = {"city": "Bengaluru", "locality": "Indiranagar", "address_line": address}
+    host_rules = {"display_name": "Host Check", "diet": "veg", "allergens": ["peanut"], **place}
+    friend_rules = {"display_name": "Friend Check", "diet": "nonveg", "allergens": [], **place}
+    headers = {"Origin": web}
+    async with (
+        httpx2.AsyncClient(timeout=90, headers=headers) as host,
+        httpx2.AsyncClient(timeout=90, headers=headers) as friend,
+    ):
+        for browser, profile in ((host, host_rules), (friend, friend_rules)):
+            email = f"check-{secrets.token_hex(8)}@example.com"
+            body = {"email": email, "password": password, "profile": profile}
+            await browser.post(f"{web}/api/auth/signup", json=body)
+        try:
+            group = (await host.post(f"{web}/api/groups", json={"restaurant_id": "R085"})).json()
+            url = f"{web}/api/groups/{group['id']}"
+            outside = (await friend.get(url)).status_code
+            joined = await friend.post(f"{web}/api/groups/join", json={"code": group["code"]})
+            hidden = address not in joined.text and joined.json()["code"] is None
+            chicken = await friend.put(f"{url}/items", json={"dish_id": "D2121", "quantity": 1})
+            seen = await _see_a_new_dish(host, friend, url)
+            by_friend = (await friend.post(f"{url}/close", json={})).status_code
+            closed = (await host.post(f"{url}/close", json={})).json()
+            found = [outside, chicken.json().get("code"), seen, by_friend, closed["cart"]["total"]]
+        except (KeyError, ValueError) as error:
+            return report("Group order", False, repr(error))
+        finally:
+            for browser in (friend, host):
+                await browser.post(f"{web}/api/account/delete", json={"password": password})
+    passed = hidden and found == [404, "GROUP_RULES", 272, 403, 272]
+    return report("Group order", passed, f"{found}, address hidden: {hidden}")
+
+
+async def _see_a_new_dish(host: httpx2.AsyncClient, friend: httpx2.AsyncClient, url: str) -> int:
+    """The total on the host's open page after the friend has chosen a dish for 272 rupees."""
+    with anyio.move_on_after(20):
+        async with host.stream("GET", f"{url}/events") as stream:
+            has_chosen = False
+            async for line in stream.aiter_lines():
+                if not line.startswith("data: "):
+                    continue
+                if has_chosen:
+                    return int(json.loads(line.removeprefix("data: "))["group"]["total"])
+                has_chosen = True
+                await friend.put(f"{url}/items", json={"dish_id": "D2114", "quantity": 1})
+    return 0
+
+
 async def check_demo_logins(web: str) -> bool:
     """The accounts that the README offers: they can log in, but they cannot be changed."""
     found = []
@@ -403,6 +455,7 @@ async def main(api: str, web: str) -> bool:
             await check_status(http, "Web page loads", "GET", web, 200),
             await check_status(http, "Web app reaches the API", "GET", f"{web}/healthz", 200),
             await check_account(web, api),
+            await check_groups(web),
             await check_demo_logins(web),
             await check_home(http, web, api),
             await check_checkout(http, web, api),

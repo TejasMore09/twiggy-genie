@@ -2,6 +2,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import type { Group } from "../lib/api.ts";
 import {
   ACCESS_KEY,
   ACCOUNT,
@@ -13,7 +14,10 @@ import {
   CHAT_PATH,
   delivered,
   eventsOf,
+  GROUP_MENU,
   HOME_WITH_USUAL,
+  HOSTED,
+  JOINED,
   liveStream,
   MENU,
   orderEvent,
@@ -211,6 +215,71 @@ const SCREENS: Screen[] = [
     signedIn: true,
     api: { "GET /api/restaurants/r9/menu": problem(404, "RESTAURANT_NOT_FOUND", "Unknown.") },
     open: (page) => expect(page.getByText("no such restaurant")).toBeVisible(),
+  },
+  {
+    name: "menu, order with friends",
+    path: "/explore/r1",
+    signedIn: true,
+    api: {
+      "GET /api/restaurants/r1/menu": { body: MENU },
+      "GET /api/groups/rules": { body: { text: HOSTED.rules_text } },
+    },
+    open: async (page) => {
+      await page.getByRole("button", { name: "Order with friends" }).click();
+      await expect(page.getByRole("button", { name: "Make the link" })).toBeVisible();
+    },
+  },
+  { name: "join a group", path: "/join/example-code", signedIn: true },
+  {
+    name: "join a group, link over",
+    path: "/join/example-code",
+    signedIn: true,
+    api: { "POST /api/groups/join": problem(404, "NOT_FOUND", "This link does not work.") },
+    open: async (page) => {
+      await page.getByRole("button", { name: "Join the group order" }).click();
+      await expect(page.getByText("This link does not work.")).toBeVisible();
+    },
+  },
+  ...(
+    [
+      ["host", HOSTED],
+      ["friend", JOINED],
+      ["host, closed", { ...HOSTED, status: "closed" }],
+      ["friend, closed", { ...JOINED, status: "closed" }],
+      ["friend, ordered", { ...JOINED, status: "ordered" }],
+      ["friend, cancelled", { ...JOINED, status: "cancelled" }],
+      ["host, expired", { ...HOSTED, status: "expired" }],
+    ] as [string, Group][]
+  ).map(([name, group]): Screen => ({
+    name: `group, ${name}`,
+    path: "/group/g1",
+    signedIn: true,
+    api: { "GET /api/groups/g1": { body: group }, "GET /api/groups/g1/menu": { body: GROUP_MENU } },
+    open: async (page: Page) => {
+      await expect(page.getByRole("region", { name: "What everybody has chosen" })).toBeVisible();
+      if (group.status === "open") await page.getByText("1 dish does not fit").click();
+    },
+  })),
+  {
+    name: "group, unknown",
+    path: "/group/g9",
+    signedIn: true,
+    api: { "GET /api/groups/g9": problem(404, "NOT_FOUND", "There is no such group order.") },
+    open: (page) => expect(page.getByText("you are not part of it")).toBeVisible(),
+  },
+  {
+    name: "orders, with a group order",
+    path: "/orders",
+    signedIn: true,
+    api: {
+      "GET /api/orders": { body: { orders: [], next_before: null } },
+      "GET /api/groups": {
+        body: [
+          { id: "g1", restaurant: "Spice Corner 12", host_name: "Ravi", is_host: false, status: "open" },
+        ],
+      },
+    },
+    open: (page) => expect(page.getByText("Ravi invited you")).toBeVisible(),
   },
   chatAfter("comparison", "Cheapest"),
   chatAfter("dishes", "Top rated", {

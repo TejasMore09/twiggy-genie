@@ -137,6 +137,18 @@ class CannotRateError(ServiceError):
     code = "CANNOT_RATE"
 
 
+class GroupAlreadyOpenError(ServiceError):
+    code = "GROUP_ALREADY_OPEN"
+
+
+class GroupClosedError(ServiceError):
+    code = "GROUP_CLOSED"
+
+
+class GroupFullError(ServiceError):
+    code = "GROUP_FULL"
+
+
 class EmailTakenError(ServiceError):
     code = "EMAIL_TAKEN"
 

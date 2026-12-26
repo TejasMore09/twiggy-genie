@@ -129,15 +129,34 @@ export function spice(level: number): string {
 /** Changes how many of a dish are in the cart. Below 1 the dish is gone. */
 export function Quantity({
   dishId,
-  name,
-  onRemoved,
+  ...props
 }: {
   dishId: string;
   name: string;
   onRemoved?: () => void;
 }) {
   const { quantityOf, setQuantity } = useCart();
-  const quantity = quantityOf(dishId);
+  return (
+    <Stepper
+      quantity={quantityOf(dishId)}
+      onChange={(quantity) => setQuantity(dishId, quantity)}
+      {...props}
+    />
+  );
+}
+
+/** One less, the number, one more. For the cart, and for the own dishes in a group order. */
+export function Stepper({
+  quantity,
+  onChange,
+  name,
+  onRemoved,
+}: {
+  quantity: number;
+  onChange: (quantity: number) => void;
+  name: string;
+  onRemoved?: () => void;
+}) {
   const isLast = quantity <= 1;
   return (
     <div
@@ -149,7 +168,7 @@ export function Quantity({
         type="button"
         aria-label={isLast ? `Remove ${name}` : "One less"}
         onClick={() => {
-          setQuantity(dishId, quantity - 1);
+          onChange(quantity - 1);
           if (isLast) onRemoved?.();
         }}
         className="grid size-11 place-items-center rounded-lg -outline-offset-2 hover:bg-muted"
@@ -163,7 +182,7 @@ export function Quantity({
         type="button"
         aria-label="One more"
         disabled={quantity >= 50}
-        onClick={() => setQuantity(dishId, quantity + 1)}
+        onClick={() => onChange(quantity + 1)}
         className="grid size-11 place-items-center rounded-lg -outline-offset-2 hover:bg-muted disabled:opacity-60"
       >
         <Plus aria-hidden className="size-4" />

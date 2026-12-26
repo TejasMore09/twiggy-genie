@@ -4,6 +4,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
+from sqlalchemy import text
+
 from app.db.engine import Database
 from app.db.models import (
     Address,
@@ -13,6 +15,8 @@ from app.db.models import (
     ChatMessage,
     ChatSession,
     DishRating,
+    GroupItem,
+    GroupOrder,
     Order,
     OrderConfirmation,
     OrderItem,
@@ -116,4 +120,19 @@ async def create_user_with_history(database: Database) -> UUID:
         for row in rows:
             session.add(row)
             await session.flush()
+        group = GroupOrder(
+            id=uuid4(),
+            user_id=user_id,
+            restaurant_id="R001",
+            code=uuid4().hex,
+            diet="veg",
+            allergens=[],
+            unverified_allergens=[],
+            expires_at=NOW + timedelta(hours=3),
+        )
+        session.add(group)
+        await session.flush()
+        # The only way to become a member.
+        await session.execute(text("SELECT join_group(:code)"), {"code": group.code})
+        session.add(GroupItem(group_id=group.id, user_id=user_id, dish_id="D0001", quantity=1))
     return user_id

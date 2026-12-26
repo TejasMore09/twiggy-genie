@@ -913,7 +913,7 @@ Times are IST and are elapsed time, including tests, your commit and the deploy.
 | | 24. Ratings, reorder, "your usual", ranking (migration 0006) | 2 h | A new user gets the same answers as before: 1,728 searches and menus compared with the version before. Built on 25 Dec |
 | | 25. Voice in and out | 1.5 h | Works in Chrome and on a phone. Built on 25 Dec, the phone is still to be checked |
 | | 26. Drafts: README, `ARCHITECTURE.md`, AI usage log, test logins | 1 h | Setup works from a clean clone. Drafts written on 25 Dec |
-| | 27. Group orders (migration 0009) | 3 h | All isolation tests of §16.5 pass |
+| | 27. Group orders (migration 0009) | 3 h | All isolation tests of §16.5 pass. Built on 26 Dec |
 | **Sun 27** | 28. Full check: contract suite, accessibility, phone, incognito, microphone, Claude | 09:00–11:00 | No open problem |
 | | 29. Final eval run, numbers in the README | 11:00–12:00 | Report matches the live commit |
 | | 30. Secret scan of the full history, documents finished | 12:00–13:00 | Every submission item ticked |
@@ -962,7 +962,7 @@ That is about 6 hours on Wednesday, 12 on Thursday, 8.5 on Friday, 11 on Saturda
 | Render cold start of about a minute | First visitor or MCP client times out | Keepalive, plus a "waking up" state in the UI |
 | Neon compute hours run out | Site down | Keepalive avoids the DB, no polling, usage checked weekly until 31 January |
 | MCP SDK v2 is recent | Outdated examples, surprises | Pinned version, day-1 spike, contract suite |
-| Single instance | Rate limits and cancel signals are in memory | Fine at this scale. More instances would need Redis or `LISTEN/NOTIFY` |
+| Single instance | Rate limits and the signals for live pages are in memory | Fine at this scale. More instances would need Redis or `LISTEN/NOTIFY` |
 | Eval endpoint is public by contract | Junk users | Per-IP limit, no web login, expiring tokens |
 | **The full product is much larger than the first plan**, and the buffer day is gone | Late or half-finished features | Four gates, a fixed cut order, no new feature after Saturday 20:00, unfinished parts hidden |
 | New features change the cart and checkout after they are proven | A discount or group order opens a gap in the food or confirmation rules | One bill function, D7 and D8, bill fields from the first order on, and the contract suite after every push |
@@ -1141,8 +1141,8 @@ Checkout is a second view of the same chat session. It sends the same two action
 | Screen | States | API and fields |
 |---|---|---|
 | Start (from a restaurant page) | Shows exactly which food rules friends will see, link ready, share button | `POST /api/groups` → `Group` |
-| Join by link | Signed out (log in, then come back), joined, link expired, group closed, full (10 people) | `POST /api/groups/join` |
-| Menu and shared list | Waiting for friends, items by person, a dish blocked by the group's rules or by your own, host is checking out, ordered, cancelled | `GET /api/groups/{id}`, `/events`, `PUT /api/groups/{id}/items` → `Group` {`id`, `restaurant`, `host_name`, `is_host`, `rules_text`, `members[]` {`name`, `items[]`}, `total`, `status`, `expires_at`, `code` (host only)} |
+| Join by link | Signed out (log in, then come back), a Join button so that opening the link alone changes nothing, joined, link no longer works, full (10 people) | `POST /api/groups/join` |
+| Menu and shared list | Waiting for friends, items by person, a dish blocked by the group's rules or by your own, host is checking out, ordered, cancelled, expired | `GET /api/groups/{id}`, `/events`, `PUT /api/groups/{id}/items` → `Group` {`id`, `restaurant`, `host_name`, `is_host`, `rules_text`, `members[]` {`name`, `items[]`}, `total`, `status`, `expires_at`, `code` (host only)} |
 | Close (host) | Added to the host's cart, some items left out with the reason, cart has another restaurant | `POST /api/groups/{id}/close` → `Cart`, `skipped[]` |
 
 #### Everywhere
@@ -1161,7 +1161,7 @@ A chip is a link to Explore with that filter, and the search runs in code. It us
 | Veg dishes | `veg_only: true` | **Not "Pure veg":** no restaurant in the data serves only vegetarian food **[verified]**. Even the dessert places sell a brownie with egg. A label that says otherwise would mislead people who care about the kitchen |
 | Jain | `jain_only: true` | 8 to 12 open restaurants per city **[verified]** |
 | Low spice | `max_spice: 1` | **Not "Healthy":** the data has no nutrition values. Healthy is a cuisine and appears in the rail |
-| Party order | Asks "For how many people?" | Offers a group link as well. It comes with group orders (step 27) |
+| Party order | Not a chip | Nothing in the data depends on the number of people. Group orders begin on the page of a restaurant instead, and the New Year banner says so |
 
 - `GET /api/home` leaves out a chip that would find nothing for this user, and Veg or Jain when the diet already implies it.
 - **The rail comes from the data:** Biryani, Chinese, Desserts, Healthy, North Indian, Seafood, South Indian, Street Food, plus the dish shortcuts Dosa, Thali and Noodles where the city has them. **There is no pizza and no cake in the dataset [verified]**, so they are not shown.
@@ -1298,7 +1298,10 @@ The guide shows the address of the API itself, because assistants cannot connect
 | `PUT /api/orders/{order_id}/rating` | Any user | Rate, or change the rating |
 | `POST /api/orders/{order_id}/reorder` | Any user | Put the dishes of an old order in the cart, with today's rules and prices |
 | `POST /api/voice/transcribe`, `POST /api/voice/speak` | Any user | A recording becomes text; the last answer of a conversation becomes sound |
+| `GET /api/groups/rules` | Session | What friends would be told about the user's food, shown before the group begins |
 | `POST /api/groups`, `POST /api/groups/join` | Session | Start, join |
+| `GET /api/groups` | Session | The groups that are still going on, as a way back |
+| `GET /api/groups/{group_id}/menu` | Session, member | The menu with the rules of the group and the user's own |
 | `GET /api/groups/{group_id}`, `GET …/events` | Session, member | Read, live updates |
 | `PUT /api/groups/{group_id}/items` | Session, member | Set the quantity of one of your own dishes |
 | `POST /api/groups/{group_id}/close`, `POST …/cancel` | Session, host | Move the items to the cart, or stop |

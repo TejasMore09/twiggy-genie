@@ -55,3 +55,13 @@ class PaymentMethod(StrEnum):
 
     PAY_ON_DELIVERY = "pay_on_delivery"
     UPI_DEMO = "upi_demo"
+
+
+class GroupStatus(StrEnum):
+    """Of a group order. Only while it is open, friends can join and choose."""
+
+    OPEN = "open"
+    CLOSED = "closed"
+    ORDERED = "ordered"
+    CANCELLED = "cancelled"
+    EXPIRED = "expired"

@@ -72,6 +72,20 @@ async def chat_of_b(client: httpx2.AsyncClient, _: Database) -> str:
     return str(json.loads(reply.text.split("data: ")[1].splitlines()[0])["session_id"])
 
 
+async def group_of_b(client: httpx2.AsyncClient, _: Database) -> str:
+    group = (await client.post("/api/groups", json={"restaurant_id": "R085"})).json()
+    item = {"dish_id": DOSA, "quantity": 1}
+    assert (await client.put(f"/api/groups/{group['id']}/items", json=item)).is_success
+    return str(group["id"])
+
+
+async def cancelled_group_of_b(client: httpx2.AsyncClient, database: Database) -> str:
+    """The stream of a group that goes on would not end."""
+    group_id = await group_of_b(client, database)
+    assert (await client.post(f"/api/groups/{group_id}/cancel")).is_success
+    return group_id
+
+
 # How user B gets an id of each kind, and the error user A must see.
 ROUTES: dict[str, tuple[Callable[[httpx2.AsyncClient, Database], Awaitable[str]], str]] = {
     "DELETE /api/addresses/{address_id}": (address_of_b, "NOT_FOUND"),
@@ -84,11 +98,19 @@ ROUTES: dict[str, tuple[Callable[[httpx2.AsyncClient, Database], Awaitable[str]]
     "POST /api/orders/{order_id}/cancel": (order_of_b, "ORDER_NOT_FOUND"),
     "PUT /api/orders/{order_id}/rating": (delivered_order_of_b, "ORDER_NOT_FOUND"),
     "POST /api/orders/{order_id}/reorder": (order_of_b, "ORDER_NOT_FOUND"),
+    "GET /api/groups/{group_id}": (group_of_b, "NOT_FOUND"),
+    "GET /api/groups/{group_id}/menu": (group_of_b, "NOT_FOUND"),
+    "GET /api/groups/{group_id}/events": (cancelled_group_of_b, "NOT_FOUND"),
+    "PUT /api/groups/{group_id}/items": (group_of_b, "NOT_FOUND"),
+    "POST /api/groups/{group_id}/close": (group_of_b, "NOT_FOUND"),
+    "POST /api/groups/{group_id}/cancel": (group_of_b, "NOT_FOUND"),
 }
 BODIES: dict[str, dict[str, Any]] = {
     "PUT /api/addresses/{address_id}": OFFICE,
     "PUT /api/orders/{order_id}/rating": {"stars": 5},
     "POST /api/orders/{order_id}/reorder": {},
+    "PUT /api/groups/{group_id}/items": {"dish_id": DOSA, "quantity": 2},
+    "POST /api/groups/{group_id}/close": {},
 }
 
 

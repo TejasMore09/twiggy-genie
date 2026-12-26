@@ -20,7 +20,7 @@ from app.domain.lifecycle import Lifecycle, OrderStatus, simulation_note
 from app.domain.places import LOCALITIES
 from app.domain.taste import Vote
 from app.domain.vocabulary import City, PaymentMethod
-from app.services import order_signal
+from app.services import signals
 from app.services.cart import DeliveryAddress
 from app.services.catalog import distance_to
 from app.services.clock import utc_now
@@ -216,7 +216,7 @@ async def follow_order(
     The database is asked once, and once more after a cancellation. So a page that stays open does
     not keep it awake."""
     # Before the order is read, so that no cancellation gets lost in between.
-    with order_signal.watch(order_id) as changed:
+    with signals.watch(order_id) as changed:
         while True:
             changed.clear()
             async with database.for_user(user_id) as session:
@@ -298,7 +298,7 @@ async def cancel_order(database: Database, user_id: UUID, order_id: str) -> Orde
             await session.flush()
         view = await order_view(session, order, now)
     # After the transaction, because whoever hears this reads the order again.
-    order_signal.tell(order_id)
+    signals.tell(order_id)
     return view
 
 

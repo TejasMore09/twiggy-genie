@@ -10,6 +10,7 @@ import { CuisineDrawing } from "@/components/cuisines";
 import { AddProblem, DishFacts, PlaceFacts, Quantity, useAdd } from "@/components/dish";
 import { OfferNote } from "@/components/offer";
 import { SignedInOnly } from "@/components/session";
+import { StartGroup } from "@/components/start-group";
 import { Problem, Waiting } from "@/components/states";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -96,6 +97,10 @@ function Details({ menu: { restaurant, dishes, warnings } }: { menu: Menu }) {
             </li>
           ))}
         </ul>
+      )}
+      {/* A closed restaurant, or one in another city, cannot deliver to the host. */}
+      {restaurant.is_open && restaurant.travel_minutes !== null && (
+        <StartGroup restaurantId={restaurant.id} />
       )}
       <Input
         type="search"

@@ -632,6 +632,42 @@
         "title": "City",
         "type": "string"
       },
+      "CloseInput": {
+        "additionalProperties": false,
+        "properties": {
+          "replace_cart": {
+            "default": false,
+            "title": "Replace Cart",
+            "type": "boolean"
+          }
+        },
+        "title": "CloseInput",
+        "type": "object"
+      },
+      "ClosedGroup": {
+        "properties": {
+          "cart": {
+            "$ref": "#/components/schemas/CartView"
+          },
+          "group": {
+            "$ref": "#/components/schemas/GroupView"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedDish"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "group",
+          "cart",
+          "skipped"
+        ],
+        "title": "ClosedGroup",
+        "type": "object"
+      },
       "Constraints": {
         "description": "The saved rules that were applied, so an assistant can explain the results.",
         "properties": {
@@ -1083,6 +1119,287 @@
         "title": "FoundRestaurant",
         "type": "object"
       },
+      "GroupInput": {
+        "additionalProperties": false,
+        "properties": {
+          "restaurant_id": {
+            "title": "Restaurant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "restaurant_id"
+        ],
+        "title": "GroupInput",
+        "type": "object"
+      },
+      "GroupItemInput": {
+        "additionalProperties": false,
+        "description": "There is no user in it: everybody changes only their own dishes.",
+        "properties": {
+          "dish_id": {
+            "title": "Dish Id",
+            "type": "string"
+          },
+          "quantity": {
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Quantity",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dish_id",
+          "quantity"
+        ],
+        "title": "GroupItemInput",
+        "type": "object"
+      },
+      "GroupLine": {
+        "properties": {
+          "dish_id": {
+            "title": "Dish Id",
+            "type": "string"
+          },
+          "line_total": {
+            "title": "Line Total",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dish_id",
+          "name",
+          "quantity",
+          "line_total"
+        ],
+        "title": "GroupLine",
+        "type": "object"
+      },
+      "GroupMenu": {
+        "properties": {
+          "dishes": {
+            "items": {
+              "$ref": "#/components/schemas/DishView"
+            },
+            "title": "Dishes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "dishes"
+        ],
+        "title": "GroupMenu",
+        "type": "object"
+      },
+      "GroupPerson": {
+        "description": "Only a first name. Ids of users never leave the server.",
+        "properties": {
+          "is_host": {
+            "title": "Is Host",
+            "type": "boolean"
+          },
+          "is_you": {
+            "title": "Is You",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GroupLine"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "is_you",
+          "is_host",
+          "items",
+          "total"
+        ],
+        "title": "GroupPerson",
+        "type": "object"
+      },
+      "GroupRestaurant": {
+        "description": "Without a distance, because a friend would see the one from their own address.",
+        "properties": {
+          "city": {
+            "title": "City",
+            "type": "string"
+          },
+          "cuisine": {
+            "title": "Cuisine",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "cuisine",
+          "city"
+        ],
+        "title": "GroupRestaurant",
+        "type": "object"
+      },
+      "GroupRules": {
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "GroupRules",
+        "type": "object"
+      },
+      "GroupStatus": {
+        "description": "Of a group order. Only while it is open, friends can join and choose.",
+        "enum": [
+          "open",
+          "closed",
+          "ordered",
+          "cancelled",
+          "expired"
+        ],
+        "title": "GroupStatus",
+        "type": "string"
+      },
+      "GroupSummary": {
+        "properties": {
+          "host_name": {
+            "title": "Host Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_host": {
+            "title": "Is Host",
+            "type": "boolean"
+          },
+          "restaurant": {
+            "title": "Restaurant",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/GroupStatus"
+          }
+        },
+        "required": [
+          "id",
+          "restaurant",
+          "host_name",
+          "is_host",
+          "status"
+        ],
+        "title": "GroupSummary",
+        "type": "object"
+      },
+      "GroupView": {
+        "description": "What every member sees. It has nothing of the host but the first name and the food rules,\nand the host is told so before the group begins.",
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "host_name": {
+            "title": "Host Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_host": {
+            "title": "Is Host",
+            "type": "boolean"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/GroupPerson"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "restaurant": {
+            "$ref": "#/components/schemas/GroupRestaurant"
+          },
+          "rules_text": {
+            "title": "Rules Text",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/GroupStatus"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "restaurant",
+          "host_name",
+          "is_host",
+          "status",
+          "rules_text",
+          "warnings",
+          "members",
+          "total",
+          "expires_at",
+          "code"
+        ],
+        "title": "GroupView",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1168,6 +1485,21 @@
           "offers"
         ],
         "title": "HomeView",
+        "type": "object"
+      },
+      "JoinInput": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "maxLength": 100,
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "JoinInput",
         "type": "object"
       },
       "LanguageChange": {
@@ -2988,6 +3320,429 @@
         "summary": "Eval Token",
         "tags": [
           "evals"
+        ]
+      }
+    },
+    "/api/groups": {
+      "get": {
+        "description": "The user's group orders that are still going on, started or joined.",
+        "operationId": "list_groups_api_groups_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GroupSummary"
+                  },
+                  "title": "Response List Groups Api Groups Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Groups",
+        "tags": [
+          "groups"
+        ]
+      },
+      "post": {
+        "operationId": "start_group_api_groups_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Group",
+        "tags": [
+          "groups"
+        ]
+      }
+    },
+    "/api/groups/join": {
+      "post": {
+        "operationId": "join_group_api_groups_join_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Join Group",
+        "tags": [
+          "groups"
+        ]
+      }
+    },
+    "/api/groups/rules": {
+      "get": {
+        "description": "What friends would be told about the user's food if a group began now.",
+        "operationId": "get_group_rules_api_groups_rules_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupRules"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Group Rules",
+        "tags": [
+          "groups"
+        ]
+      }
+    },
+    "/api/groups/{group_id}": {
+      "get": {
+        "operationId": "get_group_api_groups__group_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Group Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Group",
+        "tags": [
+          "groups"
+        ]
+      }
+    },
+    "/api/groups/{group_id}/cancel": {
+      "post": {
+        "operationId": "cancel_group_api_groups__group_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Group Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Group",
+        "tags": [
+          "groups"
+        ]
+      }
+    },
+    "/api/groups/{group_id}/close": {
+      "post": {
+        "description": "Puts the dishes into the host's cart, with today's rules and prices. It orders nothing.",
+        "operationId": "close_group_api_groups__group_id__close_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Group Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClosedGroup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Close Group",
+        "tags": [
+          "groups"
+        ]
+      }
+    },
+    "/api/groups/{group_id}/events": {
+      "get": {
+        "description": "The group now and after each change, until it is ordered, cancelled or expired.",
+        "operationId": "group_events_api_groups__group_id__events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Group Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "properties": {
+                    "data": {
+                      "type": "string"
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Group Events",
+        "tags": [
+          "groups"
+        ]
+      }
+    },
+    "/api/groups/{group_id}/items": {
+      "put": {
+        "operationId": "set_group_item_api_groups__group_id__items_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Group Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupItemInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Group Item",
+        "tags": [
+          "groups"
+        ]
+      }
+    },
+    "/api/groups/{group_id}/menu": {
+      "get": {
+        "operationId": "get_group_menu_api_groups__group_id__menu_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Group Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupMenu"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Group Menu",
+        "tags": [
+          "groups"
         ]
       }
     },

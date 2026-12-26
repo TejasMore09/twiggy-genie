@@ -117,7 +117,7 @@ Create an access key and follow the steps on [the connect page](https://twiggy-g
 | Ideas for the time of day and the weather | Works |
 | Offers | Works, simulated |
 | Voice, in and out | Works, tested in Chrome on a computer and on a phone |
-| Group orders with a shared link | Not built yet |
+| Group orders with a shared link | Works in the web app. Tested with two accounts on a local server, not yet on phones |
 
 ### More about some features
 
@@ -128,6 +128,15 @@ Create an access key and follow the steps on [the connect page](https://twiggy-g
 **Voice.** Tap the microphone and speak in English, Hindi or both. What you said appears in the message box, and nothing is sent until you press Send. Genie then reads the most important part of its answer out. The voice only speaks English, so Genie's own sentences are read in English even if the text is in Hinglish. [Groq](https://groq.com/) turns speech into text and text into speech. Twiggy does not keep the recording. The free service allows 100 recordings and about 30 spoken answers a day for all visitors together, and at most 15 of each for one visitor. Typing always works.
 
 **Ratings and "my usual".** You can rate an order once it has arrived. Your rating is shown next to the public one, and dishes you liked come first among equally good matches. It never hides a dish and never loosens a food rule. After two orders of the same dish, "my usual" puts it in the cart, and "same again" repeats your last order. Genie still asks before it orders.
+
+**Group orders.** Open a restaurant, choose **Order with friends** and send the link. Friends log in with their own account and choose their own dishes, and everybody sees the list change. Then you put it all in your cart and order as usual, with a preview and a yes.
+
+- A dish has to fit your food rules and those of the friend who picks it. Before the link exists, you see which of your rules your friends will read.
+- Friends see your first name, those rules and what everybody chose. They never see your address, budget, phone number, cart or other orders. The database keeps this apart, not only the code.
+- The link works for 3 hours and for 10 people, you included. Everybody who has it can join, so send it only to people you know.
+- Twiggy does not split the bill, and Claude or another assistant cannot open a group order.
+
+To try it with one computer, use one of the test logins in a normal window and an account of your own in a private one.
 
 **Weather.** Home suggests a dish for the time of day and the weather. The weather comes from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Only the coordinates of the city centre are sent, never your address. Without it, Home works the same way with the time of day alone.
 
@@ -239,7 +248,7 @@ Open http://localhost:3000. Everything except the chat's language model and voic
 **Hosting**
 
 - The API is a single free server. It sleeps after 15 minutes without a request, and waking up takes up to about a minute.
-- Request limits and the signal for a cancelled order are kept in its memory, so a second server would need changes.
+- Request limits and the signals for a cancelled order or a changed group order are kept in its memory, so a second server would need changes.
 - There is no staging environment. Changes are tested locally and in CI, and then on the live site.
 
 **Models and voice**

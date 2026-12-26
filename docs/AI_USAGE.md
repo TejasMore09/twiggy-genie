@@ -87,6 +87,7 @@ I also found checkboxes that were solid black in dark mode, dishes with the same
 | Genie took "jain food, gluten free" for small talk | The second eval run, request 30 |
 | "Something spicy under 300" with a dosa already in the cart gave a total of ₹544, without a word about it | Trying the examples of the README with real models. Genie now names the total |
 | The weather was missing on two live checks. After one slow or failed answer, nobody asked again for five minutes | My reading of `check_live`. Now a slow answer is kept for the next visitor, and a failed one is asked for again at once |
+| The first tests of group orders also passed without two of the locks that keep simultaneous requests apart | Planted mistakes: 30 were put into the code of group orders one at a time, and two were not noticed. Both now have a test that does not depend on luck |
 | The first version of voice refused real recordings as silent when the computer was busy | Browser tests that ran side by side |
 
 ## One failure, from start to end

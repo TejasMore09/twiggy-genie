@@ -14,7 +14,7 @@ export function NewYearBanner() {
       </svg>
       <div className="hidden season-before:block">
         <p className="font-heading text-lg font-bold">New Year is almost here</p>
-        <p className="text-sm">Tell Genie what the party should taste like.</p>
+        <p className="text-sm">Planning a party? Open a restaurant and choose “Order with friends”.</p>
       </div>
       <div className="hidden season-after:block">
         <p className="font-heading text-lg font-bold">Happy New Year!</p>

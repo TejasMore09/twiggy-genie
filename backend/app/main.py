@@ -10,7 +10,7 @@ from app.agent.genie import Genie
 from app.agent.llm.client import create_llm_client
 from app.agent.llm.voice import Voice
 from app.agent.turns import Turns
-from app.api import accounts, cart, catalog, chat, health, home, orders, voice
+from app.api import accounts, cart, catalog, chat, groups, health, home, orders, voice
 from app.api.errors import add_error_handlers
 from app.api.rate_limit import LimitPerToken, Limits
 from app.config import Settings
@@ -58,6 +58,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(home.router)
     app.include_router(cart.router)
     app.include_router(orders.router)
+    app.include_router(groups.router)
     app.include_router(chat.router)
     app.include_router(voice.router)
 

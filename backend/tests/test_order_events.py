@@ -20,7 +20,7 @@ from app.db.engine import Database
 from app.identity import acting_as
 from app.main import SHUTDOWN_SECONDS
 from app.mcp_server.server import create_mcp_server
-from app.services import order_signal, orders
+from app.services import orders, signals
 from app.services.clock import utc_now
 from app.services.orders import OrderView, cancel_order, follow_order
 from app.services.tokens import create_token
@@ -120,7 +120,7 @@ async def test_a_cancellation_is_told_at_once_and_only_to_its_order(
         assert not waiting.done()
         waiting.cancel()
         await asyncio.gather(waiting, return_exceptions=True)
-    assert order_signal._watching == {}
+    assert signals._watching == {}
 
 
 async def test_a_cancellation_while_the_order_is_read_is_not_lost(
@@ -184,9 +184,9 @@ async def test_a_page_that_is_closed_is_forgotten(site: Site, database: Database
     order = await order_dosa(database, user_id, sim_speed=1)
     async with tracking(site, database, user_id, order.id) as reply:
         await anext(aiter(read_events(reply)))
-        assert list(order_signal._watching) == [order.id]
+        assert list(signals._watching) == [order.id]
     for _ in range(100):
-        if not order_signal._watching:
+        if not signals._watching:
             return
         await asyncio.sleep(0.05)
     raise AssertionError("The server still waits for a page that is gone")
