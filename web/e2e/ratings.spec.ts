@@ -10,7 +10,9 @@ import {
   CHAT_PATH,
   delivered,
   EMPTY_CART,
+  HOME,
   HOME_WITH_USUAL,
+  homeAfterOrders,
   orderEvent,
   orderOf,
   placedAgo,
@@ -262,6 +264,64 @@ test("the usual on the home page is one tap", async ({ page }) => {
   expect(sent(calls, "POST /api/chat")).toEqual([
     expect.objectContaining({ message: "My usual" }),
   ]);
+});
+
+test.describe("on the home page", () => {
+  const lastOrder = (page: Page) => page.getByRole("region", { name: "Your last order" });
+  async function openHome(page: Page, changes: Changes = {}) {
+    await returning(page);
+    const api = await playApi(page, {
+      "GET /api/me": { body: ACCOUNT },
+      "GET /api/home": { body: homeAfterOrders() },
+      [RATE]: saves(ORDER),
+      ...changes,
+    });
+    await page.goto("/");
+    return api;
+  }
+
+  test("the last order can be rated", async ({ page }) => {
+    const { calls } = await openHome(page);
+    await expect(lastOrder(page)).toContainText(FIRST);
+    await tapStar(page, "4 stars");
+    await page.getByRole("button", { name: "Save rating" }).click();
+    await expect(lastOrder(page).getByText("You: 4 of 5")).toBeVisible();
+    expect(sent(calls, RATE)).toEqual([{ stars: 4, dishes: {} }]);
+  });
+
+  test("“Not now” counts for this order only", async ({ page }) => {
+    const { handlers } = await openHome(page);
+    await page.getByRole("button", { name: "Not now" }).click();
+    await expect(page.getByText("You can rate it later")).toBeFocused();
+    await page.reload();
+    await expect(page.getByRole("region", { name: "Order again" })).toBeVisible();
+    await expect(lastOrder(page)).toHaveCount(0);
+
+    const next = delivered({ id: "ord_3" });
+    handlers["GET /api/home"] = { body: { ...homeAfterOrders(), to_rate: next } };
+    await page.reload();
+    await expect(lastOrder(page).getByText("How was your order?")).toBeVisible();
+  });
+
+  test("an old order goes into the cart with one tap", async ({ page }) => {
+    const { calls } = await openHome(page, {
+      "POST /api/orders/ord_2/reorder": { body: { cart: CART, skipped: [] } },
+    });
+    const again = page.getByRole("region", { name: "Order again" });
+    await expect(again.getByRole("button")).toHaveCount(2);
+    // The name says which order it is.
+    await again.getByRole("button", { name: `Order again (1 x ${SECOND})`, exact: true }).click();
+    await expect(again.getByText("All dishes are in your cart, at today’s prices.")).toBeVisible();
+    await expect(again.getByRole("link", { name: "Go to checkout" })).toHaveCount(1);
+    expect(sent(calls, "POST /api/orders/ord_2/reorder")).toEqual([{ replace_cart: false }]);
+  });
+
+  test("without an old order neither part is there", async ({ page }) => {
+    await openHome(page, { "GET /api/home": { body: HOME } });
+    await expect(page.getByRole("heading", { name: "Offers near you" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Order again" })).toHaveCount(0);
+    await expect(lastOrder(page)).toHaveCount(0);
+  });
 });
 
 test("the own rating stands next to the public one", async ({ page }) => {

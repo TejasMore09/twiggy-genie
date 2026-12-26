@@ -9,13 +9,20 @@ import { AddProblem } from "@/components/dish";
 import { useSession } from "@/components/session";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ApiError, request, type Order, type Reorder } from "@/lib/api";
-import { toYou } from "@/lib/words";
+import { dishesOf, toYou } from "@/lib/words";
 
 /**
  * Puts the dishes of an old order in the cart, with today's prices and food rules. It orders
  * nothing. If the cart belongs to another restaurant, it asks first.
  */
-export function OrderAgain({ order }: { order: Order }) {
+export function OrderAgain({
+  order,
+  isOneOfMany = false,
+}: {
+  order: Order;
+  /** Then a screen reader also hears which order the button is for. */
+  isOneOfMany?: boolean;
+}) {
   const { logInAgain } = useSession();
   const cart = useCart();
   const [isAdding, setIsAdding] = useState(false);
@@ -53,7 +60,8 @@ export function OrderAgain({ order }: { order: Order }) {
   if (isNothing) result = "None of these dishes fits your food rules today.";
   else if (skipped?.length) result = "The rest is in your cart. These do not fit your food rules:";
   return (
-    <div className="flex flex-col items-start gap-3">
+    // The places for messages are always there for screen readers. Empty, they take no space.
+    <div className="flex flex-col items-start gap-3 [&>div:empty]:-mt-3">
       <Button
         variant="outline"
         disabled={isAdding}
@@ -62,6 +70,7 @@ export function OrderAgain({ order }: { order: Order }) {
       >
         <RotateCcw aria-hidden />
         {isAdding ? "Adding" : "Order again"}
+        {isOneOfMany && <span className="sr-only">({dishesOf(order)})</span>}
       </Button>
       <AddProblem
         tryAdd={tryAdd}

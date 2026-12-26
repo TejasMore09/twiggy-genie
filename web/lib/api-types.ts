@@ -1289,7 +1289,10 @@ export interface components {
             greeting: string;
             /** Offers */
             offers: components["schemas"]["RestaurantView"][];
+            /** Order Again */
+            order_again: components["schemas"]["OrderView"][];
             suggestion: components["schemas"]["Suggestion"] | null;
+            to_rate: components["schemas"]["OrderView"] | null;
             usual: components["schemas"]["Suggestion"] | null;
             weather: components["schemas"]["WeatherView"] | null;
         };

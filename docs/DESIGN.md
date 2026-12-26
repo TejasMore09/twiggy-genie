@@ -1054,9 +1054,9 @@ New fields are marked **+**. All other fields are live today or already specifie
 | Genie input | Empty, typing, recording, transcribing, sending, too long, chat limit reached, microphone refused, voice limit reached | `POST /api/chat`; `POST /api/voice/transcribe`, `POST /api/voice/speak` |
 | Quick chips | Loading; only chips that have a result for this user; three fixed ideas if the page cannot load them | `chips[]` (§15.4) |
 | Cuisine rail | Loading; only cuisines with an open restaurant in the user's city | `cuisines[]` {`label`, `filters`, `restaurant_count`} |
-| Order again | Hidden without a delivered order; restaurant closed; some dishes no longer allowed | `order_again[]` {`order_id`, `restaurant`, `items_text`, `total`, `available`, `reason`} (up to 3) |
+| Order again | Hidden without a delivered order of which something can be ordered now; the button answers like the one on the order page (some dishes left out, another restaurant in the cart) | `order_again[]`: up to 3 `Order`, each selection once. Built on 26 Dec |
 | Offers near you | Loading; hidden when there are none | `offers[]`: restaurants with their `offer` (up to 6) |
-| Rate your last order | Hidden when there is nothing to rate; dismissed | `rate_order` {`order_id`, `restaurant_name`} or null |
+| Rate your last order | Hidden when there is nothing to rate; "Not now" is remembered in the browser for this order | `to_rate`: `Order` or null. Built on 26 Dec |
 
 The whole page needs one request. When a conversation starts, these parts fold away and the chat takes the space.
 

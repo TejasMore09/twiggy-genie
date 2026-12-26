@@ -7,6 +7,7 @@ import { useChat } from "@/components/chat-state";
 import { CuisineDrawing, CuisineRail } from "@/components/cuisines";
 import { NewYearBanner } from "@/components/new-year";
 import { OfferNote } from "@/components/offer";
+import { OrdersAgain, RateLast } from "@/components/past-orders";
 import { Starters } from "@/components/starters";
 import { buttonVariants } from "@/components/ui/button";
 import { useLoaded } from "@/components/use-loaded";
@@ -30,7 +31,7 @@ export function Welcome({ name }: { name: string }) {
 }
 
 function Ideas({ home }: { home: HomeView }) {
-  const { chips, cuisines, offers } = home;
+  const { chips, cuisines, offers, order_again, to_rate } = home;
   return (
     <>
       <Suggestions home={home} />
@@ -49,7 +50,9 @@ function Ideas({ home }: { home: HomeView }) {
         </ul>
       )}
       {cuisines.length > 0 && <CuisineRail cuisines={cuisines} />}
+      {order_again.length > 0 && <OrdersAgain orders={order_again} />}
       {offers.length > 0 && <Offers places={offers} />}
+      {to_rate && <RateLast order={to_rate} />}
     </>
   );
 }

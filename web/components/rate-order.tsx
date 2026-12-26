@@ -16,11 +16,13 @@ export function RateOrder({
   order,
   onRated,
   canSkip = false,
+  onSkip,
 }: {
   order: Order;
   onRated: (order: Order) => void;
-  /** In the chat nobody has to answer. */
+  /** In the chat and on the home page nobody has to answer. */
   canSkip?: boolean;
+  onSkip?: () => void;
 }) {
   const [step, setStep] = useState<"start" | "changing" | "skipped" | "saved">("start");
   if (!order.can_rate) return null;
@@ -45,7 +47,14 @@ export function RateOrder({
     <Form
       order={order}
       hasFocus={step === "changing"}
-      onSkip={canSkip && !order.rating ? () => setStep("skipped") : undefined}
+      onSkip={
+        canSkip && !order.rating
+          ? () => {
+              setStep("skipped");
+              onSkip?.();
+            }
+          : undefined
+      }
       onSaved={(rated) => {
         setStep("saved");
         onRated(rated);

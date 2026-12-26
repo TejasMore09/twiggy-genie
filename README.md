@@ -111,7 +111,7 @@ Create an access key and follow the steps on [the connect page](https://twiggy-g
 | Food rules, second yes above ₹2,000, injected descriptions ignored, all in code | Works |
 | Eval script and results | Works, [see below](#evals) |
 | Streaming answers with visible steps | Works |
-| "My usual", "same again", own ratings | Works, after two orders of the same dish have arrived |
+| "My usual", "same again", own ratings | Works. "My usual" needs two orders of the same dish that have arrived |
 | Live tracking in the chat and on the order page | Works |
 | Hinglish and Hindi | Works. Genie answers in Hindi with English letters or in English, as you write or as you choose |
 | Ideas for the time of day and the weather | Works |
@@ -127,7 +127,7 @@ Create an access key and follow the steps on [the connect page](https://twiggy-g
 
 **Voice.** Tap the microphone and speak in English, Hindi or both. What you said appears in the message box, and nothing is sent until you press Send. Genie then reads the most important part of its answer out. The voice only speaks English, so Genie's own sentences are read in English even if the text is in Hinglish. [Groq](https://groq.com/) turns speech into text and text into speech. Twiggy does not keep the recording. The free service allows 100 recordings and about 30 spoken answers a day for all visitors together, and at most 15 of each for one visitor. Typing always works.
 
-**Ratings and "my usual".** You can rate an order once it has arrived. Your rating is shown next to the public one, and dishes you liked come first among equally good matches. It never hides a dish and never loosens a food rule. After two orders of the same dish, "my usual" puts it in the cart, and "same again" repeats your last order. Genie still asks before it orders.
+**Ratings and "my usual".** You can rate an order once it has arrived, on its page, in the chat or on Home. Home also lists your last orders with an **Order again** button. Your rating is shown next to the public one, and dishes you liked come first among equally good matches. It never hides a dish and never loosens a food rule. After two orders of the same dish, "my usual" puts it in the cart, and "same again" repeats your last order. Genie still asks before it orders.
 
 **Group orders.** Open a restaurant, choose **Order with friends** and send the link. Friends log in with their own account and choose their own dishes, and everybody sees the list change. Then you put it all in your cart and order as usual, with a preview and a yes.
 

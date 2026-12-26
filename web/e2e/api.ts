@@ -100,6 +100,8 @@ export const HOME: HomeView = {
   },
   suggestion: { label: "Idli sambar for breakfast", message: "Idli sambar for breakfast" },
   usual: null,
+  to_rate: null,
+  order_again: [],
   chips: [
     { label: "Under ₹299", filters: { max_price: 299 } },
     { label: "25 min or less", filters: { max_eta_minutes: 25 } },
@@ -341,6 +343,18 @@ export function delivered(changes: Partial<Order> = {}): Order {
   const second = { ...order.items[0]!, dish_id: "d_second", name: "Filter Coffee", quantity: 1 };
   const items = [order.items[0]!, second];
   return { ...order, items, can_cancel: false, can_rate: true, ...changes };
+}
+
+/** For somebody whose last order has arrived. The one before was from another restaurant. */
+export function homeAfterOrders(): HomeView {
+  const last = delivered({ id: "ord_1" });
+  const { items, restaurant } = last;
+  const before = { ...restaurant, id: "r2", name: "Wok House 3" };
+  return {
+    ...HOME,
+    to_rate: last,
+    order_again: [last, delivered({ id: "ord_2", restaurant: before, items: [items[1]!] })],
+  };
 }
 
 export function cancelled(order: Order): Order {

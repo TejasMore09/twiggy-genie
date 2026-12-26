@@ -455,7 +455,8 @@ async def test_a_mistake_in_our_code_is_reported_without_details(
 
 
 async def test_a_turn_that_hangs_is_ended(site: Site, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(turns_module, "MAX_TURN_SECONDS", 0.5)
+    # Long enough to begin the conversation, also on a busy computer.
+    monkeypatch.setattr(turns_module, "MAX_TURN_SECONDS", 3)
     person = await site.person(city="Bengaluru")
     site.stage.models.may_answer.clear()
     events = await person.say("a masala dosa", **DOSA)

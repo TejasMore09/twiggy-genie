@@ -20,10 +20,12 @@ from app.services.catalog import (
     within_limits,
 )
 from app.services.clock import utc_now
+from app.services.orders import OrderView, arrived_orders
 from app.services.profiles import eating_rules
 from app.services.weather import WeatherService
 
 MAX_OFFERS = 6
+MAX_AGAIN = 3
 
 type FilterValues = dict[str, bool | int | float | str]
 
@@ -64,6 +66,10 @@ class HomeView(BaseModel):
     suggestion: Suggestion | None
     # What the user often orders, if it can be ordered now.
     usual: Suggestion | None
+    # The last order, if it has arrived and has no rating yet.
+    to_rate: OrderView | None
+    # Old orders of which at least one dish can be ordered now. Each selection comes once.
+    order_again: list[OrderView]
     chips: list[Chip]
     cuisines: list[CuisineView]
     # The best rated open places with an offer, where the user can eat something.
@@ -174,6 +180,15 @@ def _suggest(listings: list[Listing], part: DayPart, feel: Feel | None) -> Sugge
     return Suggestion(label=label, message=label) if label else None
 
 
+def _again(orders: list[OrderView], orderable: set[str]) -> list[OrderView]:
+    found: dict[frozenset[tuple[str, int]], OrderView] = {}
+    for order in orders:
+        if any(line.dish_id in orderable for line in order.items):
+            same = frozenset((line.dish_id, line.quantity) for line in order.items)
+            found.setdefault(same, order)
+    return list(found.values())[:MAX_AGAIN]
+
+
 async def get_home(
     database: Database, user_id: UUID, weather: WeatherService | None = None
 ) -> HomeView:
@@ -208,6 +223,7 @@ async def get_home(
         if listing.restaurant.offer
     }
     usual = await find_usual(database, user_id)
+    arrived = await arrived_orders(database, user_id)
     best = sorted(with_offer.values(), key=lambda place: (-place.rating, place.id))[:MAX_OFFERS]
     return HomeView(
         day_part=part,
@@ -217,6 +233,8 @@ async def get_home(
         usual=Suggestion(label=f"Your usual from {usual.restaurant}", message="My usual")
         if usual
         else None,
+        to_rate=arrived[0] if arrived and arrived[0].rating is None else None,
+        order_again=_again(arrived, {listing.dish.id for listing in listings}),
         chips=chips,
         cuisines=cuisines,
         offers=[RestaurantView(**restaurant_fields(place, menu.profile)) for place in best],

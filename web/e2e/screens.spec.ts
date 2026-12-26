@@ -16,6 +16,7 @@ import {
   eventsOf,
   GROUP_MENU,
   HOME_WITH_USUAL,
+  homeAfterOrders,
   HOSTED,
   JOINED,
   liveStream,
@@ -134,6 +135,16 @@ const SCREENS: Screen[] = [
     signedIn: true,
     api: { "GET /api/home": { body: HOME_WITH_USUAL } },
     open: (page) => expect(page.getByText("Your usual from")).toBeVisible(),
+  },
+  {
+    name: "home, after an order",
+    path: "/",
+    signedIn: true,
+    api: { "GET /api/home": { body: homeAfterOrders() } },
+    open: async (page) => {
+      await expect(page.getByRole("region", { name: "Order again" })).toBeVisible();
+      await page.locator("label", { has: page.getByRole("radio", { name: "4 stars" }) }).click();
+    },
   },
   {
     name: "home, without ideas",

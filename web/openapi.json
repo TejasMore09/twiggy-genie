@@ -1443,10 +1443,27 @@
             "title": "Offers",
             "type": "array"
           },
+          "order_again": {
+            "items": {
+              "$ref": "#/components/schemas/OrderView"
+            },
+            "title": "Order Again",
+            "type": "array"
+          },
           "suggestion": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/Suggestion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "to_rate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderView"
               },
               {
                 "type": "null"
@@ -1480,6 +1497,8 @@
           "weather",
           "suggestion",
           "usual",
+          "to_rate",
+          "order_again",
           "chips",
           "cuisines",
           "offers"

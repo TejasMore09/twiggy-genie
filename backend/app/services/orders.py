@@ -36,6 +36,9 @@ PAYMENT_NOTE = "Demo: no real payment is taken."
 # The id only decides between two orders of the same moment.
 NEWEST_FIRST = (Order.placed_at.desc(), Order.id.desc())
 
+# How far back the home page looks.
+RECENT = 20
+
 
 class OrderRestaurant(BaseModel):
     id: str
@@ -272,6 +275,18 @@ async def list_orders(
             orders=await _views(session, page, utc_now()),
             next_before=page[-1].id if len(found) > limit else None,
         )
+
+
+async def arrived_orders(database: Database, user_id: UUID) -> list[OrderView]:
+    """The latest orders that have arrived, newest first."""
+    query = select(Order).where(Order.user_id == user_id, Order.cancelled_at.is_(None))
+    now = utc_now()
+    async with database.for_user(user_id) as session:
+        latest = await session.scalars(query.order_by(*NEWEST_FIRST).limit(RECENT))
+        arrived = [
+            order for order in latest if lifecycle_of(order).status(now) is OrderStatus.DELIVERED
+        ]
+        return await _views(session, arrived, now)
 
 
 async def cancel_order(database: Database, user_id: UUID, order_id: str) -> OrderView:
