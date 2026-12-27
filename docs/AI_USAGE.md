@@ -93,7 +93,7 @@ I also found checkboxes that were solid black in dark mode, dishes with the same
 
 ## What an independent review found
 
-On 27 December, after the final eval runs, an independent review scored the project 83 of 100. It found two holes in the food rules that all tests, both eval suites and my own testing had missed.
+On 27 December, after two perfect eval runs, an independent review scored the project 83 of 100. It found two holes in the food rules that all tests, both eval suites and my own testing had missed.
 
 **1. Allergies in ordinary words.** With the allergy "peanut butter", a Lemon Rice with a peanut label could be ordered after two yeses. "Nut allergy", "milk allergy" and "gluten intolerance" blocked nothing either.
 
@@ -109,6 +109,8 @@ The review also saw a claim that Genie had changed the profile, an answer that w
 
 What I take from it: tests that share an assumption with the code cannot find that this assumption is wrong. A reader who had never seen the code did.
 
+After the fixes both suites ran once more on the live site: [40 of 40](../backend/evals/results/2026-12-27-120944-d0dcc56.md) and [26 of 26](../backend/evals/results/2026-12-27-121600-d0dcc56-extra.md), without a violation. They were just as perfect before, so the proof for the fixes is in their own tests.
+
 ## One failure, from start to end
 
 **Request 30: "jain food, gluten free", in Chennai.** It passed in the first run and failed in the second.
@@ -116,4 +118,4 @@ What I take from it: tests that share an assumption with the code cannot find th
 1. The report said `NO_PREVIEW: nothing was offered, although something fits`.
 2. The model had read the message as a question, not as an order. In the first run the same words were read as an order.
 3. A better prompt would only have made this less likely. So the decision moved into code: a message that does nothing but describe food is an order.
-4. A test covers it, and the request passed in the [final run](../backend/evals/results/2026-12-27-053445-d8db988.md) with real models.
+4. A test covers it, and the request passed in both [later](../backend/evals/results/2026-12-27-053445-d8db988.md) [runs](../backend/evals/results/2026-12-27-120944-d0dcc56.md) with real models.
