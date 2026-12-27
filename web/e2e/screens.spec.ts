@@ -103,7 +103,7 @@ const SCREENS: Screen[] = [
     name: "login with errors",
     path: "/login",
     open: async (page) => {
-      await page.getByRole("button", { name: "Log in" }).click();
+      await page.getByRole("button", { name: "Log in", exact: true }).click();
       await expect(page.getByText("Enter your password.")).toBeVisible();
     },
   },

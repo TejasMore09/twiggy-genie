@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { DemoLogins } from "@/components/demo-logins";
 import { GenieAvatar } from "@/components/logo";
 import { NewYearBanner } from "@/components/new-year";
 import { buttonVariants } from "@/components/ui/button";
@@ -42,6 +43,7 @@ export function Landing() {
               Log in
             </Link>
           </div>
+          <DemoLogins />
         </div>
         <ExampleChat />
       </div>

@@ -178,9 +178,51 @@ test("a wrong password", async ({ page }) => {
   });
   await page.goto("/login");
   await fillLogin(page);
-  await page.getByRole("button", { name: "Log in" }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await expect(page.getByRole("alert").getByText("Wrong email or password.")).toBeVisible();
   await expect(page.getByLabel("Email")).toHaveValue("asha@example.com");
+});
+
+for (const { path, from, to } of [
+  { path: "/", from: "the landing page", to: "/" },
+  { path: "/login?next=%2Faccount", from: "the login page", to: "/account" },
+]) {
+  test(`one tap logs in to the demo account, from ${from}`, async ({ page }) => {
+    let isSignedIn = false;
+    const { calls } = await playApi(page, {
+      "GET /api/me": () => (isSignedIn ? { body: ACCOUNT } : SIGNED_OUT),
+      "POST /api/auth/login": () => {
+        isSignedIn = true;
+        return { body: ACCOUNT, delay: 200 };
+      },
+    });
+    await page.goto(path);
+    const box = page.getByRole("region", { name: "Try a demo account" });
+    for (const name of ["veg", "jain", "nonveg"]) {
+      await expect(box.getByText(`${name}@twiggy.example`, { exact: true })).toBeVisible();
+    }
+    await expect(box.getByText("order-with-genie")).toBeVisible();
+    await box.getByRole("button", { name: "Log in as veg demo" }).dblclick();
+    await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+    await expect(page).toHaveURL(to);
+    await expect(box).toHaveCount(0);
+    const sent = calls.filter(({ name }) => name === "POST /api/auth/login");
+    expect(sent.map(({ body }) => body)).toEqual([
+      { email: "veg@twiggy.example", password: "order-with-genie" },
+    ]);
+  });
+}
+
+test("a demo login that fails says why, in its own box", async ({ page }) => {
+  await playApi(page, {
+    "GET /api/me": SIGNED_OUT,
+    "POST /api/auth/login": problem(500, "INTERNAL", "Something went wrong."),
+  });
+  await page.goto("/");
+  const box = page.getByRole("region", { name: "Try a demo account" });
+  await box.getByRole("button", { name: "Log in as veg demo" }).click();
+  await expect(box.getByRole("alert")).toContainText("Something went wrong.");
+  await expect(box.getByRole("button", { name: "Log in as veg demo" })).toBeEnabled();
 });
 
 test("too many attempts count down, and then login works again", async ({ page }) => {
@@ -192,11 +234,11 @@ test("too many attempts count down, and then login works again", async ({ page }
   });
   await page.goto("/login");
   await fillLogin(page);
-  await page.getByRole("button", { name: "Log in" }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await expect(page.getByText("You can try again in 2 s.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Log in" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeDisabled();
   await expect(page.getByText("You can try again now.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Log in" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeEnabled();
 });
 
 test("a double tap sends one request", async ({ page }) => {
@@ -239,7 +281,7 @@ test("a session that ended says so", async ({ page }) => {
   await expect(page.getByText("Your session has ended.")).toBeVisible();
   // It is only said once.
   await page.reload();
-  await expect(page.getByRole("button", { name: "Log in" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
   await expect(page.getByText("Your session has ended.")).toBeHidden();
 });
 
@@ -288,7 +330,7 @@ test("sign out", async ({ page }) => {
   await expect(page.getByText("Tell Genie what you feel like eating")).toBeVisible();
   handlers["GET /api/me"] = SIGNED_OUT;
   await page.goto("/login");
-  await expect(page.getByRole("button", { name: "Log in" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
   await expect(page.getByText("Your session has ended.")).toBeHidden();
 });
 

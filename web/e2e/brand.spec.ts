@@ -33,6 +33,6 @@ test("every picture that a phone, a tab or a shared link asks for exists", async
     expect(answer.headers()["content-type"], link).toMatch(/^image\/|manifest/);
   }
   // Only a link of a friend brings an invitation. By now it would be there.
-  await expect(page.getByRole("button", { name: "Log in" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeEnabled();
   await expect(page.getByText("A friend invites you")).toHaveCount(0);
 });

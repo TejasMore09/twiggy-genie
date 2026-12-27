@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { Invitation } from "@/components/auth";
+import { DemoLogins } from "@/components/demo-logins";
 import { LoginForm } from "@/components/login-form";
 import { GenieAvatar } from "@/components/logo";
 
@@ -15,6 +16,7 @@ export default function LoginPage() {
       </div>
       <Invitation />
       <LoginForm />
+      <DemoLogins />
     </div>
   );
 }

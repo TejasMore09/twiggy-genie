@@ -119,7 +119,7 @@ test("the link leads through the login and back, and joins only after a yes", as
   await expect(page).toHaveURL("/login?next=%2Fjoin%2Fexample-code");
   await page.getByLabel("Email").fill("asha@example.com");
   await page.getByLabel("Password", { exact: true }).fill("not a real one");
-  await page.getByRole("button", { name: "Log in" }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await expect(page).toHaveURL("/join/example-code");
   await expect(page.getByText("The others will see your first name")).toBeVisible();
   expect(sent(calls, "POST /api/groups/join")).toEqual([]);

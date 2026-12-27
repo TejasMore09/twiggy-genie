@@ -272,7 +272,7 @@ test.describe("with a microphone", () => {
   test("a session that ended leads to the login", async ({ page }) => {
     await open(page, sessionEndsAt(HEAR));
     await speak(page);
-    await expect(page.getByRole("button", { name: "Log in" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
     expect(SIGNED_OUT.status).toBe(401);
   });
 });
