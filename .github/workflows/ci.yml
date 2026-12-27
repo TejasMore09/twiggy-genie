@@ -69,8 +69,34 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      # Every screen on a phone and a wide screen, in light and dark, with an accessibility check.
-      - run: npm run test:e2e
+
+  # Every screen on a phone and a wide screen, in light and dark, with an accessibility check.
+  # One machine needs more than ten minutes for all of them, so three share the work.
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      # A failure in one part does not hide the results of the others.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    defaults:
+      run:
+        working-directory: web
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:e2e -- --shard=${{ matrix.part }}/3
 
   secrets:
     runs-on: ubuntu-24.04
