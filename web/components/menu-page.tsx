@@ -11,8 +11,8 @@ import { AddProblem, DishFacts, PlaceFacts, Quantity, useAdd } from "@/component
 import { OfferNote } from "@/components/offer";
 import { SignedInOnly } from "@/components/session";
 import { StartGroup } from "@/components/start-group";
-import { Problem, Waiting } from "@/components/states";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Nothing, Problem, Waiting } from "@/components/states";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLoaded } from "@/components/use-loaded";
 import type { Dish, Menu } from "@/lib/api";
@@ -24,7 +24,7 @@ export function MenuPage({ id }: { id: string }) {
     <SignedInOnly className="mx-auto w-full max-w-3xl px-4 py-10">
       {() => (
         <BesideCart>
-          <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-1 flex-col gap-6 px-4 py-6 sm:px-6">
+          <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-1 flex-col gap-6 px-4 pt-6 pb-10 sm:px-6">
             <Link
               href="/explore"
               className="-ml-1 flex min-h-11 items-center gap-1 self-start rounded-md pr-2 font-medium text-primary"
@@ -47,12 +47,7 @@ function Loaded({ id }: { id: string }) {
     <>
       <h1 className="text-3xl font-bold">Restaurant</h1>
       {error?.code === "RESTAURANT_NOT_FOUND" ? (
-        <div className="flex flex-col items-start gap-4">
-          <p>There is no such restaurant.</p>
-          <Link href="/explore" className={buttonVariants()}>
-            See all restaurants
-          </Link>
-        </div>
+        <Nothing text="There is no such restaurant." href="/explore" link="See all restaurants" />
       ) : error ? (
         <Problem message={error.message} onRetry={retry} />
       ) : (

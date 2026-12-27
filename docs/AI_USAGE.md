@@ -6,7 +6,7 @@ Twiggy Genie was built by one person with AI tools, from 22 to 27 December 2026.
 
 | Tool | Used for |
 | --- | --- |
-| Claude Code with Claude Opus 5.6 | Design document, code, tests, commit messages and most of the texts, including the first draft of this page |
+| Claude Code with Claude Opus 5.6 | Design document, code, tests, the logo, commit messages and most of the texts, including the first draft of this page |
 | Claude chat | A second reviewer for plans and results |
 | Gemini 3.5 and 3.1 Flash-Lite, gpt-oss-120b on Groq | They run inside Genie. They did not write any code |
 | Whisper and Orpheus on Groq | Genie's hearing and voice |
@@ -17,7 +17,7 @@ Commits that contain generated work end with `Co-Authored-By: Claude Opus 5.6`. 
 
 1. **Design first.** Before any code, Claude Code wrote a design from my request. I changed it and approved it.
 2. **One step at a time.** The plan has 32 steps. Each one ends with tests, a check with planted mistakes, and a short explanation. A planted mistake is a bug put in on purpose, to see whether a test notices it.
-3. **I pushed every change myself**, after looking at it, and then ran the live check. On 25 and 26 December Claude Code made the local commits between my reviews.
+3. **I pushed every change myself**, after looking at it, and then ran the live check. From 25 to 27 December Claude Code made the local commits between my reviews.
 4. **Keys stayed with me.** I entered them only in the dashboards and in `.env`, and never in a chat.
 
 ## What I decided
@@ -88,6 +88,7 @@ I also found checkboxes that were solid black in dark mode, dishes with the same
 | "Something spicy under 300" with a dosa already in the cart gave a total of ₹544, without a word about it | Trying the examples of the README with real models. Genie now names the total |
 | The weather was missing on two live checks. After one slow or failed answer, nobody asked again for five minutes | My reading of `check_live`. Now a slow answer is kept for the next visitor, and a failed one is asked for again at once |
 | The first tests of group orders also passed without two of the locks that keep simultaneous requests apart | Planted mistakes: 30 were put into the code of group orders one at a time, and two were not noticed. Both now have a test that does not depend on luck |
+| The page said "We can't reach Twiggy. Check your connection", although the connection was fine | Using the live site on a phone. A phone that wakes up asks before its network is back, and a sleeping server needs longer than an iPhone waits. Now the page asks again by itself |
 | The first version of voice refused real recordings as silent when the computer was busy | Browser tests that ran side by side |
 
 ## One failure, from start to end

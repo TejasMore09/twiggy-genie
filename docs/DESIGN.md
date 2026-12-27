@@ -691,7 +691,9 @@ Both models use the same `GROQ_API_KEY`, and only the backend calls them.
 
 **In the browser.** `web/lib/chat.ts` turns events into a list of turns. Live events and saved messages go through the same code, so a reloaded page looks like the one before.
 
-- **A lost connection never sends a message twice.** The connection counts as lost when the stream breaks, or when nothing arrives for 40 s although the server sends a line every 15 s. The page then asks `GET /api/chat/{session_id}` with growing pauses until the answer is there. If the message never arrived, it says so and offers "Try again".
+- **A lost connection never sends a message twice.** The connection counts as lost when the stream breaks, or when nothing arrives for 40 s although the server sends a line every 15 s. The page then asks `GET /api/chat/{session_id}` with growing pauses until the answer is there. If the message never arrived, it says so and offers "Try again". Until then the page says "Still thinking…", because there is nothing that the user has to do.
+- **Reading is patient, sending is careful.** A request that only reads is repeated for up to 100 s while the server does not answer. The free server needs about a minute to wake up, and an iPhone gives up on one request after 60 s. Anything that changes something is sent once. If the server may be asleep, the page first waits for `GET /healthz`, so nothing is lost on the way.
+- **The wait has words from the first moment.** Three dots and "Reading your message…" are there as soon as the message is sent. After that the line follows the events, for example "11 dishes fit. Choosing one for you…". After 3 s without any event it is "Waking the kitchen…", and after 6 s with a slow model "Still thinking…". The page does this alone. The agent and its events are unchanged.
 - **The newest preview is always the whole card.** Only the preview named by `confirmation_id` can be confirmed. If it has expired (by the server's clock, because a phone's clock can be wrong), if the cart has changed, or after another message, the card says why and offers "Show my order again". Older previews become one line: "An earlier preview", "Ordered" or "Not ordered". The server checks all of this again (§5.3).
 - An answer is over at `turn.finished` or `error`, not when the connection closes.
 - **Changes in the cart are saved one after another as absolute numbers.** Quick taps are combined, an older answer never replaces a newer one, and a message to Genie waits until the cart is saved.
@@ -701,7 +703,7 @@ Both models use the same `GROQ_API_KEY`, and only the backend calls them.
 **Live tracking.** `GET /api/orders/{id}/events` sends the current status, then sleeps until the next calculated transition. It reads the database **once** per connection, so an open tab does not keep Neon awake. A cancel is pushed through an in-process signal, which works because there is a single instance. Reconnecting always gives the correct state.
 
 - The stream ends when the order is delivered or cancelled. A user can open 60 of them per minute.
-- A page that lost the connection says so and tries again after 1, 2, 4 … up to 30 s. The steps still move on, because the browser knows their times.
+- A page that lost the connection tries again after 1, 2, 4 … up to 30 s. It says "Live updates are paused" only if that takes longer than 3 s, because a phone that wakes up is back sooner. The steps still move on, because the browser knows their times.
 - An open stream would hold up a restart, so uvicorn closes it after 5 s (`start.sh`). The page then connects to the new version.
 
 ---
@@ -1006,8 +1008,9 @@ Status: **approved** (23 Dec 2026). These sections describe the target, and §13
 | Desktop (from 1024 px) | The same four links in a left rail, content in the middle, live cart panel on the right |
 | Light and dark | Follows the device, with a switch in Account. Each colour is written once with CSS `light-dark()`, and a unit test calculates the contrast of every pair |
 | Motion | 150 to 250 ms fades and slides. With `prefers-reduced-motion` there is no movement and no confetti |
-| Loading | Skeletons in the shape of the content. After 3 seconds the text "Waking the kitchen up" appears, because a cold server can take a minute |
-| Empty and error states | One sentence about what happened and one button that helps. Error text comes from the API's `message` |
+| Loading | Skeletons in the shape of the content. After 3 seconds the text "Waking the kitchen…" appears, because a cold server can take a minute |
+| Logo | A T that is a twig with two leaves, and a spark for Genie. Genie itself is a round face with the same leaves, whose body ends like a speech bubble. It is next to every answer, on the landing page, at login, on Home and on pages that have nothing to show. The files are in `web/public/brand`. All shapes are our own |
+| Empty and error states | One sentence about what happened and one button that helps. Error text comes from the API's `message`. The text never blames the user's connection, unless the device itself says that it is offline |
 
 **Accessibility (WCAG AA).** Everything works by keyboard with a visible focus ring. Touch targets are at least 44 px. Veg, egg and non-veg marks differ in shape and have a text label, not only a colour. A reply is announced once, when it is complete. The cart sheet and dialogs trap and return focus. CI opens every screen in light and dark at 375 and 1280 px and runs axe on it.
 

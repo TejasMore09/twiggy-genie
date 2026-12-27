@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { useChat } from "@/components/chat-state";
 import { CuisineDrawing, CuisineRail } from "@/components/cuisines";
+import { GenieAvatar } from "@/components/logo";
 import { NewYearBanner } from "@/components/new-year";
 import { OfferNote } from "@/components/offer";
 import { OrdersAgain, RateLast } from "@/components/past-orders";
@@ -21,9 +22,14 @@ export function Welcome({ name }: { name: string }) {
   return (
     <div className="my-auto flex flex-col gap-7 py-6">
       <NewYearBanner />
-      <div className="flex flex-col gap-2">
-        <h1 className="text-4xl font-bold tracking-tight wrap-anywhere">Hello, {name}</h1>
-        <p className="text-lg text-muted-foreground">What do you feel like eating?</p>
+      <div className="flex items-center gap-4">
+        <GenieAvatar className="size-14 sm:size-16" />
+        <div className="flex min-w-0 flex-col gap-1">
+          <h1 className="text-3xl leading-tight font-bold tracking-tight wrap-anywhere sm:text-4xl">
+            Hello, {name}
+          </h1>
+          <p className="text-lg text-muted-foreground">What do you feel like eating?</p>
+        </div>
       </div>
       {home ? <Ideas home={home} /> : error ? <Fallback /> : <Loading />}
     </div>

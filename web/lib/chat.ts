@@ -219,6 +219,17 @@ export function stepsOf(turn: Turn): Step[] {
   return steps;
 }
 
+/** What Genie is doing before there is an answer, as far as the events tell. */
+export function whatHappens(turn: Turn): string {
+  if (turn.status === "waiting") return "Reading your message…";
+  const reason = last(turn, "decision")?.reason;
+  // Any other reason is about Genie's rules, and comes at the same time as the answer.
+  const fitting = Number(reason?.match(/^(\d+) dishes fit\.$/)?.[1]);
+  if (fitting === 1) return "One dish fits. Checking it for you…";
+  if (fitting) return `${fitting} dishes fit. Choosing one for you…`;
+  return reason ? "Writing the answer…" : "Working out what you would like…";
+}
+
 /** Did this turn use the confirmation to place an order? */
 export function hasOrdered(turn: Turn, confirmationId: string): boolean {
   return (

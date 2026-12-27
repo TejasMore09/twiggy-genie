@@ -7,8 +7,8 @@ import { useState } from "react";
 import { ErrorText } from "@/components/form";
 import { OpenGroups } from "@/components/open-groups";
 import { SignedInOnly, useSession } from "@/components/session";
-import { Problem, Waiting } from "@/components/states";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Nothing, Problem, Waiting } from "@/components/states";
+import { Button } from "@/components/ui/button";
 import { useLoaded } from "@/components/use-loaded";
 import { ApiError, request, type Order, type OrderPage } from "@/lib/api";
 import { progressOf } from "@/lib/chat";
@@ -37,12 +37,7 @@ function Orders() {
   if (!page) return <Waiting />;
   if (page.orders.length === 0) {
     return (
-      <div className="flex flex-col items-start gap-4">
-        <p>You have not ordered anything yet.</p>
-        <Link href="/" className={buttonVariants()}>
-          Ask Genie for something
-        </Link>
-      </div>
+      <Nothing text="You have not ordered anything yet." href="/" link="Ask Genie for something" />
     );
   }
   const isActive = (order: Order) => progressOf(order, now).minutesLeft > 0;
@@ -84,7 +79,7 @@ function Row({ order, now }: { order: Order; now: number }) {
           {/* The link covers the whole row, and a screen reader hears only the name. */}
           <Link
             href={`/orders/${order.id}`}
-            className="flex min-h-11 items-center outline-none after:absolute after:inset-0"
+            className="outline-none after:absolute after:inset-0"
           >
             {order.restaurant.name}
           </Link>

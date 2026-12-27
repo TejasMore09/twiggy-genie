@@ -322,14 +322,14 @@ test.describe("the conversation", () => {
     await openHome(page);
     const [started, firstTool, firstResult, search, ...others] = eventsOf("comparison");
     await write(page, "paneer biryani");
-    await expect(page.getByText("Genie is thinking")).toBeVisible();
+    await expect(page.getByText("Reading your message…")).toBeVisible();
     await live.send([started!, firstTool!]);
     await expect(page.getByText("Look at your cart", { exact: true })).toBeVisible();
-    await expect(page.getByText("Genie is thinking")).toHaveCount(0);
+    await expect(page.getByText("Reading your message…")).toHaveCount(0);
     await live.send([firstResult!]);
     await expect(page.getByText("Look at your cart: The cart is empty")).toBeVisible();
     // The model reads the message now, and nothing else would show that.
-    await expect(page.getByText("Genie is thinking")).toBeVisible();
+    await expect(page.getByText("Working out what you would like…")).toBeVisible();
     await live.send([search!]);
     await expect(page.getByText("Search for “paneer biryani”", { exact: true })).toBeVisible();
 
@@ -345,6 +345,20 @@ test.describe("the conversation", () => {
     await expect(page.getByText("Why: Nothing on the menus matches.")).toBeVisible();
   });
 
+  test("a sleeping server and a slow model are told apart from the first second", async ({ page }) => {
+    const live = await liveStream(page);
+    await openHome(page);
+    await write(page, "paneer biryani");
+    await expect(page.getByText("Reading your message…")).toBeVisible({ timeout: 1000 });
+    await expect(page.getByText("Waking the kitchen…")).toBeVisible();
+    await live.send(eventsOf("comparison").slice(0, 3));
+    await expect(page.getByText("Waking the kitchen…")).toHaveCount(0);
+    await expect(page.getByText("Still thinking…")).toBeVisible();
+    await live.send(eventsOf("comparison").slice(3));
+    await expect(page.getByText("There is no paneer biryani").first()).toBeVisible();
+    await expect(page.getByText("Still thinking…")).toHaveCount(0);
+  });
+
   test("a lost connection gets the answer later, and sends nothing twice", async ({ page }) => {
     const live = await liveStream(page);
     const { handlers, calls } = await openHome(page, [], {
@@ -354,7 +368,8 @@ test.describe("the conversation", () => {
     await live.send(eventsOf("comparison").slice(0, 3));
     await expect(page.getByText("Look at your cart: The cart is empty")).toBeVisible();
     await live.breakOff();
-    await expect(page.getByText("Connecting again.")).toBeVisible();
+    // Genie goes on, so there is nothing that the user has to do.
+    await expect(page.getByText("Still thinking…")).toBeVisible();
     await expect(page.getByRole("button", { name: "Send" })).toBeDisabled();
     const saved = savedUntil("comparison") as { body: object };
     handlers[`GET ${CHAT_PATH}`] = { body: { ...saved.body, messages: [], is_answering: true } };
@@ -365,7 +380,7 @@ test.describe("the conversation", () => {
     handlers[`GET ${CHAT_PATH}`] = saved;
     await expect(page.getByRole("region", { name: "Dishes to choose from" })).toBeVisible();
     await expect(bubble(page, "paneer biryani")).toHaveCount(1);
-    await expect(page.getByText("Connecting again.")).toHaveCount(0);
+    await expect(page.getByText("Still thinking…")).toHaveCount(0);
   });
 
   test("a message that was lost on the way can be sent again", async ({ page }) => {
@@ -373,14 +388,14 @@ test.describe("the conversation", () => {
     await openHome(page, [], { [`GET ${CHAT_PATH}`]: savedUntil("comparison") });
     await write(page, "two dosas");
     await live.send(eventsOf("comparison").slice(0, 1));
-    await expect(page.getByText("Genie is thinking")).toBeVisible();
+    await expect(page.getByText("Working out what you would like…")).toBeVisible();
     await live.breakOff();
-    await expect(page.getByText("this message was not answered").first()).toBeVisible();
+    await expect(page.getByText("This message got no answer.").first()).toBeVisible();
     await page.getByRole("button", { name: "Try again" }).click();
     await live.send(eventsOf("dishes"));
     await expect(page.getByRole("region", { name: /^Dishes of/ })).toBeVisible();
     await expect(bubble(page, "two dosas")).toHaveCount(1);
-    await expect(page.getByText("this message was not answered")).toHaveCount(0);
+    await expect(page.getByText("This message got no answer.")).toHaveCount(0);
   });
 
   test("the first message fails without a connection", async ({ page }) => {
@@ -388,7 +403,7 @@ test.describe("the conversation", () => {
       "POST /api/chat": { status: 502, body: "<h1>Bad gateway</h1>" },
     });
     await write(page, "paneer biryani");
-    await expect(page.getByText("Twiggy is not answering right now.").first()).toBeVisible();
+    await expect(page.getByText("This message got no answer.").first()).toBeVisible();
     handlers["POST /api/chat"] = answer("comparison");
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(page.getByText("Cheapest, fastest")).toBeVisible();
@@ -413,12 +428,12 @@ test.describe("the conversation", () => {
     const { handlers } = await openChat(page, "comparison", {
       [`GET ${CHAT_PATH}`]: { body: { ...saved.body, is_answering: true } },
     });
-    await expect(page.getByText("Genie is still working")).toBeVisible();
+    await expect(page.getByText("Still thinking…")).toBeVisible();
     await page.getByLabel("Message to Genie").fill("hello");
     await expect(page.getByRole("button", { name: "Send" })).toBeDisabled();
     handlers[`GET ${CHAT_PATH}`] = saved;
     await expect(page.getByRole("button", { name: "Send" })).toBeEnabled();
-    await expect(page.getByText("Genie is still working")).toHaveCount(0);
+    await expect(page.getByText("Still thinking…")).toHaveCount(0);
   });
 
   test("the answer also arrives while the user looks at the account", async ({ page }) => {
@@ -698,20 +713,21 @@ test.describe("the cart", () => {
     await expect(panel.getByText("Masala Kitchen 17")).toBeVisible();
   });
 
-  test("the cart loads again when the connection is back", async ({ page, context }) => {
+  test("the cart loads again when the connection is back", async ({ page }) => {
     await openHome(page, [], { "GET /api/cart": { body: CART } });
     const panel = page.getByRole("complementary", { name: "Your cart" });
     await expect(panel.getByText("Masala Kitchen 17")).toBeVisible();
-    await page.route("**/api/cart", (route) => route.abort());
+    let tries = 0;
+    await page.route("**/api/cart", (route) => ((tries += 1), route.abort()));
+    // A phone that wakes up looks at once, often before its network is there.
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-    await expect(panel.getByText("We can't reach Twiggy.")).toBeVisible();
-    // What was there is still there.
+    await expect.poll(() => tries).toBeGreaterThan(1);
+    // What was there is still there, and nobody hears about the network.
     await expect(panel.getByText("Masala Kitchen 17")).toBeVisible();
+    await expect(page.getByText(/not answering|offline|connection/i)).toHaveCount(0);
     await page.unroute("**/api/cart");
-    await playApi(page, { "GET /api/cart": { body: CART } });
-    await context.setOffline(true);
-    await context.setOffline(false);
-    await expect(panel.getByText("We can't reach Twiggy.")).toHaveCount(0);
+    await playApi(page, { "GET /api/cart": { body: withQuantity(3) } });
+    await expect(panel.getByRole("group", { name: /^How many/ })).toContainText("3");
   });
 
   test("an older answer never replaces a newer one", async ({ page }) => {
@@ -780,7 +796,7 @@ test.describe("the cart", () => {
       await write(page, "paneer biryani");
       const [started, ...others] = eventsOf("comparison");
       await live.send([started!]);
-      await expect(page.getByText("Genie is thinking")).toBeInViewport();
+      await expect(page.getByText("Working out what you would like…")).toBeInViewport();
       await page.evaluate(() => window.scrollTo({ top: 0 }));
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
       await live.send(others);

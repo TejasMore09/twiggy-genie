@@ -8,6 +8,7 @@ import { PlaceFacts } from "@/components/dish";
 import { ErrorText } from "@/components/form";
 import { RateOrder } from "@/components/rate-order";
 import { useSession } from "@/components/session";
+import { Paused } from "@/components/states";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ApiError, request, type Order } from "@/lib/api";
@@ -72,7 +73,10 @@ export function OrderProgress({ order, isLost }: { order: Order; isLost: boolean
               key={step.status}
               aria-current={index === reached ? "step" : undefined}
               className={cn(
-                "flex min-h-8 items-center gap-3",
+                "relative flex min-h-9 items-center gap-3",
+                // The line down to the next step.
+                "not-last:after:absolute not-last:after:top-7 not-last:after:left-[9px] not-last:after:h-4 not-last:after:w-0.5",
+                index < reached ? "not-last:after:bg-primary" : "not-last:after:bg-border",
                 !isDone && "text-muted-foreground",
                 index === reached && "font-semibold",
               )}
@@ -94,9 +98,7 @@ export function OrderProgress({ order, isLost }: { order: Order; isLost: boolean
           );
         })}
       </ol>
-      <div role="status">
-        {isLost && <p className="text-sm">Connection lost. Connecting again…</p>}
-      </div>
+      <div role="status">{isLost && <Paused />}</div>
     </>
   );
 }

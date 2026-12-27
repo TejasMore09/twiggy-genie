@@ -3,6 +3,14 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { ACCOUNT, playApi, problem, returning, SIGNED_OUT } from "./api.ts";
 
+/** The page asks again for more than a minute before it gives up. */
+async function afterMinutes(page: Page, text: string) {
+  await expect(async () => {
+    await page.clock.fastForward(10_000);
+    await expect(page.getByText(text)).toBeVisible({ timeout: 200 });
+  }).toPass();
+}
+
 const HELLO = { name: "Hello, Asha" };
 
 async function fillSignUp(page: Page) {
@@ -121,9 +129,10 @@ test("the choices could not be loaded", async ({ page }) => {
   const { handlers } = await playApi(page, {
     "GET /api/profile/options": { status: 502, body: "<h1>Bad gateway</h1>" },
   });
+  await page.clock.install();
   await page.goto("/signup");
   await page.getByLabel("Name").fill("Asha");
-  await expect(page.getByText("Twiggy is not answering right now.")).toBeVisible();
+  await afterMinutes(page, "Twiggy is not answering right now.");
   handlers["GET /api/profile/options"] = {
     body: { diets: ["veg"], allergens: ["soy"], localities: { Pune: ["City centre"] } },
   };
@@ -240,7 +249,7 @@ test("someone who is signed in never sees the welcome page", async ({ page }) =>
   await page.goto("/");
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
   await expect(page.getByText("Tell Genie what you feel like eating")).toBeHidden();
-  await expect(page.getByText("Waking the kitchen up.")).toBeVisible();
+  await expect(page.getByText("Waking the kitchen…")).toBeVisible();
   await expect(page.getByRole("heading", HELLO)).toBeVisible();
 });
 
@@ -254,8 +263,10 @@ test("a new visitor sees the welcome page at once, even if the API sleeps", asyn
 test("the server fails, and a second try works", async ({ page }) => {
   await returning(page);
   const { handlers } = await playApi(page, { "GET /api/me": { status: 502, body: "<h1>x</h1>" } });
+  await page.clock.install();
   await page.goto("/account");
-  await expect(page.getByText("Twiggy is not answering right now.")).toBeVisible();
+  await expect(page.getByText("Loading").first()).toBeAttached();
+  await afterMinutes(page, "Twiggy is not answering right now.");
   handlers["GET /api/me"] = { body: ACCOUNT };
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText("12 Lane 4, Kothrud, Pune")).toBeVisible();

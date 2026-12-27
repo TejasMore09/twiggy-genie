@@ -9,13 +9,21 @@ import { useChat } from "@/components/chat-state";
 import { Steps } from "@/components/chat-steps";
 import { Composer } from "@/components/composer";
 import { ErrorText } from "@/components/form";
+import { GenieAvatar } from "@/components/logo";
 import { Tracking } from "@/components/order";
 import { SpokenAnswer } from "@/components/spoken-answer";
-import { useIsSlow, Waiting, WAKING_UP } from "@/components/states";
+import { Dots, useIsSlow, Waiting, WAKING_UP } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Welcome } from "@/components/welcome";
 import type { Account } from "@/lib/api";
-import { aloud, last, stepsOf, type Chat as Conversation, type Turn } from "@/lib/chat";
+import {
+  aloud,
+  last,
+  stepsOf,
+  whatHappens,
+  type Chat as Conversation,
+  type Turn,
+} from "@/lib/chat";
 
 export function Chat({ account }: { account: Account }) {
   const chat = useChat();
@@ -79,18 +87,24 @@ function TurnView({ turn, later, isLast }: { turn: Turn; later: Turn[]; isLast: 
           {turn.said}
         </p>
       )}
-      <div data-answer tabIndex={-1} className="flex flex-col gap-3 outline-none">
-        <Steps turn={turn} />
-        {turn.text && <p className="wrap-anywhere whitespace-pre-line">{turn.text}</p>}
-        {isLast && turn.byVoice && turn.status === "done" && sessionId && (
-          <SpokenAnswer sessionId={sessionId} />
-        )}
+      {/* A line about an old preview starts below Genie's text, and a card takes the whole width. */}
+      <div data-answer tabIndex={-1} className="flex flex-col gap-3 outline-none [&>p]:pl-11">
+        <div className="flex items-start gap-3">
+          <GenieAvatar className="mt-1.5" />
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <Steps turn={turn} />
+            {turn.text && <p className="wrap-anywhere whitespace-pre-line">{turn.text}</p>}
+            <Progress turn={turn} />
+            {turn.status === "failed" && <Failure turn={turn} isLast={isLast} />}
+            {isLast && turn.byVoice && turn.status === "done" && sessionId && (
+              <SpokenAnswer sessionId={sessionId} />
+            )}
+          </div>
+        </div>
         {comparison && <Comparison rows={comparison.rows} />}
         {dishes && <Dishes {...dishes} />}
         {preview && <Confirmation preview={preview} />}
         {order && isNewest && <Tracking order={order} />}
-        <Progress turn={turn} />
-        {turn.status === "failed" && <Failure turn={turn} isLast={isLast} />}
         {chips.length > 0 && (
           <ul aria-label="Suggestions" className="flex flex-wrap gap-2">
             {chips.map(({ label, message }) => (
@@ -112,6 +126,8 @@ function TurnView({ turn, later, isLast }: { turn: Turn; later: Turn[]; isLast: 
   );
 }
 
+const STILL_THINKING_AFTER_MS = 6000;
+
 /** Why there is no answer. Only the last message can be sent again. */
 export function Failure({ turn, isLast }: { turn: Turn; isLast: boolean }) {
   const { retry, isBusy, secondsBlocked } = useChat();
@@ -131,19 +147,22 @@ export function Failure({ turn, isLast }: { turn: Turn; isLast: boolean }) {
   );
 }
 
-export function Progress({ turn, text: doing = "Genie is thinking" }: { turn: Turn; text?: string }) {
+/** What Genie is doing, from the moment the message is sent until the first word of the answer. */
+export function Progress({ turn, text: doing }: { turn: Turn; text?: string }) {
   const { status, text } = turn;
   const isSlow = useIsSlow();
-  if (status === "lost") {
-    return <p role="status">Connecting again. Genie is still working on your answer.</p>;
-  }
+  const isVerySlow = useIsSlow(STILL_THINKING_AFTER_MS);
   // A step that is running already shows that something happens.
   const isThinking = status === "answering" && !text && stepsOf(turn).every((step) => step.result);
-  if (status !== "waiting" && !isThinking) return null;
-  const isWaking = status === "waiting" && isSlow;
+  if (status !== "waiting" && status !== "lost" && !isThinking) return null;
+  // A lost connection is nothing to worry about: Genie goes on, and the answer is fetched later.
+  let line = doing ?? whatHappens(turn);
+  if (status === "lost" || (isThinking && isVerySlow)) line = "Still thinking…";
+  if (status === "waiting" && isSlow) line = WAKING_UP;
   return (
-    <p role="status" className="text-muted-foreground">
-      <span className="animate-pulse">{isWaking ? WAKING_UP : doing}</span>
+    <p role="status" className="flex min-h-11 items-center gap-2.5 text-muted-foreground">
+      <Dots />
+      {line}
     </p>
   );
 }

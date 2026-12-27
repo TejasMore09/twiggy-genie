@@ -14,10 +14,22 @@ const bricolage = Bricolage_Grotesque({
   subsets: ["latin", "latin-ext"],
 });
 
+// Vercel sets this while it builds. A shared link needs the full address of its picture.
+const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+const DESCRIPTION =
+  "Tell Genie what you feel like eating. It checks every dish against your diet and allergies, and orders only after you say yes.";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(host ? `https://${host}` : "http://localhost:3000"),
   title: { default: "Twiggy: order food by asking for it", template: "%s | Twiggy" },
-  description:
-    "Tell Genie what you feel like eating. It checks every dish against your diet and allergies, and orders only after you say yes.",
+  description: DESCRIPTION,
+  openGraph: {
+    type: "website",
+    siteName: "Twiggy",
+    title: "Twiggy: order food by asking for it",
+    description: DESCRIPTION,
+  },
+  twitter: { card: "summary_large_image" },
   // Without this, an iPhone shows the email and the address on the account page as links.
   formatDetection: { email: false, address: false, telephone: false },
 };

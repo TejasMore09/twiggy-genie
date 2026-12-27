@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <style>
-    svg { color: #7a2e5d }
-    @media (prefers-color-scheme: dark) { svg { color: #eba6cf } }
-  </style>
-  <path d="M16 29V13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
-  <path d="M16 15C16 8 11 4 4 4c0 7 5 11 12 11Z" fill="currentColor" />
-  <path d="M16 22c0-6 4-9 11-9 0 6-4 9-11 9Z" fill="currentColor" opacity="0.65" />
+  <rect width="32" height="32" rx="7.5" fill="#7a2e5d" />
+  <g transform="translate(2.88 2.88) scale(0.82)">
+    <path d="M15.2 29.2C16.4 24 16 18 16 13.6" fill="none" stroke="#fff9f2" stroke-width="2.6" stroke-linecap="round" />
+    <path d="M16.2 14.6C14.9 6.6 8.7 3.6 2.2 5c.9 6.9 6.6 10.7 14 9.6Z" fill="#fff9f2" />
+    <path d="M16.2 14.6c1.3-8 7.5-11 13.6-9.6-.9 6.9-6.2 10.7-13.6 9.6Z" fill="#fff9f2" opacity="0.62" />
+    <path d="M23.8 17.4c.55 3.25 1.75 4.45 5 5-3.25.55-4.45 1.75-5 5-.55-3.25-1.75-4.45-5-5 3.25-.55 4.45-1.75 5-5Z" fill="#fff9f2" />
+  </g>
 </svg>

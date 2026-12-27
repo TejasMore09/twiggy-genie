@@ -18,6 +18,7 @@ import {
   savedTurns,
   stepsOf,
   updateTurn,
+  whatHappens,
   type Chat,
   type ChatEvent,
   type OfferedRow,
@@ -70,6 +71,19 @@ test("a running step has no result yet", () => {
     stepsOf(running).map(({ name, result }) => [name, result]),
     [["view_cart", undefined]],
   );
+});
+
+test("before the answer, the line says how far Genie is", () => {
+  const sent = newTurn("t", { message: "dosa" });
+  assert.equal(whatHappens(sent), "Reading your message…");
+  const started = addEvent(sent, { event: "turn.started", data: { session_id: "s" } });
+  assert.equal(whatHappens(started), "Working out what you would like…");
+  const decided = (reason: string) =>
+    whatHappens(addEvent(started, { event: "decision", data: { kind: "act", rule: "P8", reason } }));
+  assert.equal(decided("29 dishes fit."), "29 dishes fit. Choosing one for you…");
+  assert.equal(decided("1 dishes fit."), "One dish fits. Checking it for you…");
+  // A reason that is not written for the user stays behind "Why".
+  assert.equal(decided("The user chose an offered dish."), "Writing the answer…");
 });
 
 test("only the newest preview can be confirmed", () => {

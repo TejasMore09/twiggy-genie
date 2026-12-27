@@ -10,8 +10,7 @@ import { CancelOrder, OrderProgress, useLiveOrder } from "@/components/order";
 import { RateOrder } from "@/components/rate-order";
 import { OrderAgain } from "@/components/reorder";
 import { SignedInOnly } from "@/components/session";
-import { Problem, Waiting } from "@/components/states";
-import { buttonVariants } from "@/components/ui/button";
+import { Nothing, Problem, Waiting } from "@/components/states";
 import { Card } from "@/components/ui/card";
 import { useLoaded } from "@/components/use-loaded";
 import type { Order } from "@/lib/api";
@@ -38,12 +37,11 @@ function Loaded({ id }: { id: string }) {
   const { value, error, retry } = useLoaded<Order>(`/api/orders/${encodeURIComponent(id)}`);
   if (error?.code === "ORDER_NOT_FOUND") {
     return (
-      <div className="flex flex-col items-start gap-4">
-        <p>This order does not exist, or it belongs to another account.</p>
-        <Link href="/orders" className={buttonVariants()}>
-          See your orders
-        </Link>
-      </div>
+      <Nothing
+        text="This order does not exist, or it belongs to another account."
+        href="/orders"
+        link="See your orders"
+      />
     );
   }
   if (error) return <Problem message={error.message} onRetry={retry} />;

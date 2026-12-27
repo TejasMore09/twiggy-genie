@@ -110,6 +110,18 @@
   --animate-arrive: arrive 200ms ease-out;
   --animate-pop: pop 250ms ease-out;
   --animate-confetti: confetti 3s ease-in both;
+  --animate-dot: dot 1.2s ease-in-out infinite;
+  @keyframes dot {
+    0%,
+    60%,
+    100% {
+      opacity: 0.35;
+    }
+    30% {
+      opacity: 1;
+      transform: translateY(-0.2rem);
+    }
+  }
   @keyframes confetti {
     80% {
       opacity: 1;

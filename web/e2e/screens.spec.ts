@@ -523,7 +523,7 @@ const SCREENS: Screen[] = [
     open: async (page) => {
       await page.getByRole("button", { name: "Cancel order" }).click();
       await expect(page.getByRole("button", { name: "Yes, cancel it" })).toBeVisible();
-      await expect(page.getByText("Connection lost")).toBeVisible();
+      await expect(page.getByText("Live updates are paused.")).toBeVisible();
     },
   },
   {

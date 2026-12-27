@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { GenieAvatar } from "@/components/logo";
 import { NewYearBanner } from "@/components/new-year";
 import { buttonVariants } from "@/components/ui/button";
 
@@ -25,6 +26,7 @@ export function Landing() {
       <NewYearBanner />
       <div className="grid items-center gap-10 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
         <div className="flex flex-col items-start gap-6">
+          <GenieAvatar className="size-16 sm:size-20" />
           <h1 className="text-4xl leading-[1.05] font-bold tracking-tight sm:text-6xl">
             Tell Genie what you feel like eating
           </h1>
@@ -75,14 +77,17 @@ function ExampleChat() {
       <p className="max-w-[85%] self-end rounded-lg rounded-br-sm bg-primary px-4 py-3 text-primary-foreground">
         Something spicy under 300 that arrives in 30 minutes. No peanuts, I am vegetarian.
       </p>
-      <div className="flex max-w-[90%] flex-col gap-3 rounded-lg rounded-bl-sm bg-muted px-4 py-3">
-        <p>I picked this from Sweet Corner 85. Shall I place this order?</p>
-        <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 border-t border-foreground/15 pt-3">
-          <dt>1 x Mysore Masala Dosa (Regular)</dt>
-          <dd className="text-right">₹272</dd>
-          <dt className="text-muted-foreground">Delivery</dt>
-          <dd className="text-right">18 min</dd>
-        </dl>
+      <div className="flex items-end gap-2">
+        <GenieAvatar />
+        <div className="flex min-w-0 flex-col gap-3 rounded-lg rounded-bl-sm bg-muted px-4 py-3">
+          <p>I picked this from Sweet Corner 85. Shall I place this order?</p>
+          <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 border-t border-foreground/15 pt-3">
+            <dt>1 x Mysore Masala Dosa (Regular)</dt>
+            <dd className="text-right">₹272</dd>
+            <dt className="text-muted-foreground">Delivery</dt>
+            <dd className="text-right">18 min</dd>
+          </dl>
+        </div>
       </div>
       <p className="self-end rounded-lg rounded-br-sm bg-primary px-4 py-3 text-primary-foreground">
         Yes

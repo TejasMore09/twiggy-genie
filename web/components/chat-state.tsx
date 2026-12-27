@@ -20,7 +20,7 @@ import { rememberChat, rememberedChat } from "@/lib/remembered-chat";
 import { rememberedReplyLanguage } from "@/lib/reply-language";
 import { readSse } from "@/lib/sse";
 
-const NOT_SENT = "The connection broke, and this message was not answered.";
+const NOT_ANSWERED = "This message got no answer. Please try again.";
 const TOO_MANY = "That was a lot of messages in a short time. Please wait a moment.";
 const FIRST_PAUSE_MS = 1000;
 const LONGEST_PAUSE_MS = 8000;
@@ -95,7 +95,7 @@ export function ChatProvider({
           setIsLoading(false);
           if (!saved.is_answering) {
             const isAnswered = !sent || turns.at(-1)?.said === sent.said;
-            if (!isAnswered) turns.push({ ...sent, status: "failed", problem: NOT_SENT });
+            if (!isAnswered) turns.push({ ...sent, status: "failed", problem: NOT_ANSWERED });
             setChat({ turns, confirmationId: saved.confirmation_id });
             return;
           }
@@ -155,7 +155,8 @@ export function ChatProvider({
         // Without an answer nobody knows whether the message arrived, so the server is asked.
         const isUnknown = error.code === "OFFLINE" || error.code === "NO_ANSWER";
         if (!isUnknown || !id) {
-          return change((now) => ({ ...now, status: "failed", problem: error.message }));
+          const problem = isUnknown && navigator.onLine ? NOT_ANSWERED : error.message;
+          return change((now) => ({ ...now, status: "failed", problem }));
         }
       }
       change((now) => ({ ...now, status: "lost" }));
@@ -192,6 +193,7 @@ export function ChatProvider({
 
   const [firstId] = useState(sessionId);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the state changes when the server has answered
     if (firstId) void restore(firstId).then(refreshCart);
     // Stops a loop that is still asking for the conversation of a user who has left.
     return () => {

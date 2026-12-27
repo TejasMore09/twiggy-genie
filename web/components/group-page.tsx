@@ -10,7 +10,7 @@ import { CopyButton } from "@/components/copy-button";
 import { AddProblem, DishFacts, Stepper } from "@/components/dish";
 import { ErrorText } from "@/components/form";
 import { SignedInOnly, useSession } from "@/components/session";
-import { Problem, Waiting } from "@/components/states";
+import { Nothing, Paused, Problem, Waiting } from "@/components/states";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -39,12 +39,11 @@ function Loaded({ id }: { id: string }) {
 
 function Gone() {
   return (
-    <div className="flex flex-col items-start gap-4">
-      <p>This group order does not exist, or you are not part of it. Ask your friend for the link.</p>
-      <Link href="/orders" className={buttonVariants()}>
-        See your orders
-      </Link>
-    </div>
+    <Nothing
+      text="This group order does not exist, or you are not part of it. Ask your friend for the link."
+      href="/orders"
+      link="See your orders"
+    />
   );
 }
 
@@ -162,7 +161,7 @@ function Details({ initial }: { initial: Group }) {
           </div>
         )}
         <div role="status">
-          {state === "lost" && <p className="text-sm">Connection lost. Connecting again…</p>}
+          {state === "lost" && <Paused />}
         </div>
         {is_host && group.status === "closed" && (
           <Link href="/checkout" className={buttonVariants({ className: "self-start" })}>
@@ -307,7 +306,8 @@ function HostButtons({
         {isBusy ? "Adding" : "Put everything in my cart"}
       </Button>
       <AddProblem tryAdd={close} isAdding={isBusy} error={error} dismiss={() => setError(null)} />
-      <div className="flex">
+      {/* Its text starts where the button above starts. */}
+      <div className="flex [&>button]:-ml-3">
         <AskFirst
           label="Cancel group order"
           of="for everybody"

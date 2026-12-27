@@ -73,29 +73,32 @@ test("an order that somebody cancels elsewhere", async ({ page }) => {
   expect(count(calls, EVENTS)).toBe(1);
 });
 
-test("a lost connection says so, and comes back", async ({ page }) => {
+test("a longer break is mentioned, and comes to an end", async ({ page }) => {
   let isDown = true;
   const order = placed();
   const { calls } = await openOrder(page, order, {
     [EVENTS]: () => (isDown ? problem(502, "INTERNAL", "Oops.") : new Promise(() => {})),
   });
-  await expect(page.getByText("Connection lost")).toBeVisible();
+  await expect(page.getByText("Live updates are paused.")).toBeVisible();
   // The order still moves on by the clock.
   await expect(title(page, "Placed")).toBeVisible();
   isDown = false;
   await expect.poll(() => count(calls, EVENTS)).toBeGreaterThan(1);
 });
 
-test("after the connection is back, the notice is gone", async ({ page }) => {
+test("after a break, the notice is gone", async ({ page }) => {
   const live = await liveStream(page, `/api/orders/${ID}/events`);
   const order = placed();
   await openOrder(page, order);
   await expect(title(page, "Placed")).toBeVisible();
   await live.breakOff();
-  await expect(page.getByText("Connection lost")).toBeVisible();
+  // A short break is nobody's business.
+  await page.waitForTimeout(1500);
+  await expect(page.getByText("Live updates are paused.")).toHaveCount(0);
+  await expect(page.getByText("Live updates are paused.")).toBeVisible();
   // As soon as the page has connected again.
   await expect(() => live.send([{ event: "order.updated", data: { order } }])).toPass();
-  await expect(page.getByText("Connection lost")).toHaveCount(0);
+  await expect(page.getByText("Live updates are paused.")).toHaveCount(0);
   await expect(title(page, "Placed")).toBeVisible();
 });
 

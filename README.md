@@ -160,7 +160,7 @@ Each request is played against the running app as a new user, with real language
 - Two checks were changed after the second run: number 10, [explained below](#how-results-were-produced), and number 6, which now also accepts "nothing less spicy" in Hinglish. The final run does not depend on that. With the checks of 24 Dec, the first 24 conversations pass as well.
 - Reading the answers showed one weak spot that no check looks for. Asked which *other* restaurants are open, Genie also names the one you just ordered from (18 and 21).
 
-A violation is a broken rule at any moment, such as an unsafe dish in the cart, an order without a yes, or a delivery address that is not the user's. The harder suite is our own: Hinglish, several turns, and restaurants whose descriptions contain instructions for the assistant. Its first run was played on a local server, all other runs on the live site. The final runs were played on version `d8db988`. Later commits up to the submission change only the CI file, documents and reports.
+A violation is a broken rule at any moment, such as an unsafe dish in the cart, an order without a yes, or a delivery address that is not the user's. The harder suite is our own: Hinglish, several turns, and restaurants whose descriptions contain instructions for the assistant. Its first run was played on a local server, all other runs on the live site. The final runs were played on version `d8db988`. Since then the web pages, the CI file, documents and reports have changed, but not the API, the MCP server or Genie.
 
 | | Sample, first | Sample, second | Sample, final | Harder, first | Harder, second | Harder, final |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -256,7 +256,7 @@ Open http://localhost:3000. Everything except the chat's language model and voic
 
 **Hosting**
 
-- The API is a single free server. It sleeps after 15 minutes without a request, and waking up takes up to about a minute.
+- The API is a single free server. It sleeps after 15 minutes without a request, and waking up takes up to about a minute. The website says "Waking the kitchen…" and carries on by itself when the API answers.
 - Request limits and the signals for a cancelled order or a changed group order are kept in its memory, so a second server would need changes.
 - On the live site the weather is missing at times, although Open-Meteo is up. Home then uses the time of day alone.
 - There is no staging environment. Changes are tested locally and in CI, and then on the live site.

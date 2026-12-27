@@ -111,6 +111,12 @@ test("the link leads through the login and back, and joins only after a yes", as
   });
   await page.goto("/join/example-code");
   await expect(page).toHaveURL("/login?next=%2Fjoin%2Fexample-code");
+  await expect(page.getByText("A friend invites you to order together.")).toBeVisible();
+  await page.getByRole("link", { name: "Create an account" }).click();
+  await expect(page).toHaveURL("/signup?next=%2Fjoin%2Fexample-code");
+  await expect(page.getByText("A friend invites you to order together.")).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL("/login?next=%2Fjoin%2Fexample-code");
   await page.getByLabel("Email").fill("asha@example.com");
   await page.getByLabel("Password", { exact: true }).fill("not a real one");
   await page.getByRole("button", { name: "Log in" }).click();
@@ -172,7 +178,7 @@ test("fast taps are saved one after another, and the last one counts", async ({ 
   const { calls } = await openGroup(page, JOINED, {
     [ITEMS]: (request) => {
       const { quantity } = request.postDataJSON() as { quantity: number };
-      return { body: withOwn(JOINED, "d3", "Masala Dosa", quantity), delay: 200 };
+      return { body: withOwn(JOINED, "d3", "Masala Dosa", quantity), delay: 600 };
     },
   });
   await page.getByRole("button", { name: "Add Masala Dosa" }).click();

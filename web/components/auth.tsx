@@ -17,6 +17,27 @@ export function useLeaveWhenSignedIn(): void {
   }, [signedIn, router]);
 }
 
+/** For someone who opened the link of a friend and has to log in first. */
+export function Invitation() {
+  return (
+    <Suspense>
+      <InvitationIfInvited />
+    </Suspense>
+  );
+}
+
+function InvitationIfInvited() {
+  const isInvited = safeNext(useSearchParams().toString()).startsWith("/join/");
+  return (
+    isInvited && (
+      <p className="rounded-lg bg-muted p-3">
+        A friend invites you to order together. Log in or create an account, and you come back to
+        the invitation.
+      </p>
+    )
+  );
+}
+
 type Target = { path: "/login" | "/signup"; children: React.ReactNode };
 
 /** A link between login and sign-up that keeps the page the user wanted to see. */

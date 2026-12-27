@@ -38,8 +38,8 @@ export function ExplorePage() {
     <SignedInOnly className="mx-auto w-full max-w-3xl px-4 py-10">
       {(account) => (
         <BesideCart>
-          <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-1 flex-col gap-6 px-4 py-8 sm:px-6">
-            <div>
+          <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-1 flex-col gap-6 px-4 py-10 sm:px-6">
+            <div className="flex flex-col gap-1">
               <h1 className="text-3xl font-bold">Explore</h1>
               <p className="text-muted-foreground">
                 Restaurants in {account.profile.city}, with dishes that fit your food rules
@@ -209,7 +209,8 @@ function Controls({
                 <option value="">Any</option>
                 {optionsOf(name, filters[name]).map((value) => (
                   <option key={value} value={value}>
-                    {LIMITS[name].label(value)}
+                    {/* The name of the field says it already, and a phone has little room. */}
+                    {LIMITS[name].label(value).replace("Rated ", "")}
                   </option>
                 ))}
               </Select>
