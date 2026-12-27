@@ -266,8 +266,6 @@ async def test_a_big_order_names_the_quantity_and_the_total(stage: Stage) -> Non
     second = await visitor.say("yes")
     assert (second.orders, amount in second.text) == ([], True)
     assert len((await visitor.say("yes")).orders) == 1
-    small = await (await stage.visitor()).say("a masala dosa", **DOSA)
-    assert "That's 1 x" not in small.text
 
 
 async def test_no_keeps_the_cart_and_ends_the_preview(stage: Stage) -> None:
@@ -504,7 +502,9 @@ async def test_an_edit_that_passes_the_limit_says_so_and_still_asks(stage: Stage
     turn = await visitor.say("make it two", action="edit", edit="quantity", quantity=2)
     total = turn.previews[0].total
     assert total > 300
-    assert f"That's ₹{total}, above the ₹300 you mentioned. Shall I place this order?" in turn.text
+    said = visitor.order.removesuffix(".")
+    assert f"{said}, above the ₹300 you mentioned. Shall I place this order?" in turn.text
+    assert f"for ₹{total}, above" in turn.text
     assert await visitor.orders() == []
     # Said once. The next message is about something else.
     turn = await visitor.say("make it three", action="edit", edit="quantity", quantity=3)
@@ -533,7 +533,8 @@ async def test_a_limit_with_dishes_already_in_the_cart_names_the_total(stage: St
     turn = await visitor.say("a dosa under 300", **wish)
     total = turn.previews[0].total
     assert total > 300
-    assert f"With what was already in your cart, the total is ₹{total}. Shall I" in turn.text
+    assert f"{texts.WITH_EARLIER} {visitor.order} Shall I" in turn.text
+    assert f"for ₹{total}." in visitor.order
     turn = await visitor.say("a dosa under 5000", **(DOSA | {"max_total": 5000}))
     assert "already in your cart" not in turn.text
 
@@ -714,7 +715,7 @@ async def test_a_swap_because_of_an_allergy_says_why(
     assert "dairy" not in new["allergens"]
     assert turn.text == (
         f"I swapped {dal['name']}, which contains dairy, for {new['name']}. "
-        "Shall I place this order?"
+        f"{visitor.order} Shall I place this order?"
     )
     turn = await visitor.say("yes")
     assert [order.items for order in turn.orders] == [{new_id: 1}]
@@ -1193,7 +1194,7 @@ async def test_thanks_never_orders(stage: Stage) -> None:
     turn = await visitor.say("ok thanks")
     assert (turn.orders, len(turn.previews)) == ([], 1)
     # One question is enough.
-    assert turn.text == texts.SAY_YES
+    assert turn.text == f"{texts.SAY_YES} {visitor.order}"
     assert len((await visitor.say("yes")).orders) == 1
 
 
@@ -1205,7 +1206,7 @@ async def test_how_long_is_about_the_open_preview(stage: Stage, message: str, ac
     shown = await visitor.say("a masala dosa", **DOSA)
     turn = await visitor.say(message, action=action)
     minutes = shown.previews[0].eta_minutes
-    said = f"{texts.HOW_LONG.format(minutes)} {texts.SHALL_I}"
+    said = f"{texts.HOW_LONG.format(minutes)} {visitor.order} {texts.SHALL_I}"
     assert turn.text == answer_to(message, said)
     assert len((await visitor.say("yes")).orders) == 1
     # Now it is about the order, also with a new preview.

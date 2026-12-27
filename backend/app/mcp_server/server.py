@@ -32,22 +32,29 @@ the user, and pass offer_code to preview_order only if they want it.
 allergen rule.
 """
 
+SIGN_IN_HINT = "Send a valid API token. The user can create one on the Connect page of the web app."
+FAULT_HINT = "Try once more. If it fails again, tell the user that Twiggy has a problem."
+UNKNOWN_HINT = "Call tools/list for the names of the eight tools."
 
-def _error_fields(error: ToolError) -> dict[str, str] | None:
-    """What went wrong, or None if it was not the caller's doing."""
+
+def _error_fields(error: ToolError) -> dict[str, str]:
+    """What went wrong, and always what to do next."""
     cause = error.__cause__
     if isinstance(cause, ServiceError):
         return {"code": cause.code, "message": cause.message, "hint": cause.hint}
     if isinstance(cause, NotAuthenticatedError):
-        return {"code": "NOT_AUTHENTICATED", "message": "Not authenticated.", "hint": ""}
-    # An unexpected error is a fault in our own code, even if it is a ValidationError.
-    if isinstance(cause, ValidationError) and not isinstance(error, UnexpectedToolError):
+        return {"code": "NOT_AUTHENTICATED", "message": "Not authenticated.", "hint": SIGN_IN_HINT}
+    if isinstance(error, UnexpectedToolError):
+        # A fault in our own code, even if it is a ValidationError.
+        return {"code": "INTERNAL", "message": "Something went wrong.", "hint": FAULT_HINT}
+    if isinstance(cause, ValidationError):
         return {
             "code": "INVALID_ARGUMENT",
             "message": describe_problems(cause.errors()),
             "hint": "Use only the arguments in the tool's input schema.",
         }
-    return None
+    # The SDK's own, such as "Unknown tool: order_food".
+    return {"code": "INVALID_ARGUMENT", "message": str(error), "hint": UNKNOWN_HINT}
 
 
 class TwiggyServer(MCPServer):
@@ -59,11 +66,10 @@ class TwiggyServer(MCPServer):
         try:
             return await super().call_tool(name, arguments, context)
         except ToolError as error:
-            fields = _error_fields(error)
-            if fields is None:
-                # The SDK logs it, and tells the caller only that the tool failed.
-                raise
-            text = json.dumps(fields, ensure_ascii=False)
+            text = json.dumps(_error_fields(error), ensure_ascii=False)
+            if isinstance(error, UnexpectedToolError):
+                # The SDK logs the cause, and shows the caller only this text.
+                raise UnexpectedToolError(text) from error.__cause__
             return CallToolResult(content=[TextContent(type="text", text=text)], is_error=True)
 
 

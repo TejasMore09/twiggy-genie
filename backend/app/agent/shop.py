@@ -13,7 +13,7 @@ from mcp.types import CallToolResult
 from app.db.engine import Database
 from app.services import again, catalog
 from app.services.again import Usual
-from app.services.catalog import RestaurantMatch
+from app.services.catalog import BrowseInput, RestaurantMatch, SearchResult
 from app.services.errors import ServiceError
 
 
@@ -43,6 +43,12 @@ class Shop:
     async def find_restaurant(self, name: str) -> RestaurantMatch:
         """Read-only, and not a tool, because the eight tools are fixed."""
         return await catalog.find_restaurant(self._database, self._user_id, name)
+
+    async def browse(self, **wishes: Any) -> SearchResult:
+        """Every open restaurant of the city at once. The tool returns at most ten, which is too
+        few to say how many there are."""
+        wanted = BrowseInput.model_validate(wishes)
+        return await catalog.search_restaurants(self._database, self._user_id, wanted)
 
     async def find_usual(self, avoid: Iterable[str]) -> Usual | None:
         """Read-only as well. Its dishes go into the cart through the tool, like any other."""

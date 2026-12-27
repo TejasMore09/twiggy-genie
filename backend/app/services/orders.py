@@ -205,7 +205,10 @@ async def track_order(database: Database, user_id: UUID, order_id: str | None = 
     async with database.for_user(user_id) as session:
         order = await session.scalar(query.order_by(*NEWEST_FIRST).limit(1))
         if order is None and order_id is None:
-            raise OrderNotFoundError("The user has not ordered anything yet.")
+            raise OrderNotFoundError(
+                "The user has not ordered anything yet.",
+                "To order, find a dish with search_restaurants first.",
+            )
         if order is None:
             raise _not_found()
         return await order_view(session, order, utc_now())

@@ -6,6 +6,7 @@ link, and a stranger who knows every id but not the code.
 
 import asyncio
 import json
+import re
 from contextlib import aclosing
 from dataclasses import dataclass
 from datetime import timedelta
@@ -216,8 +217,10 @@ async def test_what_a_friend_is_told(database: Database, party: Party) -> None:
     }
     menu = await get_group_menu(database, party.friend, party.group)
     everything = view.model_dump_json() + menu.model_dump_json()
-    for secret in (SECRET_ADDRESS, "Surname", "700", str(party.host), str(party.friend)):
+    for secret in (SECRET_ADDRESS, "Surname", str(party.host), str(party.friend)):
         assert secret not in everything
+    # The budget. The random id of the group can hold these digits, but not as a number.
+    assert re.search(r"\b700\b", everything) is None
     assert (await get_group(database, party.host, party.group)).code == party.code
 
 

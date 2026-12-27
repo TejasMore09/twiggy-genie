@@ -35,10 +35,19 @@ CITIES = {
 # "Nut" alone can mean both kinds, so it is listed twice. When in doubt, more is blocked.
 ALLERGEN_WORDS = {
     Allergen.DAIRY: "milk lactose cheese butter ghee paneer panner curd yogurt yoghurt cream whey "
-    "casein khoya diary doodh dahi makhan malai".split(),
+    "casein khoya mawa diary doodh dahi makhan malai lassi chaas chaach rabri kulfi".split(),
     Allergen.EGG: ["egg", "anda", "ande", "omelette"],
-    Allergen.FISH: ["fish", "machli", "tuna", "salmon", "seafood", "sea food"],
-    Allergen.GLUTEN: ["wheat", "maida", "gehun", "atta", "semolina", "sooji", "barley", "rye"],
+    Allergen.FISH: [
+        "fish",
+        "machli",
+        "macchi",
+        "machhi",
+        "tuna",
+        "salmon",
+        "seafood",
+        "sea food",
+    ],
+    Allergen.GLUTEN: "wheat maida gehun atta aata ata semolina sooji suji rava barley rye".split(),
     Allergen.PEANUT: [
         "peanut butter",
         "peanutbutter",
@@ -47,6 +56,11 @@ ALLERGEN_WORDS = {
         "groundnut",
         "ground nut",
         "mungfali",
+        "mungphalli",
+        "moong phali",
+        "mung phali",
+        "singdana",
+        "shengdana",
         "nut",
     ],
     Allergen.SHELLFISH: [
@@ -58,6 +72,11 @@ ALLERGEN_WORDS = {
         "lobster",
         "crustacean",
         "jhinga",
+        "jhinge",
+        "zinga",
+        "chingri",
+        "kolambi",
+        "kekda",
         "seafood",
         "sea food",
     ],
@@ -87,7 +106,22 @@ OTHER_FOODS = (
     "eggplant|egg plant|veggie|buckwheat|coconut|nutmeg|butternut|doughnut|donut|minute|nutrition"
 )
 # Short enough to be a part of any other word, such as the "atta" in "wattage".
-_WHOLE_WORDS = {"atta", "rye", "ande", "anda", "pista", "crab", "cream", "khoya"}
+_WHOLE_WORDS = {
+    "atta",
+    "aata",
+    "ata",
+    "rava",
+    "suji",
+    "mawa",
+    "chaas",
+    "rye",
+    "ande",
+    "anda",
+    "pista",
+    "crab",
+    "cream",
+    "khoya",
+}
 # Around the name of an allergen these say nothing about which one it is.
 _NOISE = frozenset(
     "a all allergen allergens allergic allergies allergy am and any anything avoid bad bina "

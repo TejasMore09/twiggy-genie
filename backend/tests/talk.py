@@ -179,10 +179,21 @@ class Visitor:
         turn.previews = [Basket.read(event["preview"]) for event in self.data("preview")]
         turn.carts.append(Basket.read((await self.cart()).model_dump(mode="json")))
         turn.orders = [Basket.read(order.model_dump(mode="json")) for order in await self.orders()]
+        if turn.previews:
+            # In every conversation of every test: no preview without what a yes would order.
+            facts = self.order.removeprefix("That's ").removesuffix(".").split(" for ₹")
+            assert all(fact in turn.text for fact in facts), turn.text
         return turn
 
     def data(self, event: str) -> list[dict[str, Any]]:
         return [data for name, data in self.events if name == event]
+
+    @property
+    def order(self) -> str:
+        """The sentence with every dish, how many of it, and the total of the last preview."""
+        shown = self.data("preview")[-1]["preview"]
+        lines = [f"{line['quantity']} x {line['name']}" for line in shown["cart"]["items"]]
+        return f"That's {', '.join(lines)} for ₹{shown['total']:,}."
 
     @property
     def confirmation_id(self) -> str:

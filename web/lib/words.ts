@@ -27,6 +27,13 @@ export function containsText(allergens: string[] | null | undefined): string | n
   return `Contains ${names.join(", ")}`;
 }
 
+/** On every dish, for an allergy that the menus do not track. Null if there is none. */
+export function uncheckedText(unverified: string[]): string | null {
+  if (unverified.length === 0) return null;
+  const names = new Intl.ListFormat("en-GB").format(unverified);
+  return `Not checked for ${names}. Ask the restaurant.`;
+}
+
 export const VEG_TYPES: Record<VegType, string> = { veg: "Veg", egg: "Egg", nonveg: "Non-veg" };
 
 /** By spice level, 0 to 5. */

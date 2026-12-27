@@ -139,7 +139,10 @@ class CartView(BaseModel):
 def quantities_after(before: Mapping[str, int], change: CartChange) -> dict[str, int]:
     """What the cart should hold, as dish id to quantity. Food rules are checked separately."""
     if change.replace_cart and change.replace_dish_id is not None:
-        raise InvalidArgumentError("Use replace_cart or replace_dish_id, not both.")
+        raise InvalidArgumentError(
+            "Use replace_cart or replace_dish_id, not both.",
+            "Send replace_cart to start over, or replace_dish_id to swap one dish.",
+        )
     after = {} if change.replace_cart else dict(before)
     quantity = change.quantity
     if change.replace_dish_id is not None:

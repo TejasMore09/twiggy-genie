@@ -438,7 +438,7 @@ async def test_the_last_answer_is_read_out_and_only_to_its_user(settings: Settin
         assert reply.headers["Content-Type"] == "audio/wav"
         assert reply.headers["Cache-Control"] == "no-store"
         said = json.loads(site.groq.requests[0].content)["input"]
-        assert "The total is 544 rupees." in said
+        assert "That's 2 " in said and " for 544 rupees." in said
         address = (await mine.get("/api/me")).json()["profile"]
         assert address["address_line"] not in said and address["display_name"] not in said
 

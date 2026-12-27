@@ -53,6 +53,7 @@ from app.agent.order_steps import (
     preview,
     unsafe_dishes,
 )
+from app.agent.places_step import open_places, open_places_wish
 from app.agent.policy import PLACES, Kind, Rule, consider, matching_lines
 from app.agent.state import Pending, Waiting
 from app.agent.turn import Context, Run, Turn, announce, cart_lines, remember
@@ -84,6 +85,7 @@ async def load(state: Turn, runtime: Run) -> Turn:
             avoid=chat.avoid,
             diet=chat.stated_diet,
             already_asked=bool(chat.pending and chat.pending.waiting is Waiting.ANSWER),
+            message=state["message"],
         ),
         # What was pending or shown counts for this message only.
         "memory": chat.model_copy(update=forgotten),
@@ -129,6 +131,8 @@ async def fast_path(state: Turn, runtime: Run) -> Turn:
         return {"next": "again", "again": again}
     if wish := offer_wish(message):
         return await about_offers(state, runtime, wish)
+    if (cuisine := open_places_wish(message, state["city"])) is not None:
+        return await open_places(state, runtime, cuisine)
     if wants_checkout(message) and has_cart:
         return {"next": "preview"}
     return {"next": "interpret"}
@@ -413,6 +417,7 @@ NEXT = {
         "respond",
     ],
     "about": ["preview", "respond"],
+    "chat": ["ask", "offer", "respond"],
     "shop": ["preview", "respond"],
     "take": ["preview", "respond"],
     "again": ["preview", "respond"],
@@ -445,7 +450,7 @@ def build_graph() -> Any:
     graph.add_edge("interpret", "policy")
     for name, targets in NEXT.items():
         graph.add_conditional_edges(name, lambda state: state["next"], targets)
-    for name in ("ask", "offer", "preview", "order_ops", "chat"):
+    for name in ("ask", "offer", "preview", "order_ops"):
         graph.add_edge(name, "respond")
     graph.add_edge("respond", END)
     return graph.compile()

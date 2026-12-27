@@ -8,6 +8,13 @@ services:
       POSTGRES_HOST_AUTH_METHOD: trust
     ports:
       - "127.0.0.1:25432:5432"
+    # "docker compose up --wait" returns once this passes. The server of the first setup, which stops
+    # again, does not listen on this address.
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "twiggy"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
     volumes:
       - db:/var/lib/postgresql
 

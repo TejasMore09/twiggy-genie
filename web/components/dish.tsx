@@ -1,14 +1,15 @@
 "use client";
 
-import { MapPin, Minus, Plus, Star, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
+import { MapPin, Minus, Plus, Star, ThumbsDown, ThumbsUp, Trash2, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 
 import { useCart } from "@/components/cart-state";
 import { ErrorText } from "@/components/form";
+import { useSession } from "@/components/session";
 import { Button } from "@/components/ui/button";
 import type { ApiError, Dish, VegType, Vote } from "@/lib/api";
 import type { Fact } from "@/lib/menu";
-import { containsText, rupees, SPICE, toYou, VEG_TYPES } from "@/lib/words";
+import { containsText, rupees, SPICE, toYou, uncheckedText, VEG_TYPES } from "@/lib/words";
 
 const SHAPES: Record<VegType, { colour: string; shape: React.ReactNode }> = {
   veg: { colour: "text-veg", shape: <circle cx="8" cy="8" r="3.5" /> },
@@ -123,7 +124,25 @@ export function DishFacts({
         {dish.your_vote && <OwnVote vote={dish.your_vote} />}
       </Facts>
       {contains && <p className="text-sm">{contains}</p>}
+      <UncheckedAllergens />
     </>
+  );
+}
+
+/**
+ * An allergy that no menu tracks, such as sesame. It is read here and not passed in, so that no
+ * page with dishes can forget it.
+ */
+function UncheckedAllergens() {
+  const { session } = useSession();
+  const text =
+    session.status === "signed-in" && uncheckedText(session.account.profile.unverified_allergens);
+  if (!text) return null;
+  return (
+    <p className="flex items-start gap-1.5 text-sm font-medium">
+      <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+      <span className="min-w-0 wrap-anywhere">{text}</span>
+    </p>
   );
 }
 

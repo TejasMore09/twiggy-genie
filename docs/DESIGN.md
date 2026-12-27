@@ -525,6 +525,7 @@ A *signal* is any of: dish, cuisine, course ("dessert"), spice, "light", a state
 | P6 | Requested dish is blocked by allergen or diet | **Offer** a safe alternative and say why. Do not add it yet |
 | P7 | Requested dish or cuisine is not available in this city | **Offer** the closest option, or say plainly that there is none |
 | P8 | Otherwise | **Act**, show a preview and state any assumption |
+| P9 | A model wrote that food is not available, and the search finds it | **Offer** the matches instead of that sentence |
 
 - One question per request. If the answer is still vague, Genie acts on its best guess and says what it assumed.
 - "For two" sets quantity 2. "Spicy" means spice level 3 or more.
@@ -540,6 +541,10 @@ A *signal* is any of: dish, cuisine, course ("dessert"), spice, "light", a state
 - A price limit ("under 300", "300 ke andar", "400 tak") is also found twice, and the lower one counts.
 - **The reason is the shortest true one.** If one rule explains every blocked dish, only that rule is named. All Chinese dishes contain soy, so a user who avoids soy does not also hear that some of them contain meat.
 - **The way to an alternative** (P6, P7): the same wish with fewer words ("egg fried rice" becomes "fried rice"), then the cuisine alone, then the dish alone, then something similar from a small table (`domain/similar_dishes.py`: pizza leads to pav bhaji), then anything. If the price, spice or time limit rules out the whole city, Genie says so and shows the cheapest dishes. The user's food rules are never left out.
+- **Spelling** (`domain/menu_search.py`, `domain/dish_names.py`): a table of common spellings ("biriyani", "dosai", "panner"), then words that were written together ("masaledosa"), then the edit distance: one slip, or two in words of at least 8 letters. The search service does this, so MCP has it too. A test compares the list of names with the menu file.
+- **Only a search may say "not available"** (P9, `agent/denial.py`). Word patterns find such a claim in the text of a model. Code then searches for the dish that the user named. The user reads the matches, or our own sentence if there really is none. If the model wrote down a dish that nobody mentioned, the user's own words are searched for.
+- **"Which other restaurants are open?" needs no model** (`agent/places_step.py`). Code counts all open places with food for this user, leaves out the one in the cart and the one just ordered from, and names five: "5 of 17". In other questions about other restaurants, the search result of the model leaves these two out as well.
+- **The question before an order** always names each dish, its quantity and the total.
 - With several ideas on a card, the text does not repeat them. Ideas for "something nice" come from different cuisines.
 - **Genie never says "there is none" after a search that was cut off.** It searches again in each cuisine that `available_cuisines` names, then reads the full menus of restaurants that had more matching dishes than the search showed. If it still cannot be sure, it says "I haven't found it among the closest matches" and asks for a dish or a cuisine. Example: in Delhi 18 restaurants match a search for Jain food, and the spicy dishes were not in the first ten.
 - "Something cheaper" or "less spicy" with a cart is a swap, even if the model calls it a new order. Otherwise the user would pay for both. "Add something cheaper" is an order. "Aur sasta" is "even cheaper", so there "aur" does not mean "and".

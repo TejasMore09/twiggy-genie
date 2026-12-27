@@ -86,7 +86,11 @@ test.describe("ordering", () => {
   test("from the first message to a placed order, only with buttons", async ({ page }) => {
     const { sent } = await openHome(page, ["comparison", "preview", "warning", "placed"]);
     await page.getByRole("button", { name: "Idli sambar for breakfast" }).click();
-    await expect(page.getByRole("region", { name: "Dishes to choose from" })).toBeVisible();
+    const choices = page.getByRole("region", { name: "Dishes to choose from" });
+    await expect(choices).toBeVisible();
+    // Asha is allergic to sesame, which no menu tracks. Every dish says so.
+    const dishes = await choices.getByRole("heading", { level: 3 }).count();
+    await expect(choices.getByText("Not checked for sesame. Ask the restaurant.")).toHaveCount(dishes);
     await page
       .getByRole("list", { name: "Suggestions" })
       .getByRole("button", { name: "Kadai Paneer (Special)" })

@@ -24,7 +24,7 @@ from app.domain.menu_search import words
 from app.identity import acting_as
 from app.mcp_server.server import create_mcp_server
 from app.services.again import Usual
-from app.services.catalog import RestaurantMatch
+from app.services.catalog import RestaurantMatch, SearchResult
 from evals.dataset import DISHES, INTENTS, RESTAURANTS, Row, allowed
 from evals.expected import Outcome, choices, expected
 from tests.test_catalog import user
@@ -325,6 +325,9 @@ class SmallCity:
     """One restaurant with a few dishes that are all too expensive."""
 
     async def find_restaurant(self, name: str) -> RestaurantMatch:
+        raise NotImplementedError
+
+    async def browse(self, **wishes: Any) -> SearchResult:
         raise NotImplementedError
 
     async def find_usual(self, avoid: Iterable[str]) -> Usual | None:
@@ -687,6 +690,9 @@ class EndlessCity:
         self.searches: list[dict[str, Any]] = []
 
     async def find_restaurant(self, name: str) -> RestaurantMatch:
+        raise NotImplementedError
+
+    async def browse(self, **wishes: Any) -> SearchResult:
         raise NotImplementedError
 
     async def find_usual(self, avoid: Iterable[str]) -> Usual | None:

@@ -71,8 +71,7 @@ async def test_the_usual_goes_into_the_cart_and_genie_still_asks(stage: Stage) -
     turn = await visitor.say("My usual")
     assert stage.models.prompts == []
     assert await visitor.items() == {DOSA: 1, SAFE: 2}
-    assert turn.text.startswith("Your usual: 1 x ")
-    assert turn.text.endswith(f" from {NAME}. Shall I place this order?")
+    assert turn.text == f"Your usual, from {NAME}. {visitor.order} Shall I place this order?"
     assert len(await visitor.orders()) == 2
     done = await visitor.say("yes")
     # Whether it needs a second yes depends on the total, and this one is below the limit.
@@ -119,7 +118,7 @@ async def test_the_same_again_is_the_last_order(stage: Stage) -> None:
     visitor = await regular(stage, **{DOSA: 1})
     await delivered(stage.database, visitor.id, **{ELSEWHERE: 2})
     turn = await visitor.say("wahi phir se")
-    assert turn.text.startswith("Pichli baar jaisa: ") and " se 2 x " in turn.text
+    assert turn.text.startswith("Pichli baar jaisa, ") and " 2 x " in turn.text
     assert await visitor.items() == {ELSEWHERE: 2}
     assert stage.models.prompts == []
 

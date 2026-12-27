@@ -147,10 +147,13 @@ _SENTENCES = [
         "The menu data does not track {}, so no dish can be confirmed free of it.",
         "Menu mein {0} ki jaankari nahi hai, isliye kisi bhi dish ko isse free nahi kaha ja sakta.",
     ),
-    ("That's {}, above the {} you mentioned.", "Total {0} hai, jo aapke bataye {1} se zyada hai."),
     (
-        "With what was already in your cart, the total is {}.",
-        "Cart mein pehle se jo tha, uske saath total {0} hai.",
+        "That's {} for {}, above the {} you mentioned.",
+        "Yeh {0} hai, total {1}, jo aapke bataye {2} se zyada hai.",
+    ),
+    (
+        "This is on top of what was already in your cart.",
+        "Yeh cart mein pehle se rakhi dishes ke saath hai.",
     ),
     ("Total {} is above the limit of {}.", "Total {0} hai, jo {1} ki limit se zyada hai."),
     ("You have not ordered anything yet.", "Aapne abhi tak kuch order nahi kiya hai."),
@@ -170,8 +173,8 @@ _SENTENCES = [
     ("It can't be cancelled any more.", "Ab ise cancel nahi kiya ja sakta."),
     ("You're welcome!", "Aapka swagat hai!"),
     # The usual, and offers.
-    ("Your usual: {} from {}.", "Aapka usual: {1} se {0}."),
-    ("The same as last time: {} from {}.", "Pichli baar jaisa: {1} se {0}."),
+    ("Your usual, from {}.", "Aapka usual, {0} se."),
+    ("The same as last time, from {}.", "Pichli baar jaisa, {0} se."),
     (
         "I don't see a usual that you can have right now.",
         "Abhi aapka koi usual nahi hai jo mil sake.",
@@ -205,6 +208,24 @@ _SENTENCES = [
     ("These places have an offer: {}.", "In restaurants par offer hai: {0}."),
     ("Which one would you like?", "Aapko kaunsa chahiye?"),
     # What there is, and what there is not.
+    ("There is {} in {} right now.", "{1} mein abhi {0} available hai."),
+    ("There is {} at {} right now.", "{1} mein abhi {0} available hai."),
+    (
+        "{} of {} open {} in {} with food for you: {}.",
+        "{3} mein aapke liye khule {1} {2} mein se {0}: {4}.",
+    ),
+    (
+        "{} of {} other open {} in {} with food for you: {}.",
+        "{3} mein aapke liye khule {1} doosre {2} mein se {0}: {4}.",
+    ),
+    (
+        "No open {} in {} has food for you right now.",
+        "{1} mein abhi kisi khule {0} mein aapke liye khana nahi hai.",
+    ),
+    (
+        "No other open {} in {} has food for you right now.",
+        "{1} mein abhi kisi doosre khule {0} mein aapke liye khana nahi hai.",
+    ),
     (
         "Your address is in {}, so I only looked there.",
         "Aapka address {0} mein hai, isliye maine sirf wahin dekha.",

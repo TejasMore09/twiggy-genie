@@ -18,7 +18,7 @@ from app.domain.profile_words import parse_allergens
 from app.domain.similar_dishes import similar_to
 from app.domain.taste import Vote, vote_rank
 from app.services.again import Usual
-from app.services.catalog import RestaurantMatch
+from app.services.catalog import RestaurantMatch, SearchResult
 
 SPICY = 3
 MILD = 2
@@ -36,6 +36,8 @@ class ShopTools(Protocol):
     async def call(self, tool: str, **arguments: Any) -> dict[str, Any]: ...
 
     async def find_restaurant(self, name: str) -> RestaurantMatch: ...
+
+    async def browse(self, **wishes: Any) -> SearchResult: ...
 
     async def find_usual(self, avoid: Iterable[str]) -> Usual | None: ...
 

@@ -1,5 +1,6 @@
 """The eight tools as an assistant sees them: schemas, hints, arguments, errors and results."""
 
+import ast
 import json
 import os
 from collections.abc import AsyncIterator
@@ -60,6 +61,8 @@ def error(result: Any) -> dict[str, str]:
     assert content.type == "text"
     fields: dict[str, str] = json.loads(content.text)
     assert set(fields) == {"code", "message", "hint"}
+    # An assistant always hears what to do next.
+    assert all(fields.values()), fields
     return fields
 
 
@@ -132,6 +135,42 @@ async def test_business_errors(
     assistant: Client, tool: str, arguments: dict[str, Any], code: str
 ) -> None:
     assert error(await assistant.call_tool(tool, arguments))["code"] == code
+
+
+async def test_an_unknown_tool_is_an_error_with_a_hint(assistant: Client) -> None:
+    fields = error(await assistant.call_tool("order_food", {}))
+    assert fields["code"] == "INVALID_ARGUMENT" and "order_food" in fields["message"]
+
+
+async def test_a_fault_of_ours_says_nothing_about_it_and_is_logged(
+    assistant: Client, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    async def broken(*_: Any, **__: Any) -> None:
+        raise RuntimeError("the secret inside")
+
+    monkeypatch.setattr(cart, "view_cart", broken)
+    fields = error(await assistant.call_tool("view_cart", {}))
+    assert (fields["code"], "secret" in str(fields)) == ("INTERNAL", False)
+    assert "the secret inside" in caplog.text
+
+
+@pytest.mark.parametrize("name", ["cart", "catalog", "checkout", "orders"])
+def test_every_error_behind_the_tools_has_a_hint(name: str) -> None:
+    """Also those that are too rare to be provoked here. A rating is not a tool."""
+    path = Path(__file__).parents[1] / "app" / "services" / f"{name}.py"
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    without = [
+        ast.unparse(node)
+        for function in ast.walk(tree)
+        if isinstance(function, ast.AsyncFunctionDef | ast.FunctionDef)
+        and function.name != "rate_order"
+        for node in ast.walk(function)
+        if isinstance(node, ast.Call)
+        and ast.unparse(node.func).endswith("Error")
+        and ast.unparse(node.func) not in ("ValueError", "RuntimeError")
+        and len(node.args) + len(node.keywords) < 2
+    ]
+    assert without == []
 
 
 async def test_every_argument_reaches_the_service(assistant: Client) -> None:

@@ -240,6 +240,8 @@ class Situation:
     may_replace_cart: bool = False
     # For a swap: "less spicy" than the dish that goes, as the lowest and the highest level.
     spice_range: tuple[int, int] = (0, 5)
+    # The new message as it was typed.
+    message: str = ""
 
 
 PROMPT = """\

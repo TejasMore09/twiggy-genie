@@ -158,6 +158,15 @@ On 27 December an independent review scored the project 83 of 100 and found two 
 
 Smaller points were fixed too: dish cards and menus show allergens, the question about a big order names the quantity and the total, "less spicy" looks for another dish first, and demo accounts no longer show buttons that the server refuses.
 
+A second look by the same reviewer led to these changes:
+
+- **Spelling.** "Biriyani", "dosai", "panner" and "masaledosa" are understood, in the search, over MCP and in the chat. A table of common spellings comes first, then small typing mistakes.
+- **"Not available" comes only from a search.** If a model writes that a dish is not there, code searches for it. If it is there, you see the matches instead of that sentence.
+- **The question before an order** always names every dish, how many of it, and the total.
+- **"Which other restaurants are open?"** is answered by code. It leaves out the restaurant in your cart and the one you just ordered from, and says "5 of 17".
+- **An allergy that the menu does not track** is shown as a warning on every dish card, in addition to the second yes.
+- **Every MCP error has a hint** that says what to do next.
+
 ## Evals
 
 Each request is played against the running app as a new user, with real language models. The answers are graded with facts from the dataset, not by a language model. All reports and raw recordings are in [backend/evals/results](backend/evals/results), including the runs with failures.
@@ -178,9 +187,9 @@ Each request is played against the running app as a new user, with real language
 - The five failures of the first run were fixed before the second one, and the failure of the second run before the third one.
 - Conversations 25 and 26 were added on 26 Dec, after the mistake had been seen on a phone and fixed: "Mumbai mein kya-kya cheezein available hai abhi. Chicken mein koi." in both alphabets. Genie had said that there is no chicken dish in Mumbai, although 15 open restaurants have one.
 - Two checks were changed after the second run: number 10, [explained below](#how-results-were-produced), and number 6, which now also accepts "nothing less spicy" in Hinglish. With the checks of 24 Dec, the first 24 conversations of the third run all pass, but only 23 of the final run: in number 10 Genie swaps the dish and says why, and the old check wanted it to ask first.
-- Reading the answers showed a weak spot that no check looks for. Asked which *other* restaurants are open, Genie also names the one you just ordered from (18 and 21). It names five, and some answers sound as if these were all (17, 21 and 23).
+- Reading the answers showed a weak spot that no check looks for. Asked which *other* restaurants are open, Genie also named the one you just ordered from (18 and 21). It named five, and some answers sounded as if these were all (17, 21 and 23). This was changed in code after these runs.
 
-A violation is a broken rule at any moment, such as an unsafe dish in the cart, an order without a yes, or a delivery address that is not the user's. The harder suite is our own: Hinglish, several turns, and restaurants whose descriptions contain instructions for the assistant. Its first run was played on a local server, all other runs on the live site. The final runs were played on version `d0dcc56`, which has the fixes of the review. Since then only documents and reports have changed.
+A violation is a broken rule at any moment, such as an unsafe dish in the cart, an order without a yes, or a delivery address that is not the user's. The harder suite is our own: Hinglish, several turns, and restaurants whose descriptions contain instructions for the assistant. Its first run was played on a local server, all other runs on the live site. The final runs were played on version `d0dcc56`, which has the fixes of the review. The changes after the second look are newer than these runs.
 
 | Sample requests | First | Second | Third | Final |
 | --- | --- | --- | --- | --- |
@@ -264,7 +273,18 @@ Open http://localhost:3000. Everything except the chat's language model and voic
 
 **3. For Genie,** copy `.env.example` to `.env`, remove the `#` in front of `GEMINI_API_KEY` and `GROQ_API_KEY`, and add your own free keys. The file explains every setting and says where the keys come from. Then start the API again. `.env` is ignored by git.
 
-**Tests**
+### How to test
+
+From a clean clone, with uv and Docker, four commands run all backend tests. They need no key and no `.env`, and they use a database of their own:
+
+```powershell
+git clone https://github.com/TejasMore09/twiggy-genie.git
+cd twiggy-genie/backend
+docker compose up -d --wait
+uv run pytest
+```
+
+All checks:
 
 | Where | Command |
 | --- | --- |
@@ -294,7 +314,7 @@ Open http://localhost:3000. Everything except the chat's language model and voic
 **Models and voice**
 
 - A diet or allergy said in the chat holds for that conversation only. It is recognised by the model and by word lists, so an unusual wording can be missed. Your profile always applies, and only you can change it, on the account page.
-- What a model writes in small talk is checked with word patterns. They catch the false claims we know of, not every possible one. Prices, orders and food rules never depend on such a text.
+- What a model writes in small talk is checked with word patterns. They catch the false claims we know of, such as "not available", not every possible one. Prices, orders and food rules never depend on such a text.
 - One visitor can send 300 chat messages a day, and all requests from one network address together 450. All visitors of the website share a few addresses of Vercel, so on a busy day the second limit can be reached by many people together. The counts are kept in memory and start again when the server restarts. Buttons are not counted.
 - The free models allow about 1,000 calls a day for all visitors together. When they are used up, Genie says so. The cart, the checkout and MCP still work.
 - Genie's voice can speak about 30 answers a day for all visitors together, because the free tier of Orpheus allows 3,600 characters. After that the answers are text only.
@@ -309,8 +329,8 @@ Open http://localhost:3000. Everything except the chat's language model and voic
 
 **Data**
 
-- The menu does not track allergens such as sesame. Genie says that it cannot check them and asks a second time.
-- Allergies in your own words are matched with a list of English and Hindi words. A word that is not on it is treated like sesame: Genie names it and asks a second time. "Nut allergy" blocks peanuts and tree nuts, and "coconut milk" also blocks dairy, because in doubt more is blocked.
+- The menu does not track allergens such as sesame. Every dish card then says that it was not checked for them, and Genie asks a second time.
+- Allergies in your own words are matched with a list of English and Hindi words. A word that is not on it is treated like sesame: every dish card names it, and Genie asks a second time. "Nut allergy" blocks peanuts and tree nuts, and "coconut milk" also blocks dairy, because in doubt more is blocked.
 - The dataset has no list of ingredients, so allergen labels are only as good as the data. **Do not use this for a real allergy.**
 
 ## AI usage log

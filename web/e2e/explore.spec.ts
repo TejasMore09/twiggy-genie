@@ -235,6 +235,24 @@ test.describe("menu", () => {
   const path = `/explore/${MENU.restaurant.id}`;
   const [idli, , dosa] = MENU.dishes;
 
+  test("an allergy that no menu tracks is on every dish", async ({ page }) => {
+    await open(page, path);
+    const cards = page.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 3 }) });
+    await expect(cards.first()).toBeVisible();
+    const count = await cards.count();
+    expect(count).toBeGreaterThan(1);
+    await expect(cards.filter({ hasText: "Not checked for sesame. Ask the restaurant." })).toHaveCount(
+      count,
+    );
+  });
+
+  test("without such an allergy there is no warning", async ({ page }) => {
+    const profile = { ...ACCOUNT.profile, unverified_allergens: [] };
+    await open(page, path, { "GET /api/me": { body: { ...ACCOUNT, profile } } });
+    await expect(page.getByRole("heading", { level: 3 }).first()).toBeVisible();
+    await expect(page.getByText("Not checked for")).toHaveCount(0);
+  });
+
   test("a dish is added, counted and removed, and the cart shows it", async ({ page }) => {
     const { calls } = await open(page, path, {
       "POST /api/cart/items": (request) => ({

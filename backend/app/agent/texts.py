@@ -23,9 +23,8 @@ CANNOT_SAVE = (
     "page."
 )
 NOTHING_CHANGED = "Nothing was changed. Name a dish or a cuisine, and I'll find it for you."
-LOST_FOR_WORDS = (
-    "Sorry, I have no good answer to that. Name a dish or a cuisine, and I'll find it for you."
-)
+FIND_IT = "Name a dish or a cuisine, and I'll find it for you."
+LOST_FOR_WORDS = f"Sorry, I have no good answer to that. {FIND_IT}"
 CART_FITS = "What is in your cart fits that."
 NOT_ORDERED = "Okay, I won't order it. Your cart is still here if you change your mind."
 WHAT_INSTEAD = "Okay. What would you like instead?"
@@ -33,16 +32,16 @@ SAY_YES = 'To place the order, reply "yes" or press Confirm.'
 ALREADY_PLACED = "That order is already placed, so nothing was ordered twice."
 NOTHING_ORDERED = 'Nothing in your cart is ordered yet. Say "checkout" to see the order.'
 SPICE = ("not spicy", "mild", "medium", "spicy", "very spicy", "extremely spicy")
-# The card next to it has the dishes, the total, the time, the address and the warnings.
+# After the dishes and the total. The card has the time, the address and the warnings.
 SHALL_I = "Shall I place this order?"
 HOW_LONG = "It takes about {} min from the moment you order."
-ABOVE_LIMIT = "That's {}, above the {} you mentioned."
-WITH_EARLIER = "With what was already in your cart, the total is {}."
+WITH_EARLIER = "This is on top of what was already in your cart."
 PLACED = "Your order is placed. You can cancel it until the kitchen starts."
 NOT_YET = "Nothing is ordered yet."
 STILL_WANT = "Do you still want to order?"
 ASK_AGAIN = f"{NOT_YET} {STILL_WANT}"
 THAT_IS = "That's {} for {}."
+THAT_IS_ABOVE = "That's {} for {}, above the {} you mentioned."
 ONLY_HERE = "Your address is in {}, so I only looked there."
 WELCOME = "You're welcome!"
 VEG_TYPE = {"veg": "vegetarian", "egg": "made with egg", "nonveg": "not vegetarian"}
@@ -78,9 +77,10 @@ def rupees(amount: int) -> str:
     return f"₹{amount:,}"
 
 
-def again(wish: Again, lines: Iterable[Mapping[str, Any]], place: str) -> str:
+def again(wish: Again, place: str) -> str:
+    """The dishes come right after it, with the total."""
     what = "Your usual" if wish is Again.USUAL else "The same as last time"
-    return f"{what}: {dishes(lines)} from {place}."
+    return f"{what}, from {place}."
 
 
 def new_cart_for(wish: Again, place: str) -> str:
@@ -88,8 +88,10 @@ def new_cart_for(wish: Again, place: str) -> str:
     return f"{OTHER_CART} Shall I start a new cart with {what} from {place}?"
 
 
-def how_much(lines: Iterable[Mapping[str, Any]], total: int) -> str:
-    """For an order that needs a second yes, so that nobody approves twenty dishes by mistake."""
+def how_much(lines: Iterable[Mapping[str, Any]], total: int, limit: int | None = None) -> str:
+    """What a yes would order. With the limit that the user named earlier, if this passes it."""
+    if limit is not None:
+        return THAT_IS_ABOVE.format(dishes(lines), rupees(total), rupees(limit))
     return THAT_IS.format(dishes(lines), rupees(total))
 
 
@@ -136,6 +138,18 @@ def places_with_offers(places: Sequence[Mapping[str, Any]]) -> str:
         for place in places
     ]
     return f"These places have an offer: {listed(names)}. Which one would you like?"
+
+
+def open_places(
+    places: Sequence[tuple[str, str]], total: int, city: str, cuisine: str, *, is_other: bool
+) -> str:
+    """How many there are, so that five names never sound like all of them."""
+    kind, other = f"{cuisine} restaurant".strip(), "other " if is_other else ""
+    if not places:
+        return f"No {other}open {kind} in {city} has food for you right now."
+    names = listed([f"{name} ({served})" for name, served in places])
+    counted = f"{len(places)} of {total} {other}open {kind}s in {city} with food for you"
+    return f"{counted}: {names}. {FIND_IT}"
 
 
 def spice_change(old: int, new: int) -> str:

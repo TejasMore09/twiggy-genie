@@ -464,7 +464,9 @@ async def test_genie_uses_an_offer_only_when_told(stage: Stage) -> None:
     # No model is asked, neither for the offer nor for the order.
     used = await visitor.say(chip["message"])
     assert stage.models.prompts == []
-    assert used.text == "I used ₹75 off, so you save ₹75. Shall I place this order?"
+    assert (
+        used.text == f"I used ₹75 off, so you save ₹75. {visitor.order} Shall I place this order?"
+    )
     assert used.previews[0].total == 469
     assert visitor.data("cart.updated")[-1]["cart"]["total"] == 469
     assert "Use ₹75 off" not in json.dumps(visitor.data("suggestions"), ensure_ascii=False)
@@ -478,7 +480,7 @@ async def test_genie_takes_an_offer_off(stage: Stage) -> None:
     await visitor.say("use the offer")
     ids = [visitor.confirmation_id]
     off = await visitor.say("remove the offer")
-    assert off.text == "I took the offer off. Shall I place this order?"
+    assert off.text == f"I took the offer off. {visitor.order} Shall I place this order?"
     assert off.previews[0].total == 544
     # The preview with the discount is gone, so its button orders nothing.
     late = await visitor.press(ids[0])

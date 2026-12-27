@@ -70,7 +70,7 @@ async def shop(state: Turn, runtime: Run) -> Turn:
     earlier = ""
     # Not if the preview will say that this passes a limit from an earlier message.
     if before and limit and total > limit and not (said and before <= said < total):
-        earlier = texts.WITH_EARLIER.format(texts.rupees(total))
+        earlier = texts.WITH_EARLIER
     await cards.show_options(runtime.context.emit, choices, has_pick=True)
     return {
         "next": "preview",

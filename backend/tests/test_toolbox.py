@@ -11,7 +11,7 @@ from app.agent.llm.wire import ToolCall
 from app.agent.lookup import Option
 from app.agent.toolbox import ADD, MAX_TOOL_CALLS, MENU, SEARCH, Toolbox
 from app.services.again import Usual
-from app.services.catalog import RestaurantMatch
+from app.services.catalog import RestaurantMatch, SearchResult
 from tests.test_policy import DISH
 
 pytestmark = pytest.mark.anyio
@@ -29,6 +29,9 @@ class RecordingShop:
         self.dishes = dishes
 
     async def find_restaurant(self, name: str) -> RestaurantMatch:
+        raise NotImplementedError
+
+    async def browse(self, **wishes: Any) -> SearchResult:
         raise NotImplementedError
 
     async def find_usual(self, avoid: Iterable[str]) -> Usual | None:

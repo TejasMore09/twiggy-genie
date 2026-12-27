@@ -106,7 +106,7 @@ async def order_again(state: Turn, runtime: Run) -> Turn:
     return {
         "next": "preview",
         "cart": cart,
-        "note": texts.sentences(texts.again(wish, added, place), missing),
+        "note": texts.sentences(texts.again(wish, place), missing),
         "memory": memory,
     }
 

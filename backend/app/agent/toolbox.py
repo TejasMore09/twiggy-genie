@@ -6,7 +6,7 @@ has checked against those limits can go into the cart.
 """
 
 import json
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import asdict
 from typing import Any
 
@@ -72,6 +72,7 @@ class Toolbox:
         situation: Situation,
         options: Sequence[Option] = (),
         replace_cart: bool = False,
+        skipped: Collection[str] = (),
     ) -> None:
         self._shop = shop
         self._intent = intent
@@ -84,6 +85,8 @@ class Toolbox:
         if replace_cart:
             self._before = {}
         self._replace_cart = replace_cart
+        # Restaurants the user already knows, for a question about other ones.
+        self._skipped = skipped
         self._calls = 0
         self._spent = 0
         self.added: list[Option] = []
@@ -135,11 +138,14 @@ class Toolbox:
             # user that everything is closed. So it gets the list without its own words.
             nothing = f"Nothing matches {' '.join(own_words)!r}. These are other open places. "
             result = await self._shop.call("search_restaurants", **wishes | wanted)
-        places = []
+        places, known = [], [r for r in result["restaurants"] if r["id"] in self._skipped]
         for restaurant in result["restaurants"]:
+            if restaurant in known:
+                continue
             if dishes := self._usable(restaurant["matching_dishes"], restaurant):
                 places.append(_place(restaurant) | {"dishes": dishes})
-        note = nothing + _honest_note(result, len(places))
+        total = result["total_restaurants"] - len(known)
+        note = nothing + _honest_note(result, len(places), total)
         return {"places": places} | ({"note": note} if note else {})
 
     async def _menu(self, given: Mapping[str, str]) -> dict[str, Any]:
@@ -221,15 +227,17 @@ def _dish(dish: Mapping[str, Any]) -> dict[str, Any]:
     return {name: dish[name] for name in kept} | {"allergens": dish["allergens"]}
 
 
-def _honest_note(result: Mapping[str, Any], shown: int) -> str:
+def _honest_note(result: Mapping[str, Any], shown: int, total: int) -> str:
     """A model must not read a short list as "that is all there is"."""
-    total = result["total_restaurants"]
     if total == 0:
-        return str(result["no_match_reason"])
+        return str(result["no_match_reason"] or "There are no other places.")
     if shown == total:
         return ""
     cuisines = ", ".join(result["available_cuisines"] or [])
-    note = f"Only {shown} of {total} matching places are shown. Do not say that there is no more."
+    note = (
+        f"Only {shown} of {total} matching places are shown. Say so if you list them, and do not "
+        "say that there is no more."
+    )
     return f"{note} To see others, search with a cuisine: {cuisines}" if cuisines else note
 
 

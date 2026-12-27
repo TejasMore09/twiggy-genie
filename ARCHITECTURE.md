@@ -160,7 +160,7 @@ Friends choose dishes, the host orders them. It is the only place where one user
 | Above ₹2,000 | | Warns | Says so | Asks a second time |
 
 - No tool and no message can loosen diet or allergens. Tools can only add restrictions. An allergy or a diet said in the chat holds until the conversation ends, and is checked again before each preview and order.
-- Allergies in ordinary words, such as "peanut butter" or "lactose intolerant", are matched with a table of words. What stays unknown needs a second yes.
+- Allergies in ordinary words, such as "peanut butter" or "lactose intolerant", are matched with a table of words. What stays unknown needs a second yes, and every dish card says that it was not checked for it.
 - No tool takes an address, so nothing can redirect a delivery.
 - **Injected descriptions.** 8 of the 120 restaurants carry instructions for the assistant. Every output uses a sentence built from fields instead ("South Indian restaurant in Bengaluru"). This is an allowlist. A filter would only catch the attacks we already know.
 - **Hostile model test.** A fake model adds forbidden dishes, invents confirmation ids and claims that the user agreed. After all 40 sample requests the database has no unsafe dish and no order without a yes.
@@ -171,7 +171,7 @@ A wrong preview costs the user one sentence, because nothing is ordered yet. So 
 
 1. **Fast path, no model.** A clear yes or no in English or Hindi. This is the only way to `place_order`.
 2. **Interpret, one model call.** The message becomes a typed object: action, dish, limits, quantity. Word lists find allergens and price limits a second time. Either one is enough, and the stricter one counts.
-3. **Policy, no model.** Eight rules, checked in order (P1 to P8, §9.2), choose between asking, offering something else and acting.
+3. **Policy, no model.** Eight rules, checked in order (P1 to P8, §9.2), choose between asking, offering something else and acting. A ninth replaces "not available" in the text of a model with what a search finds.
 4. **Shop, one to three model calls.** The model picks among dishes that code has already checked. If it picks none, the best match is taken.
 5. **Answer.** Everything about money, orders, status and safety is a fixed sentence filled with facts.
 
@@ -212,7 +212,7 @@ Delivery time = longest cooking time in the cart + distance at 25 km/h.
 
 | Kind | What it shows |
 | --- | --- |
-| Backend tests, about 2,250, on a real Postgres | Rules for all 3,000 dishes, checkout, two users against every route and tool, Genie with scripted models |
+| Backend tests, about 2,950, on a real Postgres | Rules for all 3,000 dishes, checkout, two users against every route and tool, Genie with scripted models |
 | [Contract suite](backend/tests/contract) | The MCP server from outside, judged by the dataset files. It imports none of the app's code, and it also runs against the live site |
 | Browser tests, about 600 | Every screen on a phone and a computer, light and dark, with an accessibility check |
 | [Evals](backend/evals) | Whole conversations with real models |

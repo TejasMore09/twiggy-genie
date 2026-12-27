@@ -71,7 +71,7 @@ export function Landing() {
   );
 }
 
-/** A real answer from the first eval run, shortened. */
+/** A request from the evals, with the answer that Genie gives to it, shortened. */
 function ExampleChat() {
   return (
     <figure className="flex flex-col gap-3 rounded-xl border bg-card p-4 sm:p-6">
@@ -82,7 +82,10 @@ function ExampleChat() {
       <div className="flex items-end gap-2">
         <GenieAvatar />
         <div className="flex min-w-0 flex-col gap-3 rounded-lg rounded-bl-sm bg-muted px-4 py-3">
-          <p>I picked this from Sweet Corner 85. Shall I place this order?</p>
+          <p>
+            I picked this from Sweet Corner 85. That’s 1 x Mysore Masala Dosa (Regular) for ₹272.
+            Shall I place this order?
+          </p>
           <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 border-t border-foreground/15 pt-3">
             <dt>1 x Mysore Masala Dosa (Regular)</dt>
             <dd className="text-right">₹272</dd>

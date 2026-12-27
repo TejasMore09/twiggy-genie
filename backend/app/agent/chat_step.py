@@ -1,10 +1,12 @@
 """The node that answers questions. The model may look things up, and nothing else."""
 
 from app.agent import texts
+from app.agent.denial import denied_food, what_the_menus_say
 from app.agent.llm.client import LlmUnavailableError
 from app.agent.llm.wire import Message, Tool, tool_result
 from app.agent.model_text import TextCheck, describes_an_order
 from app.agent.order_steps import order_facts
+from app.agent.places_step import asks_for_other_places, places_to_skip
 from app.agent.toolbox import CART, LAST_ORDER, MENU, SEARCH, Toolbox
 from app.agent.turn import MAX_MODEL_CALLS, Run, Turn
 from app.domain.vocabulary import ReplyLanguage
@@ -36,8 +38,29 @@ ANSWER_IN = {
 
 
 async def chat(state: Turn, runtime: Run) -> Turn:
+    answer: Turn = {"next": "respond"}
+    answer.update(await _talk(state, runtime))
+    return answer
+
+
+async def _checked(text: str, state: Turn, runtime: Run) -> Turn:
+    """What the model wrote, unless it says that food is not available. Only a search may."""
+    if (denied := denied_food(text)) is None:
+        return {"text": text}
+    checked = await what_the_menus_say(
+        runtime.context.shop, denied, state["intent"], state["situation"]
+    )
+    if checked is None:
+        return {"text": text}
+    decision, wish = checked
+    return {"next": decision.kind.value, "decision": decision, "intent": wish}
+
+
+async def _talk(state: Turn, runtime: Run) -> Turn:
     situation = state["situation"]
-    toolbox = Toolbox(runtime.context.shop, state["intent"], situation)
+    is_other = asks_for_other_places(state["message"])
+    skipped = await places_to_skip(state, runtime) if is_other else ()
+    toolbox = Toolbox(runtime.context.shop, state["intent"], situation, skipped=skipped)
     talk = "\n".join(f"{who}: {text}" for who, text in situation.history)
     cart = ", ".join(f"{line.quantity} x {line.name}" for line in situation.cart)
     facts = (
@@ -71,7 +94,7 @@ async def chat(state: Turn, runtime: Run) -> Turn:
         if not reply.tool_calls:
             if describes_an_order(reply.text):
                 return await _instead(texts.NOTHING_ORDERED, state, runtime)
-            return {"text": reply.text.strip()}
+            return await _checked(reply.text.strip(), state, runtime)
         messages.append(reply.message())
         for call in reply.tool_calls:
             messages.append(tool_result(call, await toolbox.run(call, tools)))

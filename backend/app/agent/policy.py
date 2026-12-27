@@ -20,7 +20,7 @@ from app.agent.lookup import (
     suited,
     varied,
 )
-from app.domain.menu_search import base_name, correct_spelling, words
+from app.domain.menu_search import base_name, correct_spelling, dish_in, in_our_spelling, words
 
 
 class Kind(StrEnum):
@@ -40,6 +40,8 @@ class Rule(StrEnum):
     NOT_SAFE = "P6"
     NOT_AVAILABLE = "P7"
     ACT = "P8"
+    # Not in the table: a model said "not available", and the search found it.
+    IS_AVAILABLE = "P9"
 
 
 @dataclass(frozen=True)
@@ -68,12 +70,24 @@ async def consider(shop: ShopTools, intent: TurnIntent, situation: Situation) ->
             update={"action": Action.ORDER, "dish": intent.dish or intent.target}
         )
     findings = await look_up(shop, intent, situation)
+    if findings.problem is Problem.MISSING and (named := _misread(intent, situation.message)):
+        meant = intent.model_copy(update={"dish": named, "cuisine": None})
+        found = await look_up(shop, meant, situation)
+        if found.options or found.problem is not Problem.MISSING:
+            intent, findings = meant, found
     assumption = ""
     if findings.problem is Problem.UNKNOWN_RESTAURANT and situation.already_asked:
         assumption = f"There is no {intent.restaurant} in {situation.city}, so I looked elsewhere."
         intent = intent.model_copy(update={"restaurant": None})
         findings = await look_up(shop, intent, situation)
     return decide_order(intent, situation, findings, assumption)
+
+
+def _misread(intent: TurnIntent, message: str) -> str | None:
+    """The dish that the user named, if the model wrote down one that nobody mentioned."""
+    named, said = dish_in(message), correct_spelling(words(message))
+    is_invented = bool(intent.dish) and not correct_spelling(words(intent.dish or "")) <= said
+    return named if is_invented else None
 
 
 def decide_edit(intent: TurnIntent, situation: Situation) -> Decision:
@@ -208,7 +222,7 @@ def _wish(intent: TurnIntent) -> str:
     cuisine = intent.cuisine or ""
     if words(cuisine) and words(cuisine) <= ADJECTIVES:
         cuisine = f"{cuisine.title()} food"
-    return intent.dish or cuisine
+    return in_our_spelling(intent.dish or cuisine)
 
 
 ADJECTIVES = words("chinese indian north south healthy italian thai mexican punjabi")

@@ -111,6 +111,8 @@ What I take from it: tests that share an assumption with the code cannot find th
 
 After the fixes both suites ran once more on the live site: [40 of 40](../backend/evals/results/2026-12-27-120944-d0dcc56.md) and [26 of 26](../backend/evals/results/2026-12-27-121600-d0dcc56-extra.md), without a violation. They were just as perfect before, so the proof for the fixes is in their own tests.
 
+**A second look** by the same reviewer gave 89 of 100. "Biriyani" found nothing. For a masala dosa in Bengaluru the model wrote down "masaledosa", and Genie said that there was none. Both had the same cause: the search took every spelling literally, and nothing checked the claim of the model. Now code corrects the spelling, and only a search can say that a dish is not there. The other points are in the [README](../README.md#a-review-on-the-last-day). Of 32 planted mistakes the tests first missed 3: one about names that a city does not have, one about an allergy said in the chat, and one about a dish the user had turned down. Each now has a test.
+
 ## One failure, from start to end
 
 **Request 30: "jain food, gluten free", in Chennai.** It passed in the first run and failed in the second.

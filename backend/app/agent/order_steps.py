@@ -78,13 +78,14 @@ async def preview(state: Turn, runtime: Run) -> Turn:
         await runtime.context.emit("cart.updated", {"cart": view["cart"]})
     await runtime.context.emit("preview", {"preview": view | {"stage": 1}})
     unknown = texts.cannot_track_what(parse_allergens(avoid)[1])
-    above = _above_the_limit(state, view["total"])
-    is_big = view["needs_second_confirmation"]
-    big = texts.how_much(view["cart"]["items"], view["total"]) if is_big else ""
+    # Always, so that nobody has to look at the card to know what a yes would order.
+    order = texts.how_much(
+        view["cart"]["items"], view["total"], _passed_limit(state, view["total"])
+    )
     waiting = Pending(waiting=Waiting.ORDER, confirmation_id=view["confirmation_id"])
     return {
         "text": texts.sentences(
-            note, above, big, unknown, "" if note == texts.SAY_YES else texts.SHALL_I
+            note, order, unknown, "" if note == texts.SAY_YES else texts.SHALL_I
         ),
         # With the offer that was just used, so that it is not suggested again.
         "cart": view["cart"],
@@ -92,12 +93,12 @@ async def preview(state: Turn, runtime: Run) -> Turn:
     }
 
 
-def _above_the_limit(state: Turn, total: int) -> str:
+def _passed_limit(state: Turn, total: int) -> int | None:
     """Said once, by the message that takes the cart over a limit the user named earlier."""
     said = state["memory"].said_limit
     if said is None or not state["total_before"] <= said < total:
-        return ""
-    return texts.ABOVE_LIMIT.format(texts.rupees(total), texts.rupees(said))
+        return None
+    return said
 
 
 async def confirm(state: Turn, runtime: Run) -> Turn:

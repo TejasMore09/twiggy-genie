@@ -27,7 +27,7 @@ _DEVANAGARI = """
 एक ek  तीन teen  चार char  पांच paanch  छह chhe  छः chhe  सात saat  आठ aath  नौ nau  दस das
 सौ sau  हजार hazaar  हज़ार hazaar  ढाई dhai  डेढ़ dedh  प्लेट plate
 दूध doodh  दही dahi  मक्खन makhan  मलाई malai  घी ghee  पनीर paneer  चीज़ cheese  अंडा anda  अंडे ande
-मछली machli  गेहूं gehun  मैदा maida  मूंगफली mungfali  झींगा jhinga  केकड़ा crab  सोया soya
+मछली machli  गेहूं gehun  आटा atta  मैदा maida  मूंगफली mungfali  झींगा jhinga  केकड़ा crab  सोया soya
 बादाम badam  काजू kaju  अखरोट akhrot  पिस्ता pista  तिल til  एलर्जी allergy  एलर्जिक allergic
 ऑर्डर order  आर्डर order  कैंसल cancel  कैंसिल cancel  रद्द radd  कन्फर्म confirm  ओके ok  यस yes
 वही wahi  फिर phir  दोबारा dobara  हमेशा hamesha  रोज roz  रोज़ roz  पिछला pichla
