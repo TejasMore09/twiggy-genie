@@ -97,4 +97,4 @@ I also found checkboxes that were solid black in dark mode, dishes with the same
 1. The report said `NO_PREVIEW: nothing was offered, although something fits`.
 2. The model had read the message as a question, not as an order. In the first run the same words were read as an order.
 3. A better prompt would only have made this less likely. So the decision moved into code: a message that does nothing but describe food is an order.
-4. A test covers it. The next eval run will show it with real models.
+4. A test covers it, and the request passed in the [final run](../backend/evals/results/2026-12-27-053445-d8db988.md) with real models.
