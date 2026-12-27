@@ -112,7 +112,9 @@ async def test_eval_token_accepts_common_spellings(client: httpx2.AsyncClient) -
 
 
 async def test_eval_token_accepts_every_sample_profile(client: httpx2.AsyncClient) -> None:
-    for intent in json.loads((DATA_DIR / "intents.json").read_bytes()):
+    for number, intent in enumerate(json.loads((DATA_DIR / "intents.json").read_bytes())):
+        # There are more of them than one address may create at once.
+        client.headers["CF-Connecting-IP"] = f"203.0.113.{number // 20}"
         saved = await eval_user(client, intent["profile"])
         assert saved["allergens"] == sorted(intent["profile"]["allergens"])
 
@@ -134,5 +136,6 @@ async def test_eval_token_is_limited_per_address(client: httpx2.AsyncClient) -> 
             for _ in range(count)
         ]
 
-    assert await codes("203.0.113.1", 61) == [200] * 60 + [429]
+    # Ten a minute, and up to thirty of them at once.
+    assert await codes("203.0.113.1", 31) == [200] * 30 + [429]
     assert await codes("203.0.113.2", 1) == [200]

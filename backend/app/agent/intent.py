@@ -15,7 +15,7 @@ from app.agent.llm.client import LlmTurn
 from app.agent.llm.wire import InvalidReplyError, Reply, Tool
 from app.domain.hindi import one_spelling
 from app.domain.menu_search import words
-from app.domain.profile_words import ALLERGEN_WORDS
+from app.domain.profile_words import ANY_ALLERGEN
 from app.domain.roman import romanize
 from app.domain.vocabulary import City
 from app.services.errors import describe_problems
@@ -29,6 +29,10 @@ VAGUE = words(
 # "Swap it" names no dish.
 POINTING = words("it that this them these those one dish order item")
 NOTHING = {"", "none", "null", "n/a", "any", "no"}
+
+
+# A model can write "_c" for a dish, and Genie would say that there is no _c in Pune.
+_HAS_A_WORD = re.compile(r"[^\W\d_]{2}|[\u0900-\u0963]{2}")
 
 
 class Action(StrEnum):
@@ -134,7 +138,9 @@ class TurnIntent(BaseModel):
     @field_validator("dish", "cuisine", "restaurant", "target", mode="before")
     @classmethod
     def blank_is_none(cls, value: Any) -> Any:
-        if isinstance(value, str) and value.strip().casefold() in NOTHING:
+        if isinstance(value, str) and (
+            value.strip().casefold() in NOTHING or not _HAS_A_WORD.search(value)
+        ):
             return None
         return value
 
@@ -155,6 +161,11 @@ class TurnIntent(BaseModel):
         spelled = [one_spelling(word).strip() for word in value]
         named = [word for word in spelled if ALLERGEN_NAME.fullmatch(word)]
         return named[:MAX_AVOIDED]
+
+    @field_validator("also")
+    @classmethod
+    def only_dishes(cls, value: list[Extra]) -> list[Extra]:
+        return [extra for extra in value if _HAS_A_WORD.search(extra.dish)]
 
     @field_validator("max_total", "max_minutes")
     @classmethod
@@ -221,6 +232,8 @@ class Situation:
     history: Sequence[tuple[Literal["User", "Genie"], str]] = ()
     # Allergens named earlier in this conversation. They apply until it ends.
     avoid: Sequence[str] = ()
+    # The strictest diet stated in this conversation. It applies next to the saved one.
+    diet: DietName | None = None
     # Genie asks one question for each request. After that it makes its best guess.
     already_asked: bool = False
     # The user agreed to give up the cart they had.
@@ -571,6 +584,11 @@ def is_food_wish(intent: TurnIntent, message: str) -> bool:
     return bool(describes and _FOOD.search(message) and not _NOT_A_WISH.search(message))
 
 
+def names_any_food(message: str) -> bool:
+    """ "Something jain", but not "make everything jain"."""
+    return bool(_FOOD.search(one_spelling(message)))
+
+
 def asks_how_long(message: str) -> bool:
     return bool(_HOW_LONG.search(one_spelling(message)))
 
@@ -608,15 +626,7 @@ def count_in_hindi(dish: str | None, message: str) -> int | None:
     return _HINDI_NUMBERS[match[1]] if match else None
 
 
-_ALLERGEN = "|".join(
-    sorted(
-        {re.escape(word) for word in [w for ws in ALLERGEN_WORDS.values() for w in ws]}
-        | {allergen.replace("_", " ") for allergen in ALLERGEN_WORDS},
-        key=len,
-        reverse=True,
-    )
-)
-_LIST = rf"(?:{_ALLERGEN})(?:(?:\s*,\s*|\s+)(?:(?:and|or|nor|aur|ya)\s+)?(?:{_ALLERGEN}))*"
+_LIST = rf"(?:{ANY_ALLERGEN})(?:(?:\s*,\s*|\s+)(?:(?:and|or|nor|aur|ya)\s+)?(?:{ANY_ALLERGEN}))*"
 _AVOIDED = re.compile(
     rf"\b(?:no|not?\s+any|without(?:\s+any)?|avoid(?:ing)?|allergic\s+to|allergy\s+to|skip|"
     rf"free\s+of|free\s+from)\s+({_LIST})\b"
@@ -688,5 +698,5 @@ def allergens_in(message: str) -> list[str]:
     found: list[str] = []
     for match in _AVOIDED.finditer(one_spelling(message)):
         named = next(group for group in match.groups() if group)
-        found += re.findall(rf"\b(?:{_ALLERGEN})\b", named)
+        found += re.findall(rf"\b(?:{ANY_ALLERGEN})\b", named)
     return found

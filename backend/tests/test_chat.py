@@ -23,9 +23,11 @@ from app.agent.cards import Swap, chips, show_options
 from app.agent.lookup import Option
 from app.agent.state import ChatState, Pending, Waiting
 from app.agent.turns import Turns
+from app.api.rate_limit import ChatsPerDay
 from app.config import Settings
 from app.db.engine import Database
 from app.main import create_app
+from app.services.errors import DailyLimitError
 from evals.dataset import DISHES, INTENTS, RESTAURANTS, Row
 from evals.genie import Genie as EvalGenie
 from evals.genie import GenieUnavailableError, read_events
@@ -277,6 +279,7 @@ async def test_dishes_of_one_restaurant_are_a_list() -> None:
         "spice_level": 2,
         "price": 100,
         "rating": 4.5,
+        "allergens": None,
         "eta_minutes": 30,
         "is_pick": False,
     }
@@ -533,6 +536,18 @@ async def test_another_users_conversation_does_not_exist(site: Site) -> None:
             answer = await stranger.refused(session_id=session_id, **body)
             assert answer == (404, "NOT_FOUND")
     assert names(await stranger.send(action="preview"))[-1] == "turn.finished"
+
+
+async def test_at_the_end_of_the_day_only_the_buttons_work(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def is_used_up(*_: Any) -> None:
+        raise DailyLimitError
+
+    person = await site.person()
+    monkeypatch.setattr(ChatsPerDay, "check", is_used_up)
+    assert await person.refused(message="a dosa") == (429, "DAILY_LIMIT")
+    assert names(await person.send(action="preview"))[-1] == "turn.finished"
 
 
 async def test_messages_are_limited_and_buttons_are_not(site: Site) -> None:

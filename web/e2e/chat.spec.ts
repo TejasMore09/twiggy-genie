@@ -508,6 +508,20 @@ test.describe("the conversation", () => {
     await expect(page.getByText("Cheapest, fastest")).toBeVisible();
   });
 
+  test("the dishes that Genie offers say which allergens they have", async ({ page }) => {
+    await openHome(page, ["comparison"]);
+    await write(page, "paneer biryani");
+    const cards = page.getByRole("region", { name: "Dishes to choose from" });
+    await expect(cards.getByText(/^Contains .*dairy/).first()).toBeVisible();
+  });
+
+  test("the end of the day says what still works", async ({ page }) => {
+    const text = "That is all Genie can answer for you today. The menus still work.";
+    await openHome(page, [], { "POST /api/chat": problem(429, "DAILY_LIMIT", text) });
+    await write(page, "paneer biryani");
+    await expect(page.getByRole("list", { name: "Conversation" }).getByText(text)).toBeVisible();
+  });
+
   test("too many messages count down", async ({ page }) => {
     const { handlers, sent } = await openHome(page, [], {
       "POST /api/chat": {

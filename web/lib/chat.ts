@@ -25,6 +25,8 @@ export type OfferedDish = {
   spice_level: number;
   price: number;
   rating: number;
+  /** Missing or null in a chat that was saved before 27 December. */
+  allergens?: string[] | null;
 };
 export type OfferedPlace = {
   id: string;

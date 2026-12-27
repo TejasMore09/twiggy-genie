@@ -28,7 +28,7 @@ export function AccountPage() {
           <Connect />
           <Appearance />
           <SignOut />
-          <DeleteAccount />
+          {!account.is_demo && <DeleteAccount />}
         </>
       )}
     </SignedInOnly>

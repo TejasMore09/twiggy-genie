@@ -200,6 +200,7 @@ An idempotent upsert from `data/*.json` that keeps all ids and validates every r
 
 - `budget` is optional, because most sample intents omit it.
 - It accepts common spellings ("Bangalore", "peanuts", "non-veg", "milk"). "nuts" becomes peanut **and** tree nut.
+- `allergies` is a second name for `allergens`. Any other unknown field returns 422, so nothing is dropped in silence.
 - An unknown city or diet returns 422 with the valid values. An unknown allergen is accepted and handled as in §6.1.
 - The delivery address is the city centre. The same token also works on `/api/chat`, so evals need no secret.
 
@@ -310,6 +311,7 @@ No id, made-up id, expired id, another user's id, reused id, two parallel calls,
 
 - Diet and allergens are independent. A non-vegetarian with an egg allergy may eat chicken, but not Chicken Kathi Roll.
 - `fish` is added as a derived allergen on Fish Fry, because the data has no label for it.
+- **Ordinary words are understood.** `domain/profile_words.py` turns "peanut butter", "nut allergy", "lactose intolerant" or "मूंगफली" into tracked allergens, by whole word, part of a word and small typing mistakes. "Nuts" means peanut and tree nuts. Words that only look like an allergen, such as eggplant or buckwheat, are on a list of their own. Saved text is read again each time it is used, so older profiles are protected without a migration.
 - Any other allergen (for example sesame) cannot be checked. We say so on every result and require the second confirmation. We never claim such a dish is safe.
 
 **There is no override.** No tool or chat message can relax diet or allergens. Tools accept `exclude_allergens`, which can only add restrictions. Changing the profile is a deliberate action on the profile page.
@@ -497,7 +499,7 @@ stateDiagram-v2
 | `edit` | No | Applies quantity, remove or swap through `add_to_cart` |
 | `preview`, `confirm`, `order_ops` | No | Call the tool and render a card |
 | `about` | No | "What is in it?" gets what the menu says: diet mark, spice level, allergens, and that the menu lists no ingredients. No model writes this, because a wrong word about an allergen can hurt someone |
-| `chat` | **1 to 3 calls** | Answers a question with tools that only read: `search_restaurants`, `get_menu`, `view_cart`, `track_order`. An answer that claims an action ("I placed your order") is refused. If it describes an order, it is replaced by the template with the real status |
+| `chat` | **1 to 3 calls** | Answers a question with tools that only read: `search_restaurants`, `get_menu`, `view_cart`, `track_order`. An answer that claims an action ("I placed your order", "I have updated your diet") or is not made of words ("_c") is refused once, and then replaced by a fixed sentence (`agent/model_text.py`). If it describes an order, it is replaced by the template with the real status |
 | `respond` | No | Sends the text. Everything about the cart, money, orders and safety is a template |
 
 - `preview_order` and `place_order` are called **only by graph edges**. They are not in the model's tool list.
@@ -529,6 +531,7 @@ A *signal* is any of: dish, cuisine, course ("dessert"), spice, "light", a state
 - Each decision emits its rule number (`P5`), so evals can check it and the UI trace can show it.
 - The rules need facts from the menu, so the code looks the request up first, through the same tools. The one exception is the check of a restaurant's name for P3: none of the eight tools does it, so Genie asks the catalog service directly, for reading only.
 - An allergen in the message ("no peanuts", "allergic to soy") is found twice: by the model and by a word list. Either one is enough. In doubt it is avoided. It then applies until the conversation ends.
+- **A diet in the message works the same way** (`agent/diet_said.py`). "I'm jain today" and "no onion no garlic please" are kept in the chat state until the conversation ends. The strictest of this and the saved diet counts: nonveg, eggetarian, veg, jain. It is checked when a dish is added, before each preview and before the order. A dish in the cart that does not fit is named, and nothing is previewed until it is swapped or taken out. "Veg biryani" describes a dish and is no such statement.
 - The word list knows Hindi too ("mungfali se allergy", "dahi aur anda nahi", "बिना दूध के"). Prices as well: "teen sau ke andar" is 300. A Hindi number directly before the dish is also read by code: the "do" of "do chicken biryani" is 2, and a model can take it for the English word.
 - **Hindi has one spelling inside the code.** `domain/hindi.py` turns "नहीं", "nahin" and "nhi" into "nahi" before any word list looks at a message. The lists need each word once, and a test fails if one of them uses another spelling. The model still gets the message as it was written.
 - **What is in the cart is not mixed up.** Asked the same Hinglish sentence twice, a model gave two different readings, so code settles these: "do kar do" is "make it two" and no yes; "aur ek vada bhi" does not order the dosa in the cart once more; "sasta wala do" replaces the dish; "dosa badal ke idli kar do" swaps in this direction; "kuch aur dikhao" and "show me something else" replace the dish.
@@ -832,9 +835,10 @@ Only `.env.example` is committed. CI runs `gitleaks` on the full history.
 |---|---|
 | Login, per email | 10 per minute, from any number of addresses |
 | Login and sign-up, per address | 60 per minute |
-| Eval token, per address | 60 per minute |
+| Eval token, per address | 30 per three minutes. A test run that creates all its users at once still works |
 | MCP, per token | 600 per minute. A script that makes one call after another was measured at 350 to 420 on the live site |
 | Chat, per user | 12 messages per minute. Buttons are not limited, because no model takes part |
+| Chat, per visitor and day | 300 messages, by the address that Vercel forwards. Somebody who calls the API directly can make that address up, so there is a second limit of 450 for the real address of the connection. Both are in memory and end with a restart |
 | Chat, whole site | Daily LLM budget, then a clear message |
 
 - The address is Cloudflare's `CF-Connecting-IP`, not `X-Forwarded-For`, which a caller can fill in freely. Users of the web app reach Render through a few Vercel addresses, so limits per address are generous and password guessing is limited per email instead.

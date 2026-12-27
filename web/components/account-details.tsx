@@ -16,7 +16,7 @@ import { ALLERGENS, DIETS, PAYMENT_METHODS, phoneNumber, rupees } from "@/lib/wo
 
 const PAYMENTS = Object.entries(PAYMENT_METHODS) as [PaymentMethod, string][];
 
-export function Details({ email, profile }: Account) {
+export function Details({ email, profile, is_demo }: Account) {
   const { refresh } = useSession();
   const { refresh: refreshCart } = useCart();
   const [isEditing, setIsEditing] = useState(false);
@@ -47,19 +47,33 @@ export function Details({ email, profile }: Account) {
       ) : (
         <>
           <Facts email={email} profile={profile} />
-          <Button
-            variant="outline"
-            className="self-start"
-            onClick={() => {
-              setNews("");
-              setIsEditing(true);
-            }}
-          >
-            Edit your details
-          </Button>
+          {is_demo ? (
+            <DemoNote />
+          ) : (
+            <Button
+              variant="outline"
+              className="self-start"
+              onClick={() => {
+                setNews("");
+                setIsEditing(true);
+              }}
+            >
+              Edit your details
+            </Button>
+          )}
         </>
       )}
     </Card>
+  );
+}
+
+/** Many people share a demo account, and the server refuses these changes. */
+function DemoNote() {
+  return (
+    <p className="text-muted-foreground">
+      This is a shared demo account, so it cannot be changed or deleted. Create your own account to
+      try that.
+    </p>
   );
 }
 

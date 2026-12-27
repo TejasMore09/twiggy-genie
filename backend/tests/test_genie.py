@@ -24,6 +24,7 @@ from app.config import Settings
 from app.db.engine import Database
 from app.db.models import ChatMessage, ChatSession, Profile
 from app.domain.hindi import is_hindi
+from app.domain.menu_search import base_name
 from app.services import checkout, orders
 from app.services.cart import CartChange, change_cart
 from app.services.clock import utc_now
@@ -238,7 +239,11 @@ async def test_over_budget_needs_two_yeses(stage: Stage) -> None:
     first_id = visitor.confirmation_id
     second = await visitor.say("yes")
     assert second.orders == []
-    assert second.text == texts.ASK_AGAIN
+    [line] = visitor.data("preview")[0]["preview"]["cart"]["items"]
+    assert second.text == (
+        f"Nothing is ordered yet. That's 1 x {line['name']} for ₹{line['line_total']:,}. "
+        "Do you still want to order?"
+    )
     [reason] = visitor.data("preview")[0]["preview"]["reasons"]
     assert reason["code"] == "OVER_BUDGET"
     assert visitor.data("preview")[0]["preview"]["stage"] == 2
@@ -248,6 +253,21 @@ async def test_over_budget_needs_two_yeses(stage: Stage) -> None:
     assert (await visitor.press(first_id)).orders == []
     await visitor.say("yes")
     assert len((await visitor.press(visitor.confirmation_id)).orders) == 1
+
+
+async def test_a_big_order_names_the_quantity_and_the_total(stage: Stage) -> None:
+    """In the text and not only on the card, for both questions."""
+    visitor = await stage.visitor()
+    first = await visitor.say("12 masala dosas", **DOSA, quantity=12)
+    preview = visitor.data("preview")[0]["preview"]
+    assert preview["total"] > 2000
+    amount = f"That's 12 x {preview['cart']['items'][0]['name']} for ₹{preview['total']:,}."
+    assert amount in first.text
+    second = await visitor.say("yes")
+    assert (second.orders, amount in second.text) == ([], True)
+    assert len((await visitor.say("yes")).orders) == 1
+    small = await (await stage.visitor()).say("a masala dosa", **DOSA)
+    assert "That's 1 x" not in small.text
 
 
 async def test_no_keeps_the_cart_and_ends_the_preview(stage: Stage) -> None:
@@ -310,6 +330,11 @@ async def test_swap(stage: Stage, database: Database, wish: str, cuisine: str) -
             continue
         [(new_id, quantity)] = turn.previews[0].items.items()
         assert (new_id in {dish["id"] for dish in right}, quantity) == (True, 3)
+        if wish != "cheaper":
+            # Another dish comes first, before "the same, but (Special)".
+            others = [d for d in right if base_name(d["name"]) != base_name(old["name"])]
+            right = others or right
+            assert new_id in {dish["id"] for dish in right}
         closest = min(abs(dish["price"] - old["price"]) for dish in right)
         assert abs(DISHES[new_id]["price"] - old["price"]) == closest
         assert "I swapped" in turn.text
@@ -868,7 +893,9 @@ async def test_the_models_never_see_who_the_user_is(stage: Stage) -> None:
         budget=5,
     )
     stage.models.talk = lambda prompt: (
-        says("Fine.") if "tool_call_id" in prompt else calls(("view_cart", {}), ("get_menu", {}))
+        says("Fine, here it is.")
+        if "tool_call_id" in prompt
+        else calls(("view_cart", {}), ("get_menu", {}))
     )
     # The user sees the address on the cards. No text has it, because a model may read it later.
     said = await visitor.say("a masala dosa", **DOSA)
@@ -880,7 +907,7 @@ async def test_the_models_never_see_who_the_user_is(stage: Stage) -> None:
     assert len(await visitor.orders()) == 1
     await visitor.say("what is in it?", action="chat")
     turn = await visitor.say("what did I order?", action="chat")
-    assert turn.text == "Fine."
+    assert turn.text == "Fine, here it is."
     everything = said.text + "".join(stage.models.prompts)
     assert "Masala Dosa" in everything
     for secret in ("Zebulon", "Secret Lane", "Hidden Park", "98765"):
@@ -904,9 +931,11 @@ async def test_no_model_is_offered_a_tool_that_orders(stage: Stage) -> None:
 async def test_a_model_cannot_call_tools_without_end(stage: Stage) -> None:
     visitor = await stage.visitor()
     many = calls(*[("search_restaurants", {})] * 20)
-    stage.models.talk = lambda prompt: says("Done.") if prompt.count("tool_call_id") > 20 else many
+    stage.models.talk = lambda prompt: (
+        says("That is all of it.") if prompt.count("tool_call_id") > 20 else many
+    )
     turn = await visitor.say("what do you have?", action="chat")
-    assert turn.text == "Done."
+    assert turn.text == "That is all of it."
     searches = [tool for tool in turn.tools if tool["name"] == "search_restaurants"]
     assert len(searches) == MAX_TOOL_CALLS
 
@@ -1276,7 +1305,7 @@ async def test_a_chip_is_there_exactly_if_it_can_do_something(
 async def test_a_short_list_is_marked_for_the_model(stage: Stage) -> None:
     visitor = await stage.visitor()
     stage.models.talk = lambda prompt: (
-        says("Fine.") if "tool_call_id" in prompt else calls(("search_restaurants", {}))
+        says("Fine, here it is.") if "tool_call_id" in prompt else calls(("search_restaurants", {}))
     )
     await visitor.say("what do you have?", action="chat")
     assert "Only 5 of 18 matching places are shown" in stage.models.prompts[-1]

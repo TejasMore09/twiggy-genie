@@ -23,7 +23,7 @@ from app.domain.vocabulary import Allergen, City, Diet
 from app.services import accounts, addresses, profiles, tokens
 from app.services.accounts import Account, LoginInput, Password, SignUpInput
 from app.services.addresses import AddressInput, AddressView
-from app.services.profiles import AccountProfile, FoodRules, LanguageChange, OneLine, ProfileChange
+from app.services.profiles import AccountProfile, EvalRules, LanguageChange, OneLine, ProfileChange
 from app.services.tokens import NewToken, TokenView
 
 router = APIRouter(prefix="/api", dependencies=[PRIVATE])
@@ -187,8 +187,8 @@ class EvalToken(BaseModel):
 
 @router.post("/eval/token", tags=["evals"])
 async def eval_token(
-    rules: FoodRules, request: Request, database: DatabaseDep, limits: LimitsDep
+    rules: EvalRules, request: Request, database: DatabaseDep, limits: LimitsDep
 ) -> EvalToken:
     """Create a fresh user with this profile. The token works on /mcp."""
     limits.eval_per_address.check(client_address(request))
-    return EvalToken(token=await accounts.create_eval_user(database, rules))
+    return EvalToken(token=await accounts.create_eval_user(database, rules.food_rules()))

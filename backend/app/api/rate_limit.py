@@ -7,37 +7,63 @@ from fastapi import Request
 from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from app.services.errors import RateLimitedError
+from app.services.errors import DailyLimitError, RateLimitedError
 from app.services.secrets import hash_token
 
 WINDOW_SECONDS = 60
+DAY_SECONDS = 24 * 60 * 60
 MAX_KEYS = 10_000
 
 
 class RateLimiter:
-    """Allows `limit` calls per key in each one-minute window."""
+    """Allows `limit` calls per key in each window, which is one minute if nothing else is said."""
 
-    def __init__(self, limit: int, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(
+        self,
+        limit: int,
+        clock: Callable[[], float] = time.monotonic,
+        window_seconds: int = WINDOW_SECONDS,
+    ) -> None:
         self._limit = limit
+        self._window = window_seconds
         self._clock = clock
         self._windows: dict[str, tuple[float, int]] = {}
 
     def check(self, key: str) -> None:
         now = self._clock()
         started, count = self._windows.get(key, (now, 0))
-        if now - started >= WINDOW_SECONDS:
+        if now - started >= self._window:
             started, count = now, 0
         if count >= self._limit:
-            raise RateLimitedError(int(started + WINDOW_SECONDS - now) + 1)
+            raise RateLimitedError(int(started + self._window - now) + 1)
         if key not in self._windows and len(self._windows) >= MAX_KEYS:
             self._forget_old(now)
         self._windows[key] = (started, count + 1)
 
     def _forget_old(self, now: float) -> None:
         """Keep memory bounded when many different keys arrive."""
-        self._windows = {k: w for k, w in self._windows.items() if now - w[0] < WINDOW_SECONDS}
+        self._windows = {k: w for k, w in self._windows.items() if now - w[0] < self._window}
         while len(self._windows) >= MAX_KEYS:
             self._windows.pop(next(iter(self._windows)))
+
+
+class ChatsPerDay:
+    """So that one person cannot use up the free model calls of the day, which everybody shares.
+
+    A message needs about two calls, and there are about 1,000 a day. Counted twice, because the
+    address of the visitor behind the web app is only what the request says. Somebody who makes
+    up a new one for each message still comes from one real address."""
+
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+        self._per_visitor = RateLimiter(300, clock, DAY_SECONDS)
+        self._per_connection = RateLimiter(450, clock, DAY_SECONDS)
+
+    def check(self, request: Request) -> None:
+        try:
+            self._per_visitor.check(visitor_address(request))
+            self._per_connection.check(client_address(request))
+        except RateLimitedError as error:
+            raise DailyLimitError from error
 
 
 class Limits:
@@ -49,7 +75,9 @@ class Limits:
         # Everyone who uses the web app reaches us through a few Vercel addresses, so this
         # one has to be generous.
         self.accounts_per_address = RateLimiter(60)
-        self.eval_per_address = RateLimiter(60)
+        # Ten a minute on average. A test run that makes all its users at once still works.
+        self.eval_per_address = RateLimiter(30, window_seconds=3 * WINDOW_SECONDS)
+        self.chats_per_day = ChatsPerDay()
         # One message needs two to four model calls, and a free model allows 15 a minute.
         self.chat_per_user = RateLimiter(12)
         # A page opens one stream for each order it shows, and again after a lost connection.
@@ -72,6 +100,14 @@ class LimitPerToken:
             if token := authorization[len("Bearer ") :]:
                 self._limiter.check(hash_token(token).hex())
         await self._app(scope, receive, send)
+
+
+def visitor_address(request: Request) -> str:
+    """The person behind the web app, whose requests all come from Vercel. Vercel puts the address
+    of the browser first. Anybody who calls the API directly can write anything here, so this must
+    never be the only limit."""
+    first = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    return first[:64] or client_address(request)
 
 
 def client_address(request: Request) -> str:

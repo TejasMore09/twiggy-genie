@@ -203,6 +203,15 @@ test.describe("checkout", () => {
     expect(sent()).toHaveLength(1);
   });
 
+  test("a demo account cannot add an address here", async ({ page }) => {
+    await openCheckout(page, [], {
+      "GET /api/me": { body: { ...ACCOUNT, is_demo: true } },
+      "GET /api/addresses": { body: [HOUSE] },
+    });
+    await expect(page.getByRole("radio", { name: "Home" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add an address" })).toHaveCount(0);
+  });
+
   test("an empty cart leads to the restaurants", async ({ page }) => {
     await openCheckout(page, [], withCart(EMPTY_CART));
     await expect(page.getByText("Your cart is empty.")).toBeVisible();

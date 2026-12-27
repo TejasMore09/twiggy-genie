@@ -191,6 +191,9 @@ function useAddresses() {
 type Addresses = ReturnType<typeof useAddresses>;
 
 function AddressPicker({ list, loading, saving, chosen, deliverTo, add }: Addresses) {
+  const { session } = useSession();
+  // Everybody uses the same demo accounts, and the server refuses to change them.
+  const isDemo = session.status === "signed-in" && session.account.is_demo;
   const [isAdding, setIsAdding] = useState(false);
   const box = useRef<HTMLElement>(null);
   const close = () => {
@@ -220,7 +223,7 @@ function AddressPicker({ list, loading, saving, chosen, deliverTo, add }: Addres
           ))}
         </div>
         <FormError error={saving.error} secondsLeft={saving.secondsLeft} />
-        {isAdding ? (
+        {isAdding && (
           <AddressForm
             onClose={close}
             onSaved={async (address) => {
@@ -228,7 +231,8 @@ function AddressPicker({ list, loading, saving, chosen, deliverTo, add }: Addres
               close();
             }}
           />
-        ) : (
+        )}
+        {!isAdding && !isDemo && (
           <Button variant="outline" className="self-start" onClick={() => setIsAdding(true)}>
             <Plus aria-hidden />
             Add an address

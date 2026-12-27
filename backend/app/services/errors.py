@@ -161,6 +161,17 @@ class RateLimitedError(ServiceError):
         self.retry_after_seconds = retry_after_seconds
 
 
+class DailyLimitError(ServiceError):
+    code = "DAILY_LIMIT"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "That is all Genie can answer for you today. The menus, your cart, the Confirm button "
+            "and your orders still work.",
+            "Try again tomorrow.",
+        )
+
+
 class VoiceUnavailableError(ServiceError):
     code = "VOICE_UNAVAILABLE"
 

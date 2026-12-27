@@ -62,7 +62,7 @@ All tests passed when I found these. Each one now has a test.
 **2. The false "placed" message.** After an order I typed "Yes" once more, without a new preview, and Genie said "has been placed successfully".
 
 - I looked into the database: there was one order, not two. The checkout had held, but the sentence was wrong.
-- Now code recognises a late yes before any model sees it. Genie answers that the order is already placed, with its real status. A model may no longer claim an action at all.
+- Now code recognises a late yes before any model sees it. Genie answers that the order is already placed, with its real status. Sentences in which a model says that it ordered or changed something were refused from then on. That was not complete: a review on 27 December still got "I have updated your dietary preference" (see [below](#what-an-independent-review-found)).
 
 **3. The forgotten ₹300 limit.** I asked for a masala dosa "teen sau ke andar" (under 300) and got one for ₹272. "Do kar do" (make it two) took the total to ₹544, and Genie did not mention the limit.
 
@@ -90,6 +90,24 @@ I also found checkboxes that were solid black in dark mode, dishes with the same
 | The first tests of group orders also passed without two of the locks that keep simultaneous requests apart | Planted mistakes: 30 were put into the code of group orders one at a time, and two were not noticed. Both now have a test that does not depend on luck |
 | The page said "We can't reach Twiggy. Check your connection", although the connection was fine | Using the live site on a phone. A phone that wakes up asks before its network is back, and a sleeping server needs longer than an iPhone waits. Now the page asks again by itself |
 | The first version of voice refused real recordings as silent when the computer was busy | Browser tests that ran side by side |
+
+## What an independent review found
+
+On 27 December, after the final eval runs, an independent review scored the project 83 of 100. It found two holes in the food rules that all tests, both eval suites and my own testing had missed.
+
+**1. Allergies in ordinary words.** With the allergy "peanut butter", a Lemon Rice with a peanut label could be ordered after two yeses. "Nut allergy", "milk allergy" and "gluten intolerance" blocked nothing either.
+
+- The code compared the text with the exact names of the dataset. Everything else counted as "not tracked", like sesame. The tests used the names of the dataset too, so they agreed with the mistake.
+- Now a table of words, parts of words and small typing mistakes decides, for the token endpoint, sign-up, the profile, MCP and the chat. Accounts from before are protected too, because the text is read again each time. Every phrase of the review is a test through all of these doors.
+
+**2. A diet said in the chat.** After "masala dosa" and "wait, I'm jain today", a "checkout" and a "yes" still ordered the dosa.
+
+- Allergies said in the chat were kept and checked before each preview. The diet was only used for the search.
+- Now it is kept the same way, can only become stricter, and is checked when a dish is added, before the preview and before the order.
+
+The review also saw a claim that Genie had changed the profile, an answer that was only "_c", limits that let one person use up the free models of the day, and some smaller points. The [README](../README.md#a-review-on-the-last-day) lists what was changed. Claude Code wrote these fixes and their tests. Of 42 planted mistakes the tests first missed 6, and each of those now has a test that notices it.
+
+What I take from it: tests that share an assumption with the code cannot find that this assumption is wrong. A reader who had never seen the code did.
 
 ## One failure, from start to end
 

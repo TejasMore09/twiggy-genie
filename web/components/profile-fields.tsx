@@ -79,7 +79,7 @@ export function FoodFields({ options, problems, saved }: FieldsProps<Profile>) {
       </fieldset>
       <Field
         label="Other allergies (optional)"
-        hint="Separate them with commas. Our menus do not list these, so Genie can only warn you."
+        hint="Separate them with commas. For anything our menus do not list, Genie can only warn you."
         error={problems.otherAllergens}
       >
         {(control) => (

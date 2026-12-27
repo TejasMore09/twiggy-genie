@@ -7,16 +7,24 @@ has checked against those limits can go into the cart.
 
 import json
 from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import asdict
 from typing import Any
 
-from app.agent.intent import Situation, TurnIntent
+from app.agent.diet_said import suits
+from app.agent.intent import DietName, Situation, TurnIntent
 from app.agent.llm.wire import Tool, ToolCall
 from app.agent.lookup import Option, ShopTools, fits, option_of, search_arguments
 from app.domain.taste import Vote
-from app.services.errors import ServiceError
+from app.services.errors import DishNotAllowedError, ServiceError
 
 # Added to a dish only if the user has rated it, so nobody else's prompt changes.
 OPINION = {None: "", Vote.UP: ", liked by this user", Vote.DOWN: ", disliked by this user"}
+# Why a dish may not stay, by the diet that was stated in the chat.
+NOT_SAID_DIET: dict[DietName | None, str] = {
+    "eggetarian": "Contains meat, fish or seafood, which you asked me to leave out.",
+    "veg": "Not a vegetarian dish, and you asked for vegetarian food.",
+    "jain": "Not a Jain-friendly dish, and you asked for Jain food.",
+}
 MAX_TOOL_CALLS = 6
 MAX_MENU_DISHES = 15
 
@@ -172,6 +180,11 @@ class Toolbox:
 
     async def add(self, option: Option, quantity: int) -> None:
         """Sets the exact number, so that a repeated call changes nothing."""
+        if not suits(asdict(option), self._situation.diet):
+            # An offer from before the user stated the diet.
+            raise DishNotAllowedError(
+                "DIET_CONFLICT", f"{option.dish}: {NOT_SAID_DIET[self._situation.diet]}", ""
+            )
         arguments: dict[str, Any] = {
             "dish_id": option.dish_id,
             "quantity": self._before.get(option.dish_id, 0) + quantity,

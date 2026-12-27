@@ -51,6 +51,7 @@ async def show_options(emit: Emit, options: Sequence[Option], has_pick: bool = F
                 "spice_level": option.spice_level,
                 "price": option.price,
                 "rating": option.rating,
+                "allergens": option.allergens,
             },
             "eta_minutes": option.eta_minutes,
             "is_pick": has_pick and option is options[0],

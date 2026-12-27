@@ -150,7 +150,7 @@ function dish(id: string, name: string, changes: Partial<Dish> = {}): Dish {
 
 const NOT_VEG = "Not a vegetarian dish, and the user is Jain.";
 const DISHES = [
-  dish("d1", "Idli Sambar"),
+  dish("d1", "Idli Sambar", { allergens: ["dairy", "tree_nut"] }),
   dish("d2", "Idli Sambar (Large)", { price: 170 }),
   dish("d3", "Masala Dosa", { spice_level: 2, eta_minutes: 33 }),
   dish("d4", "Chicken 65", {

@@ -63,6 +63,9 @@ class ChatState(BaseModel):
     shown: list[Option] = []
     # Allergens named in this conversation. They apply until it ends.
     avoid: list[str] = []
+    # The strictest diet stated in this conversation, such as "I'm jain today". It applies until
+    # the conversation ends, and nothing said later can loosen it.
+    stated_diet: DietName | None = None
     # Limits of the request that filled the cart. A swap has to keep them.
     diet: DietName | None = None
     max_total: int | None = None

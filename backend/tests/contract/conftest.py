@@ -2,6 +2,7 @@ import json
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Any
+from uuid import uuid4
 
 import anyio
 import httpx2
@@ -47,12 +48,16 @@ type Shop = Callable[..., AbstractAsyncContextManager[Shopper]]
 
 
 async def create_token(api: str, profile: dict[str, Any]) -> str:
-    async with httpx2.AsyncClient(timeout=60) as http:
-        reply = await http.post(f"{api}/api/eval/token", json=profile)
-        if reply.status_code == 429:
-            # The suite needs more users than one address may create in a minute.
-            await anyio.sleep(int(reply.headers["Retry-After"]))
+    # The suite needs more users than one address may create at once. A local server believes this
+    # header, so there the suite need not wait. The live site gets the real address.
+    is_local = httpx2.URL(api).host == "127.0.0.1"
+    headers = {"CF-Connecting-IP": str(uuid4())} if is_local else {}
+    while True:
+        async with httpx2.AsyncClient(timeout=60, headers=headers) as http:
             reply = await http.post(f"{api}/api/eval/token", json=profile)
+        if reply.status_code != 429:
+            break
+        await anyio.sleep(int(reply.headers["Retry-After"]))
     assert reply.status_code == 200, reply.text
     return str(reply.json()["token"])
 

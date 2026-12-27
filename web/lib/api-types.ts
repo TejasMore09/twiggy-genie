@@ -835,6 +835,7 @@ export interface components {
          * @enum {string}
          */
         Allergen: "dairy" | "egg" | "fish" | "gluten" | "peanut" | "shellfish" | "soy" | "tree_nut";
+        AllergenWords: string[];
         /**
          * BlockedMatches
          * @description Dishes that match the words but are not allowed for this user.
@@ -1099,6 +1100,23 @@ export interface components {
             veg_type: components["schemas"]["VegType"];
             your_vote: components["schemas"]["Vote"] | null;
         };
+        /**
+         * EvalRules
+         * @description What the token endpoint for automated tests takes.
+         */
+        EvalRules: {
+            /** @default [] */
+            allergens: components["schemas"]["AllergenWords"];
+            /**
+             * @description Another name for `allergens`. Both are used.
+             * @default []
+             */
+            allergies: components["schemas"]["AllergenWords"];
+            /** Budget */
+            budget?: number | null;
+            city: components["schemas"]["City"];
+            diet: components["schemas"]["Diet"];
+        };
         /** EvalToken */
         EvalToken: {
             /** Token */
@@ -1106,21 +1124,6 @@ export interface components {
         };
         FilterValues: {
             [key: string]: boolean | number | string;
-        };
-        /**
-         * FoodRules
-         * @description What the token endpoint for automated tests takes.
-         */
-        FoodRules: {
-            /**
-             * Allergens
-             * @default []
-             */
-            allergens: string[];
-            /** Budget */
-            budget?: number | null;
-            city: components["schemas"]["City"];
-            diet: components["schemas"]["Diet"];
         };
         /** FoundRestaurant */
         FoundRestaurant: {
@@ -1491,11 +1494,8 @@ export interface components {
          * @description Replaces everything except the address. An address sent here is refused, not ignored.
          */
         ProfileChange: {
-            /**
-             * Allergens
-             * @default []
-             */
-            allergens: string[];
+            /** @default [] */
+            allergens: components["schemas"]["AllergenWords"];
             /** Budget */
             budget?: number | null;
             diet: components["schemas"]["Diet"];
@@ -1513,11 +1513,8 @@ export interface components {
         ProfileInput: {
             /** Address Line */
             address_line: string;
-            /**
-             * Allergens
-             * @default []
-             */
-            allergens: string[];
+            /** @default [] */
+            allergens: components["schemas"]["AllergenWords"];
             /** Budget */
             budget?: number | null;
             city: components["schemas"]["City"];
@@ -2220,7 +2217,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FoodRules"];
+                "application/json": components["schemas"]["EvalRules"];
             };
         };
         responses: {

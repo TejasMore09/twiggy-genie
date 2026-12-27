@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.engine import Database
 from app.db.models import Cart, CartItem, Dish, GroupItem, GroupMember, GroupOrder, Restaurant
 from app.domain.guardrails import EatingRules
-from app.domain.vocabulary import Allergen, Diet, GroupStatus
+from app.domain.vocabulary import Diet, GroupStatus
 from app.services import signals
 from app.services.again import SkippedDish
 from app.services.cart import (
@@ -170,10 +170,8 @@ class ClosedGroup(BaseModel):
 
 
 def _rules_of(group: GroupOrder) -> EatingRules:
-    return EatingRules(
-        Diet(group.diet),
-        frozenset(Allergen(word) for word in group.allergens),
-        frozenset(group.unverified_allergens),
+    return EatingRules(Diet(group.diet)).also_avoiding(
+        [*group.allergens, *group.unverified_allergens]
     )
 
 

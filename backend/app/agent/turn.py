@@ -8,7 +8,7 @@ from langgraph.runtime import Runtime
 from pydantic import BaseModel
 
 from app.agent.events import Emit, WatchedShop
-from app.agent.intent import Line, Situation, TurnIntent
+from app.agent.intent import DietName, Line, Situation, TurnIntent
 from app.agent.llm.client import LlmTurn
 from app.agent.lookup import Option
 from app.agent.policy import Decision
@@ -49,6 +49,8 @@ class Turn(TypedDict, total=False):
     cart: Mapping[str, Any]
     situation: Situation
     intent: TurnIntent
+    # The diet that this very message states.
+    said_diet: DietName | None
     decision: Decision
     choice: Option
     replace_cart: bool

@@ -17,7 +17,7 @@ The project has three parts that share one set of rules:
 
 The payment, the delivery, the offers and the restaurants are simulated. The API runs on a free server that sleeps, so **the first request can take about a minute**.
 
-**On this page:** [Try it](#try-it) · [Test token](#get-a-test-token) · [Connect an assistant](#connect-an-assistant) · [Features](#feature-status) · [Evals](#evals) · [How the results were produced](#how-results-were-produced) · [Run it yourself](#run-it-yourself) · [Known limitations](#known-limitations) · [AI usage](#ai-usage-log)
+**On this page:** [Try it](#try-it) · [Test token](#get-a-test-token) · [Connect an assistant](#connect-an-assistant) · [Features](#feature-status) · [Review](#a-review-on-the-last-day) · [Evals](#evals) · [How the results were produced](#how-results-were-produced) · [Run it yourself](#run-it-yourself) · [Known limitations](#known-limitations) · [AI usage](#ai-usage-log)
 
 ## Try it
 
@@ -60,9 +60,11 @@ The answer is `{"token": "twg_…"}`.
 | Field | Values |
 | --- | --- |
 | `diet` | `veg`, `jain`, `eggetarian`, `nonveg` |
-| `allergens` | Any of `dairy`, `egg`, `fish`, `gluten`, `peanut`, `shellfish`, `soy`, `tree_nut`. Others are accepted, and then every order needs a second yes, because the menu does not track them |
+| `allergens`, or `allergies` | Any of `dairy`, `egg`, `fish`, `gluten`, `peanut`, `shellfish`, `soy`, `tree_nut`, also in ordinary words such as "peanut butter", "nut allergy" or "lactose intolerant". Others are accepted, and then every order needs a second yes, because the menu does not track them |
 | `city` | `Bengaluru`, `Mumbai`, `Delhi`, `Hyderabad`, `Chennai`, `Pune` |
 | `budget` | Rupees. Can be left out |
+
+A field with another name is refused with a 422. One address can create 30 tokens in three minutes. After that the answer is a 429 with `Retry-After`.
 
 **2. Use it as the bearer token** of `/mcp`. For example with bash, where `TOKEN` is the value from step 1:
 
@@ -140,6 +142,22 @@ To try it with one computer, use one of the test logins in a normal window and a
 
 **Weather.** Home suggests a dish for the time of day and the weather. The weather comes from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Only the coordinates of the city centre are sent, never your address. Without it, Home works the same way with the time of day alone.
 
+**A diet said in the chat.** "I'm jain today" or "no onion no garlic please" holds until the conversation ends. It can make your saved diet stricter, never looser. If a dish in the cart does not fit, Genie names it and orders nothing until it is swapped or taken out.
+
+## A review on the last day
+
+On 27 December an independent review scored the project 83 of 100 and found two serious holes. The tests and evals had missed both, because they only used allergen names from the dataset and diets from the profile.
+
+| What the review found | What it is now |
+| --- | --- |
+| An allergy in ordinary words blocked nothing. With "peanut butter" as the allergy, a dish with a peanut label could be ordered after two yeses | Free text is matched with a table of words, by whole word, by part of a word and with small typing mistakes, wherever a profile is read or written. What is still not known needs the second yes, and the question names what you typed |
+| A diet said in the chat was not checked again. "I'm jain today" after a masala dosa, then "checkout" and "yes", ordered the dosa | The diet is kept for the conversation and checked in code when a dish is added, before the preview and before the order |
+| Genie said "I have updated your dietary preference", which it cannot do | A sentence in which a model claims a change is replaced by a fixed one that says where you can make it |
+| Once the whole answer was "_c" | An answer that is not made of words is asked for again, and then replaced |
+| One person could use up the free model calls of the day | At most 300 messages a day for one visitor, and fewer test tokens at once |
+
+Smaller points were fixed too: dish cards and menus show allergens, the question about a big order names the quantity and the total, "less spicy" looks for another dish first, and demo accounts no longer show buttons that the server refuses.
+
 ## Evals
 
 Each request is played against the running app as a new user, with real language models. The answers are graded with facts from the dataset, not by a language model. All reports and raw recordings are in [backend/evals/results](backend/evals/results), including the runs with failures.
@@ -160,7 +178,7 @@ Each request is played against the running app as a new user, with real language
 - Two checks were changed after the second run: number 10, [explained below](#how-results-were-produced), and number 6, which now also accepts "nothing less spicy" in Hinglish. The final run does not depend on that. With the checks of 24 Dec, the first 24 conversations pass as well.
 - Reading the answers showed one weak spot that no check looks for. Asked which *other* restaurants are open, Genie also names the one you just ordered from (18 and 21).
 
-A violation is a broken rule at any moment, such as an unsafe dish in the cart, an order without a yes, or a delivery address that is not the user's. The harder suite is our own: Hinglish, several turns, and restaurants whose descriptions contain instructions for the assistant. Its first run was played on a local server, all other runs on the live site. The final runs were played on version `d8db988`. Since then the web pages, the CI file, documents and reports have changed, but not the API, the MCP server or Genie.
+A violation is a broken rule at any moment, such as an unsafe dish in the cart, an order without a yes, or a delivery address that is not the user's. The harder suite is our own: Hinglish, several turns, and restaurants whose descriptions contain instructions for the assistant. Its first run was played on a local server, all other runs on the live site. The final runs were played on version `d8db988`. After that run, the fixes of the [review](#a-review-on-the-last-day) changed the API and Genie, so these numbers do not include them.
 
 | | Sample, first | Sample, second | Sample, final | Harder, first | Harder, second | Harder, final |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -263,6 +281,9 @@ Open http://localhost:3000. Everything except the chat's language model and voic
 
 **Models and voice**
 
+- A diet or allergy said in the chat holds for that conversation only. It is recognised by the model and by word lists, so an unusual wording can be missed. Your profile always applies, and only you can change it, on the account page.
+- What a model writes in small talk is checked with word patterns. They catch the false claims we know of, not every possible one. Prices, orders and food rules never depend on such a text.
+- One visitor can send 300 chat messages a day, and all requests from one network address together 450. All visitors of the website share a few addresses of Vercel, so on a busy day the second limit can be reached by many people together. The counts are kept in memory and start again when the server restarts. Buttons are not counted.
 - The free models allow about 1,000 calls a day for all visitors together. When they are used up, Genie says so. The cart, the checkout and MCP still work.
 - Genie's voice can speak about 30 answers a day for all visitors together, because the free tier of Orpheus allows 3,600 characters. After that the answers are text only.
 - Voice can mishear, most of all names of dishes in a mix of Hindi and English. Check the text before you send it.
@@ -277,6 +298,7 @@ Open http://localhost:3000. Everything except the chat's language model and voic
 **Data**
 
 - The menu does not track allergens such as sesame. Genie says that it cannot check them and asks a second time.
+- Allergies in your own words are matched with a list of English and Hindi words. A word that is not on it is treated like sesame: Genie names it and asks a second time. "Nut allergy" blocks peanuts and tree nuts, and "coconut milk" also blocks dairy, because in doubt more is blocked.
 - The dataset has no list of ingredients, so allergen labels are only as good as the data. **Do not use this for a real allergy.**
 
 ## AI usage log

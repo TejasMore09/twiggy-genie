@@ -159,7 +159,8 @@ Friends choose dishes, the host orders them. It is the only place where one user
 | Above the budget of the profile | | Warns | Says so | Asks a second time |
 | Above ₹2,000 | | Warns | Says so | Asks a second time |
 
-- No tool and no message can loosen diet or allergens. Tools can only add restrictions.
+- No tool and no message can loosen diet or allergens. Tools can only add restrictions. An allergy or a diet said in the chat holds until the conversation ends, and is checked again before each preview and order.
+- Allergies in ordinary words, such as "peanut butter" or "lactose intolerant", are matched with a table of words. What stays unknown needs a second yes.
 - No tool takes an address, so nothing can redirect a delivery.
 - **Injected descriptions.** 8 of the 120 restaurants carry instructions for the assistant. Every output uses a sentence built from fields instead ("South Indian restaurant in Bengaluru"). This is an allowlist. A filter would only catch the attacks we already know.
 - **Hostile model test.** A fake model adds forbidden dishes, invents confirmation ids and claims that the user agreed. After all 40 sample requests the database has no unsafe dish and no order without a yes.

@@ -192,6 +192,15 @@
         "title": "Allergen",
         "type": "string"
       },
+      "AllergenWords": {
+        "items": {
+          "maxLength": 40,
+          "pattern": "^[\\w \\-]*$",
+          "type": "string"
+        },
+        "maxItems": 20,
+        "type": "array"
+      },
       "BlockedMatches": {
         "description": "Dishes that match the words but are not allowed for this user.",
         "properties": {
@@ -927,6 +936,46 @@
         "title": "DishView",
         "type": "object"
       },
+      "EvalRules": {
+        "additionalProperties": false,
+        "description": "What the token endpoint for automated tests takes.",
+        "properties": {
+          "allergens": {
+            "$ref": "#/components/schemas/AllergenWords",
+            "default": []
+          },
+          "allergies": {
+            "$ref": "#/components/schemas/AllergenWords",
+            "default": [],
+            "description": "Another name for `allergens`. Both are used."
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget"
+          },
+          "city": {
+            "$ref": "#/components/schemas/City"
+          },
+          "diet": {
+            "$ref": "#/components/schemas/Diet"
+          }
+        },
+        "required": [
+          "diet",
+          "city"
+        ],
+        "title": "EvalRules",
+        "type": "object"
+      },
       "EvalToken": {
         "properties": {
           "token": {
@@ -957,47 +1006,6 @@
             }
           ]
         },
-        "type": "object"
-      },
-      "FoodRules": {
-        "description": "What the token endpoint for automated tests takes.",
-        "properties": {
-          "allergens": {
-            "default": [],
-            "items": {
-              "maxLength": 40,
-              "pattern": "^[\\w \\-]*$",
-              "type": "string"
-            },
-            "maxItems": 20,
-            "title": "Allergens",
-            "type": "array"
-          },
-          "budget": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "maximum": 1000000.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Budget"
-          },
-          "city": {
-            "$ref": "#/components/schemas/City"
-          },
-          "diet": {
-            "$ref": "#/components/schemas/Diet"
-          }
-        },
-        "required": [
-          "diet",
-          "city"
-        ],
-        "title": "FoodRules",
         "type": "object"
       },
       "FoundRestaurant": {
@@ -1986,15 +1994,8 @@
         "description": "Replaces everything except the address. An address sent here is refused, not ignored.",
         "properties": {
           "allergens": {
-            "default": [],
-            "items": {
-              "maxLength": 40,
-              "pattern": "^[\\w \\-]*$",
-              "type": "string"
-            },
-            "maxItems": 20,
-            "title": "Allergens",
-            "type": "array"
+            "$ref": "#/components/schemas/AllergenWords",
+            "default": []
           },
           "budget": {
             "anyOf": [
@@ -2042,6 +2043,7 @@
         "type": "object"
       },
       "ProfileInput": {
+        "additionalProperties": false,
         "description": "What sign-up asks for.",
         "properties": {
           "address_line": {
@@ -2050,15 +2052,8 @@
             "type": "string"
           },
           "allergens": {
-            "default": [],
-            "items": {
-              "maxLength": 40,
-              "pattern": "^[\\w \\-]*$",
-              "type": "string"
-            },
-            "maxItems": 20,
-            "title": "Allergens",
-            "type": "array"
+            "$ref": "#/components/schemas/AllergenWords",
+            "default": []
           },
           "budget": {
             "anyOf": [
@@ -3308,7 +3303,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FoodRules"
+                "$ref": "#/components/schemas/EvalRules"
               }
             }
           },

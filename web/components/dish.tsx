@@ -8,7 +8,7 @@ import { ErrorText } from "@/components/form";
 import { Button } from "@/components/ui/button";
 import type { ApiError, Dish, VegType, Vote } from "@/lib/api";
 import type { Fact } from "@/lib/menu";
-import { rupees, SPICE, toYou, VEG_TYPES } from "@/lib/words";
+import { containsText, rupees, SPICE, toYou, VEG_TYPES } from "@/lib/words";
 
 const SHAPES: Record<VegType, { colour: string; shape: React.ReactNode }> = {
   veg: { colour: "text-veg", shape: <circle cx="8" cy="8" r="3.5" /> },
@@ -93,12 +93,16 @@ export function DishFacts({
   minutes,
   differs = [],
 }: {
-  dish: Pick<Dish, "price" | "veg_type" | "spice_level" | "rating"> & { your_vote?: Vote | null };
+  dish: Pick<Dish, "price" | "veg_type" | "spice_level" | "rating"> & {
+    your_vote?: Vote | null;
+    allergens?: string[] | null;
+  };
   /** Null if the restaurant does not deliver here. */
   minutes: number | null;
   /** What tells this dish apart from others with its name. */
   differs?: Fact[];
 }) {
+  const contains = containsText(dish.allergens);
   const mark = (fact: Fact) => (differs.includes(fact) ? "font-bold text-foreground" : undefined);
   return (
     <>
@@ -118,6 +122,7 @@ export function DishFacts({
         </span>
         {dish.your_vote && <OwnVote vote={dish.your_vote} />}
       </Facts>
+      {contains && <p className="text-sm">{contains}</p>}
     </>
   );
 }

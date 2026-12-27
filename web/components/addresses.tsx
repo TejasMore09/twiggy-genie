@@ -18,7 +18,9 @@ import { request, type Address } from "@/lib/api";
 import { readAddress, type Problems } from "@/lib/profile-form";
 
 export function Addresses() {
-  const { refresh } = useSession();
+  const { session, refresh } = useSession();
+  // Everybody uses the same demo accounts, and the server refuses to change them.
+  const isDemo = session.status === "signed-in" && session.account.is_demo;
   const { refresh: refreshCart } = useCart();
   const { value: addresses, setValue, error, retry } = useLoaded<Address[]>("/api/addresses");
   // The id of the address that is being changed, or "new".
@@ -78,6 +80,7 @@ export function Addresses() {
                 ) : (
                   <Entry
                     address={address}
+                    isFixed={isDemo}
                     onUse={() => use(address)}
                     onEdit={() => open(address.id)}
                     onDelete={() => remove(address)}
@@ -86,9 +89,8 @@ export function Addresses() {
               </li>
             ))}
           </ul>
-          {editing === "new" ? (
-            <AddressForm onClose={() => close()} onSaved={save} />
-          ) : (
+          {editing === "new" && <AddressForm onClose={() => close()} onSaved={save} />}
+          {editing !== "new" && !isDemo && (
             <Button variant="outline" className="self-start" onClick={() => open("new")}>
               <Plus aria-hidden />
               Add an address
@@ -102,11 +104,13 @@ export function Addresses() {
 
 function Entry({
   address,
+  isFixed,
   onUse,
   onEdit,
   onDelete,
 }: {
   address: Address;
+  isFixed: boolean;
   onUse: () => Promise<void>;
   onEdit: () => void;
   onDelete: () => Promise<void>;
@@ -123,37 +127,39 @@ function Entry({
         {address_line}, {locality}, {city}
       </p>
       <FormError error={error} secondsLeft={secondsLeft} />
-      <div className="flex flex-wrap gap-2">
-        {!is_default && (
+      {!isFixed && (
+        <div className="flex flex-wrap gap-2">
+          {!is_default && (
+            <Button
+              variant="outline"
+              disabled={isBusy}
+              focusableWhenDisabled
+              aria-label={`Deliver here: ${label}`}
+              onClick={() => void submit()}
+            >
+              Deliver here
+            </Button>
+          )}
           <Button
-            variant="outline"
-            disabled={isBusy}
-            focusableWhenDisabled
-            aria-label={`Deliver here: ${label}`}
-            onClick={() => void submit()}
+            variant={is_default ? "outline" : "ghost"}
+            className={is_default ? undefined : "px-3"}
+            aria-label={`Edit ${label}`}
+            onClick={onEdit}
           >
-            Deliver here
+            Edit
           </Button>
-        )}
-        <Button
-          variant={is_default ? "outline" : "ghost"}
-          className={is_default ? undefined : "px-3"}
-          aria-label={`Edit ${label}`}
-          onClick={onEdit}
-        >
-          Edit
-        </Button>
-        {!is_default && (
-          <AskFirst
-            label="Delete"
-            of={label}
-            question={`Delete ${label}?`}
-            yes="Yes, delete it"
-            no="Keep it"
-            onYes={onDelete}
-          />
-        )}
-      </div>
+          {!is_default && (
+            <AskFirst
+              label="Delete"
+              of={label}
+              question={`Delete ${label}?`}
+              yes="Yes, delete it"
+              no="Keep it"
+              onYes={onDelete}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }

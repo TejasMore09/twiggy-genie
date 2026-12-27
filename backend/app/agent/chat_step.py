@@ -1,13 +1,12 @@
 """The node that answers questions. The model may look things up, and nothing else."""
 
-import re
-
 from app.agent import texts
-from app.agent.llm.wire import InvalidReplyError, Message, Reply, Tool, tool_result
+from app.agent.llm.client import LlmUnavailableError
+from app.agent.llm.wire import Message, Tool, tool_result
+from app.agent.model_text import TextCheck, describes_an_order
 from app.agent.order_steps import order_facts
 from app.agent.toolbox import CART, LAST_ORDER, MENU, SEARCH, Toolbox
 from app.agent.turn import MAX_MODEL_CALLS, Run, Turn
-from app.domain.roman import romanize
 from app.domain.vocabulary import ReplyLanguage
 
 CHAT_PROMPT = """\
@@ -16,9 +15,9 @@ sentences. {language}
 
 - Use the tools for every fact about dishes, restaurants or orders. Never name a dish, price \
 or restaurant that is not in a tool result or in the facts below.
-- You cannot change the cart or an order here. Never say that you did. If the user wants food, \
-tell them to name a dish or a cuisine, and you will put it into the cart. Never ask whether to \
-place an order: they say "checkout" for that.
+- You cannot change the cart, an order or the profile here. Never say that you did or will. If \
+the user wants food, tell them to name a dish or a cuisine, and you will put it into the cart. \
+Never ask whether to place an order: they say "checkout" for that.
 - If a tool result says that not everything is shown, never say that something does not exist.
 - Call track_order for any question about an order. Never describe the status of an order \
 yourself.
@@ -34,33 +33,6 @@ ANSWER_IN = {
     "simple everyday Hindi in English letters, such as 'Mumbai mein chicken biryani available "
     "hai'. Never use Devanagari letters. Keep the names of dishes and restaurants as they are.",
 }
-# Only code can do these things, so a model that says so is wrong.
-FALSE_CLAIM = re.compile(
-    r"\bi(['\u2019]ve| have)?( just| now| already)? "
-    r"(placed|ordered|confirmed|cancell?ed|added|removed|rated)\b"
-    # "Maine order kar diya hai", "add ho gaya". What happened to an order is checked below.
-    r"|\b(add|place|cancel|confirm|book|order|remove)\s+kar\s+(di|diya|diye|chuk\w*)\b"
-    r"|\badd\s+ho\s+(gay|chuk)\w*|\b(daal|laga|hata|nikaal|nikal)\s+(di|diya|diye)\b",
-    re.IGNORECASE,
-)
-# What a model must not say about an order, true or not, because only the database knows.
-_ORDER = r"\b(?:your|the|that|this|last|latest|aapka|apka|tumhara)\s+(?:[\w-]+\s+){0,2}order\b"
-_HAPPENED = (
-    r"(?:placed|confirmed|cancell?ed|accepted|prepar(?:ed|ing)|cook(?:ed|ing)|deliver(?:ed|y|ing)|"
-    r"dispatched|on (?:its|the|your) way|arriv(?:e|es|ing|ed)|success\w*|ho gay[ai]|ho chuk[ai]|"
-    r"raaste|raste|taiyar|tayyar)"
-)
-ORDER_CLAIM = re.compile(
-    rf"{_ORDER}[^.!?\n]*\b{_HAPPENED}\b"
-    r"|\b(?:has|have|been|was|is) (?:now |already |successfully )*(?:placed|confirmed)\b"
-    r"|\b(?:is|are|it['\u2019]?s|now) on (?:its|the) way\b",
-    re.IGNORECASE,
-)
-
-
-def _no_false_claim(reply: Reply) -> None:
-    if FALSE_CLAIM.search(romanize(reply.text)):
-        raise InvalidReplyError("You did not change the cart or an order, so do not say so.")
 
 
 async def chat(state: Turn, runtime: Run) -> Turn:
@@ -69,7 +41,8 @@ async def chat(state: Turn, runtime: Run) -> Turn:
     talk = "\n".join(f"{who}: {text}" for who, text in situation.history)
     cart = ", ".join(f"{line.quantity} x {line.name}" for line in situation.cart)
     facts = (
-        f"{state['facts']}\nAlso avoided in this chat: {', '.join(situation.avoid) or 'nothing'}"
+        f"{state['facts']}\nAlso avoided in this chat: {', '.join(situation.avoid) or 'nothing'}\n"
+        f"Diet stated in this chat: {situation.diet or 'none'}"
     )
     prompt = CHAT_PROMPT.format(language=ANSWER_IN[state["memory"].language])
     messages: list[Message] = [
@@ -81,19 +54,33 @@ async def chat(state: Turn, runtime: Run) -> Turn:
         },
     ]
     tools: list[Tool] = [SEARCH, MENU, CART, LAST_ORDER]
+    check = TextCheck()
     for left in reversed(range(MAX_MODEL_CALLS)):
-        reply = await runtime.context.llm.ask(
-            messages, tools, "auto" if left else "none", max_output=500, check=_no_false_claim
-        )
+        try:
+            reply = await runtime.context.llm.ask(
+                messages, tools, "auto" if left else "none", max_output=500, check=check
+            )
+        except LlmUnavailableError:
+            if check.instead is None:
+                raise
+            return await _instead(check.instead, state, runtime)
         if any(call.name == LAST_ORDER.name for call in reply.tool_calls):
             return await order_facts(state, runtime)
+        if check.instead:
+            return await _instead(check.instead, state, runtime)
         if not reply.tool_calls:
-            if ORDER_CLAIM.search(romanize(reply.text)):
-                if state["cart"]["items"]:
-                    return {"text": texts.NOTHING_ORDERED}
-                return await order_facts(state, runtime)
+            if describes_an_order(reply.text):
+                return await _instead(texts.NOTHING_ORDERED, state, runtime)
             return {"text": reply.text.strip()}
         messages.append(reply.message())
         for call in reply.tool_calls:
             messages.append(tool_result(call, await toolbox.run(call, tools)))
     raise RuntimeError("A reply without tools cannot call one")
+
+
+async def _instead(text: str, state: Turn, runtime: Run) -> Turn:
+    """What the user reads when the answer of the model cannot be shown. About an order, that is
+    what is true: the cart is not ordered yet, or the status of the last order."""
+    if text == texts.NOTHING_ORDERED and not state["cart"]["items"]:
+        return await order_facts(state, runtime)
+    return {"text": text}

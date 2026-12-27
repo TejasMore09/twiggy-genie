@@ -6,6 +6,7 @@ unknown allergen is kept: we cannot check it, so the user must be told that at c
 
 import re
 from collections.abc import Iterable
+from difflib import get_close_matches
 from enum import StrEnum
 
 from app.domain.hindi import one_spelling
@@ -29,56 +30,102 @@ CITIES = {
     "poona": City.PUNE,
 }
 
-# English and Hindi words that mean each allergen, in the spelling of `one_spelling`. "Nuts" is
-# ambiguous, so it is listed under both kinds.
+# What people call each allergen, in English and Hindi, in the spelling of `one_spelling`. These
+# are also found inside longer words, such as "cashewnut" and "milkshake", and in the plural.
+# "Nut" alone can mean both kinds, so it is listed twice. When in doubt, more is blocked.
 ALLERGEN_WORDS = {
-    Allergen.DAIRY: "milk lactose cheese butter ghee paneer curd doodh dahi makhan malai".split(),
-    Allergen.EGG: ["eggs", "anda", "ande"],
-    Allergen.FISH: ["seafood", "machli"],
-    Allergen.GLUTEN: ["wheat", "gehun", "maida"],
+    Allergen.DAIRY: "milk lactose cheese butter ghee paneer panner curd yogurt yoghurt cream whey "
+    "casein khoya diary doodh dahi makhan malai".split(),
+    Allergen.EGG: ["egg", "anda", "ande", "omelette"],
+    Allergen.FISH: ["fish", "machli", "tuna", "salmon", "seafood", "sea food"],
+    Allergen.GLUTEN: ["wheat", "maida", "gehun", "atta", "semolina", "sooji", "barley", "rye"],
     Allergen.PEANUT: [
-        "peanuts",
+        "peanut butter",
+        "peanutbutter",
+        "peanut",
+        "pea nut",
         "groundnut",
-        "groundnuts",
-        "nut",
-        "nuts",
+        "ground nut",
         "mungfali",
+        "nut",
     ],
     Allergen.SHELLFISH: [
+        "shellfish",
         "shell fish",
         "prawn",
-        "prawns",
         "shrimp",
-        "shrimps",
         "crab",
         "lobster",
-        "seafood",
+        "crustacean",
         "jhinga",
+        "seafood",
+        "sea food",
     ],
-    Allergen.SOY: ["soya", "soybean", "soybeans"],
+    Allergen.SOY: ["soy", "soya", "tofu", "edamame"],
     Allergen.TREE_NUT: [
-        "tree nuts",
+        "tree nut",
         "treenut",
-        "treenuts",
+        "dry fruit",
         "almond",
-        "almonds",
         "cashew",
-        "cashews",
         "hazelnut",
-        "hazelnuts",
         "pistachio",
-        "pistachios",
+        "pista",
         "walnut",
-        "walnuts",
+        "pecan",
+        "macadamia",
+        "pine nut",
+        "brazil nut",
         "badam",
         "kaju",
         "akhrot",
-        "pista",
         "nut",
-        "nuts",
     ],
 }
-NO_ALLERGIES = {"", "none", "no", "nil", "na"}
+# These hold the name of an allergen and are something else. The menu data does not track them.
+OTHER_FOODS = (
+    "eggplant|egg plant|veggie|buckwheat|coconut|nutmeg|butternut|doughnut|donut|minute|nutrition"
+)
+# Short enough to be a part of any other word, such as the "atta" in "wattage".
+_WHOLE_WORDS = {"atta", "rye", "ande", "anda", "pista", "crab", "cream", "khoya"}
+# Around the name of an allergen these say nothing about which one it is.
+_NOISE = frozenset(
+    "a all allergen allergens allergic allergies allergy am and any anything avoid bad bina "
+    "containing contains do eat flour food foods free from hai have hoon i im in intolerance "
+    "intolerant is it item items ka ke ki known kind kinds ko life mein mild mujhe my nahi no "
+    "not of or other please product products sauce se sensitive sensitivity severe the to type "
+    "types very with without aur ya bhi cannot cant threatening boiled cow fresh raw roasted "
+    "salted none nil na nothing".split()
+)
+_NOTHING = frozenset("none no nil na nothing nahi".split())
+# How alike two words are if one is a typing mistake of the other, such as "penut".
+_TYPO = 0.85
+_SHORTEST_TYPO = 5
+
+
+def _spelled_like(name: str) -> str:
+    """The pattern of one name. After a kind of nut, "nut" does not mean the other kinds."""
+    is_kind_of_nut = name in ALLERGEN_WORDS[Allergen.TREE_NUT] and name != "nut"
+    pattern = re.escape(name) + (r"(?:s? ?nuts?)?" if is_kind_of_nut else "") + r"(?:e?s\b)?"
+    return rf"\b{pattern}\b" if name in _WHOLE_WORDS else pattern
+
+
+_NAMES = sorted(
+    {name for names in ALLERGEN_WORDS.values() for name in names}
+    | {allergen.replace("_", " ") for allergen in ALLERGEN_WORDS},
+    key=len,
+    reverse=True,
+)
+# The longest name first, so that "peanut butter" is no butter and "shellfish" is no fish.
+_NAMED = re.compile(
+    rf"\b(?P<other>(?:{OTHER_FOODS})s?)\b|" + "|".join(f"({_spelled_like(n)})" for n in _NAMES)
+)
+# For the rules that look for "no milk" in a message.
+ANY_ALLERGEN = "|".join(_spelled_like(name) for name in _NAMES)
+
+
+def _meaning(name: str) -> set[Allergen]:
+    return {a for a, names in ALLERGEN_WORDS.items() if name in names or name == _plain(a)}
 
 
 def _plain(word: str) -> str:
@@ -115,15 +162,48 @@ def parse_phone(text: str) -> str | None:
     return f"+91{match[1]}"
 
 
-def parse_allergens(texts: Iterable[str]) -> tuple[list[Allergen], list[str]]:
-    """Split into the allergens we can check and the ones we cannot."""
+def _allergens_in(text: str) -> tuple[set[Allergen], list[str]]:
+    """The allergens that one entry names, and its words that we do not know."""
+    # The vowel signs of Hindi are no letters for `\w`, but they belong to the word.
+    plain = _plain(re.sub(r"[^\w\s\u0900-\u0963-]", " ", one_spelling(text)))
     known: set[Allergen] = set()
-    unverified: set[str] = set()
+    is_known = [False] * len(plain)
+    for match in _NAMED.finditer(plain):
+        if match["other"]:
+            continue
+        # The first group is `other`, so the names begin at the second.
+        known |= _meaning(_NAMES[(match.lastindex or 0) - 2])
+        is_known[match.start() : match.end()] = [True] * len(match[0])
+    unknown = []
+    for word in re.finditer(r"\S+", plain):
+        if any(is_known[word.start() : word.end()]) or word[0] in _NOISE:
+            continue
+        close = get_close_matches(word[0], _NAMES, 1, _TYPO)
+        if close and len(word[0]) >= _SHORTEST_TYPO and not _NAMED.fullmatch(word[0]):
+            known |= _meaning(close[0])
+        else:
+            unknown.append(word[0])
+    return known, unknown
+
+
+def parse_allergens(texts: Iterable[str]) -> tuple[list[Allergen], list[str]]:
+    """Split into the allergens we can check and the ones we cannot.
+
+    People write "peanut allergy", "Ground nuts" or "lactose intolerant", so an allergen is found
+    anywhere in the text. What is left over is kept in the words of the user, because the warning
+    at checkout has to name it. Nothing is ever dropped without a word."""
+    known: set[Allergen] = set()
+    unverified: dict[str, str] = {}
     for text in texts:
-        plain = _plain(one_spelling(text))
-        matches = {a for a in Allergen if plain == _plain(a) or plain in ALLERGEN_WORDS[a]}
-        if matches:
-            known |= matches
-        elif plain not in NO_ALLERGIES:
-            unverified.add(plain)
-    return sorted(known), sorted(unverified)
+        found, unknown = _allergens_in(text)
+        known |= found
+        typed = " ".join(text.replace("_", " ").split())
+        if found and unknown:
+            typed = " ".join(unknown)
+        elif found or not typed.strip("- "):
+            continue
+        elif not unknown and _NOTHING & set(_plain(one_spelling(text)).split()):
+            # "None" or "no allergies".
+            continue
+        unverified.setdefault(typed.casefold(), typed)
+    return sorted(known), sorted(unverified.values(), key=str.casefold)

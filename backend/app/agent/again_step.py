@@ -7,8 +7,11 @@ from typing import Any
 
 from app.agent import texts
 from app.agent.approval import plain
+from app.agent.diet_said import suits
+from app.agent.intent import DietName
 from app.agent.policy import Kind, Rule, to_you
 from app.agent.state import Again, Pending, Waiting
+from app.agent.toolbox import NOT_SAID_DIET
 from app.agent.turn import Run, Turn, announce, remember
 from app.services.errors import ServiceError
 
@@ -68,7 +71,14 @@ async def order_again(state: Turn, runtime: Run) -> Turn:
     added: list[dict[str, Any]] = []
     left_out: list[str] = []
     cart = state["cart"]
+    try:
+        unsuitable = await _against_the_diet(runtime, place_id, situation.diet)
+    except ServiceError as error:
+        return {"next": "respond", "text": texts.problem(error)}
     for dish_id, name, quantity in dishes:
+        if dish_id in unsuitable:
+            left_out.append(f"{name}: {NOT_SAID_DIET[situation.diet]}")
+            continue
         arguments: dict[str, Any] = {
             "dish_id": dish_id,
             "quantity": quantity,
@@ -99,6 +109,15 @@ async def order_again(state: Turn, runtime: Run) -> Turn:
         "note": texts.sentences(texts.again(wish, added, place), missing),
         "memory": memory,
     }
+
+
+async def _against_the_diet(runtime: Run, place_id: str, diet: DietName | None) -> set[str]:
+    """The dishes of this restaurant that break a diet stated in the chat. The tool that fills the
+    cart knows only the saved one."""
+    if diet is None:
+        return set()
+    menu = await runtime.context.shop.call("get_menu", restaurant_id=place_id)
+    return {dish["id"] for dish in menu["dishes"] if not suits(dish, diet)}
 
 
 async def _dishes(

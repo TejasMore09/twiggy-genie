@@ -50,16 +50,40 @@ DisplayName = Annotated[OneLine, Field(max_length=60)]
 Phone = Annotated[str | None, Field(max_length=30), AfterValidator(lambda v: v and parse_phone(v))]
 
 
+MAX_ALLERGENS = 20
+type AllergenWords = Annotated[list[AllergenWord], Field(max_length=MAX_ALLERGENS)]
+
+
 class Preferences(BaseModel):
+    # A field that we do not know is refused. Somebody who sends "allergy" must not get a profile
+    # without one.
+    model_config = ConfigDict(extra="forbid")
+
     diet: DietWord
-    allergens: Annotated[list[AllergenWord], Field(max_length=20)] = []
+    allergens: AllergenWords = []
     budget: Rupees | None = None
 
 
 class FoodRules(Preferences):
+    city: CityWord
+
+
+class EvalRules(FoodRules):
     """What the token endpoint for automated tests takes."""
 
-    city: CityWord
+    allergies: Annotated[
+        AllergenWords, Field(description="Another name for `allergens`. Both are used.")
+    ] = []
+
+    @model_validator(mode="after")
+    def check_both_names(self) -> Self:
+        if len(self.allergens) + len(self.allergies) > MAX_ALLERGENS:
+            raise ValueError(f"Send at most {MAX_ALLERGENS} allergens.")
+        return self
+
+    def food_rules(self) -> FoodRules:
+        allergens = [*self.allergens, *self.allergies]
+        return FoodRules(diet=self.diet, allergens=allergens, budget=self.budget, city=self.city)
 
 
 class PlaceInput(BaseModel):
@@ -81,8 +105,6 @@ class ProfileInput(FoodRules, PlaceInput):
 
 class ProfileChange(Preferences):
     """Replaces everything except the address. An address sent here is refused, not ignored."""
-
-    model_config = ConfigDict(extra="forbid")
 
     display_name: DisplayName
     phone: Phone = None
@@ -111,6 +133,12 @@ class AccountProfile(ProfileView):
     payment_preference: PaymentMethod
 
 
+def allergens_of(profile: Profile) -> tuple[list[Allergen], list[str]]:
+    """Read again on every use, not only when they are saved. A profile from before 27 December can
+    hold "peanut butter" as a word that nobody could check."""
+    return parse_allergens([*profile.allergens, *profile.unverified_allergens])
+
+
 def apply_preferences(profile: Profile, data: Preferences) -> None:
     profile.diet = data.diet
     known, unverified = parse_allergens(data.allergens)
@@ -119,11 +147,12 @@ def apply_preferences(profile: Profile, data: Preferences) -> None:
 
 
 def to_view(profile: Profile) -> ProfileView:
+    allergens, unverified = allergens_of(profile)
     return ProfileView(
         display_name=profile.display_name,
         diet=Diet(profile.diet),
-        allergens=profile.allergens,
-        unverified_allergens=profile.unverified_allergens,
+        allergens=list(allergens),
+        unverified_allergens=unverified,
         budget=profile.budget_paise // 100 if profile.budget_paise else None,
         city=City(profile.city),
         locality=profile.locality,
@@ -141,11 +170,8 @@ def to_account_view(profile: Profile) -> AccountProfile:
 
 
 def eating_rules(profile: Profile) -> EatingRules:
-    return EatingRules(
-        Diet(profile.diet),
-        frozenset(Allergen(word) for word in profile.allergens),
-        frozenset(profile.unverified_allergens),
-    )
+    allergens, unverified = allergens_of(profile)
+    return EatingRules(Diet(profile.diet), frozenset(allergens), frozenset(unverified))
 
 
 async def load_profile(session: AsyncSession, user_id: UUID, lock: bool = False) -> Profile:

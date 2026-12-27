@@ -544,7 +544,7 @@ def test_a_pronoun_is_not_the_name_of_a_dish(target: str, kept: str | None) -> N
         ("a dosa from Chaat Hub 1", "Chaat Hub 1", "Chaat Hub 1"),
         ("a dosa from Chaat Hub", "Chaat Hub", "Chaat Hub"),
         ("2 dosas from Chaat Hub please", "Chaat Hub", "Chaat Hub"),
-        ("a dosa", "C++ (", "C++ ("),
+        ("a dosa", "Dosa++ (", "Dosa++ ("),
         ("a dosa", None, None),
     ],
 )

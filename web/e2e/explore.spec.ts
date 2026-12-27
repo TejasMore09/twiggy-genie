@@ -267,6 +267,14 @@ test.describe("menu", () => {
     await expect(page.getByText("Nothing on this menu is called “pizza”.")).toBeVisible();
   });
 
+  test("each dish says which allergens it has", async ({ page }) => {
+    await open(page, path);
+    const idliRow = page.getByRole("region", { name: "Idli Sambar" }).getByRole("listitem").first();
+    await expect(idliRow.getByText("Contains dairy, tree nuts")).toBeVisible();
+    const dosaRow = page.getByRole("region", { name: dosa!.name }).getByRole("listitem").first();
+    await expect(dosaRow.getByText("No listed allergens")).toBeVisible();
+  });
+
   test("dishes with the same name can be told apart", async ({ page }) => {
     const dishes = [
       dosa!,

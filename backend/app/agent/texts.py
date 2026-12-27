@@ -8,7 +8,25 @@ from app.agent.policy import to_you
 from app.agent.state import Again
 from app.services.errors import ServiceError
 
-EMPTY_CART = "Your cart is empty. What would you like to eat?"
+WHAT_TO_EAT = "What would you like to eat?"
+EMPTY_CART = f"Your cart is empty. {WHAT_TO_EAT}"
+# Nothing is saved, and Genie has to say so.
+DIET_NOTED = {
+    "eggetarian": "I'll leave out meat, fish and seafood in this chat.",
+    "veg": "I'll only suggest vegetarian dishes in this chat.",
+    "jain": "I'll only suggest Jain-friendly dishes in this chat, without onion and garlic.",
+}
+SAVE_IT = "To save that for later, use your account page."
+# Instead of what a model wrote, if it cannot be shown.
+CANNOT_SAVE = (
+    "I can't change your saved diet, allergies or address here. You can do that on your account "
+    "page."
+)
+NOTHING_CHANGED = "Nothing was changed. Name a dish or a cuisine, and I'll find it for you."
+LOST_FOR_WORDS = (
+    "Sorry, I have no good answer to that. Name a dish or a cuisine, and I'll find it for you."
+)
+CART_FITS = "What is in your cart fits that."
 NOT_ORDERED = "Okay, I won't order it. Your cart is still here if you change your mind."
 WHAT_INSTEAD = "Okay. What would you like instead?"
 SAY_YES = 'To place the order, reply "yes" or press Confirm.'
@@ -21,7 +39,10 @@ HOW_LONG = "It takes about {} min from the moment you order."
 ABOVE_LIMIT = "That's {}, above the {} you mentioned."
 WITH_EARLIER = "With what was already in your cart, the total is {}."
 PLACED = "Your order is placed. You can cancel it until the kitchen starts."
-ASK_AGAIN = "Nothing is ordered yet. Do you still want to order?"
+NOT_YET = "Nothing is ordered yet."
+STILL_WANT = "Do you still want to order?"
+ASK_AGAIN = f"{NOT_YET} {STILL_WANT}"
+THAT_IS = "That's {} for {}."
 ONLY_HERE = "Your address is in {}, so I only looked there."
 WELCOME = "You're welcome!"
 VEG_TYPE = {"veg": "vegetarian", "egg": "made with egg", "nonveg": "not vegetarian"}
@@ -65,6 +86,18 @@ def again(wish: Again, lines: Iterable[Mapping[str, Any]], place: str) -> str:
 def new_cart_for(wish: Again, place: str) -> str:
     what = "your usual" if wish is Again.USUAL else "your last order"
     return f"{OTHER_CART} Shall I start a new cart with {what} from {place}?"
+
+
+def how_much(lines: Iterable[Mapping[str, Any]], total: int) -> str:
+    """For an order that needs a second yes, so that nobody approves twenty dishes by mistake."""
+    return THAT_IS.format(dishes(lines), rupees(total))
+
+
+def ask_again(view: Mapping[str, Any], result: Mapping[str, Any]) -> str:
+    """The second question. An allergen that the menu does not track is named here as well, and
+    the amounts are on the card."""
+    unknown = [r["message"] for r in result["reasons"] if r["code"] == "UNVERIFIED_ALLERGEN"]
+    return sentences(NOT_YET, how_much(view["items"], result["total"]), *unknown, STILL_WANT)
 
 
 def cart(view: Mapping[str, Any]) -> str:

@@ -24,9 +24,16 @@ from app.agent.approval import (
 )
 from app.agent.cart_steps import edit, kind_of_edit, possible_swaps, shop, take
 from app.agent.chat_step import chat
+from app.agent.diet_said import (
+    also_avoided,
+    diet_said,
+    is_onion_or_garlic,
+    strictest,
+)
 from app.agent.hinglish import in_hinglish
 from app.agent.intent import (
     Action,
+    DietName,
     Edit,
     Line,
     Situation,
@@ -34,6 +41,7 @@ from app.agent.intent import (
     asks_how_long,
     interpret,
     is_adding,
+    names_any_food,
     names_other_city,
 )
 from app.agent.lookup import Option
@@ -74,6 +82,7 @@ async def load(state: Turn, runtime: Run) -> Turn:
             shown=[Line(option.dish_id, option.dish) for option in chat.shown],
             history=state["history"],
             avoid=chat.avoid,
+            diet=chat.stated_diet,
             already_asked=bool(chat.pending and chat.pending.waiting is Waiting.ANSWER),
         ),
         # What was pending or shown counts for this message only.
@@ -154,8 +163,15 @@ async def _decline(runtime: Run, pending: Pending | None) -> Turn:
 
 
 async def read(state: Turn, runtime: Run) -> Turn:
-    intent = await interpret(runtime.context.llm, state["message"], state["situation"])
-    avoid = state["chat"].also_avoiding(intent.avoid)
+    message = state["message"]
+    intent = await interpret(runtime.context.llm, message, state["situation"])
+    said_diet = diet_said(intent, message)
+    diet = strictest(state["chat"].stated_diet, said_diet)
+    if diet == "jain":
+        # The Jain-friendly dishes have neither, so nobody has to check that.
+        left = [word for word in intent.avoid if not is_onion_or_garlic(word)]
+        intent = intent.model_copy(update={"avoid": left})
+    avoid = state["chat"].also_avoiding([*intent.avoid, *also_avoided(message)])
     pending = state["chat"].pending
     new_cart = (
         pending is not None
@@ -164,8 +180,9 @@ async def read(state: Turn, runtime: Run) -> Turn:
     )
     return {
         "intent": intent,
-        "situation": replace(state["situation"], avoid=avoid, may_replace_cart=new_cart),
-        "memory": remember(state, avoid=avoid),
+        "said_diet": said_diet,
+        "situation": replace(state["situation"], avoid=avoid, diet=diet, may_replace_cart=new_cart),
+        "memory": remember(state, avoid=avoid, stated_diet=diet),
         "asks_about_other_city": intent.action in (Action.ORDER, Action.CHAT)
         and names_other_city(state["message"], state["city"]),
     }
@@ -176,6 +193,11 @@ async def decide(state: Turn, runtime: Run) -> Turn:
     pending = chat.pending
     if _spoils_the_cart(state):
         return {"next": "preview"}
+    if diet := _only_a_diet(state):
+        note = texts.DIET_NOTED[diet]
+        if situation.cart:
+            return {"next": "preview", "note": texts.sentences(note, texts.CART_FITS)}
+        return {"next": "respond", "text": texts.sentences(note, texts.SAVE_IT, texts.WHAT_TO_EAT)}
     match intent.action:
         case Action.AGREE:
             if pending and pending.waiting is not Waiting.ANSWER:
@@ -248,14 +270,32 @@ def _spoils_the_cart(state: Turn) -> bool:
     intent, cart = state["intent"], state["situation"].cart
     # With several dishes, an edit that names none does not say which one has to go.
     is_unclear = intent.action is Action.EDIT and not intent.target and len(cart) > 1
-    if not intent.avoid or (intent.action in SAYS_WHAT_TO_DO and not is_unclear):
+    says_a_rule = intent.avoid or state["said_diet"]
+    if not says_a_rule or (intent.action in SAYS_WHAT_TO_DO and not is_unclear):
         return False
     unsafe = [
-        Line(dish_id, name)
-        for dish_id, name, _ in unsafe_dishes(state["cart"], state["situation"].avoid)
+        Line(dish_id, name) for dish_id, name, _ in unsafe_dishes(state["cart"], state["situation"])
     ]
     wants_other = intent.action is Action.ORDER and intent.dish is not None
     return bool(unsafe) and not (wants_other and not matching_lines(intent.dish, unsafe))
+
+
+def _only_a_diet(state: Turn) -> DietName | None:
+    """ "I'm jain today" or "no onion no garlic please" asks for no dish. Whatever a model takes it
+    for, nothing is added to a cart that fits, and nothing in it is swapped."""
+    intent, said = state["intent"], state["said_diet"]
+    wants_food = intent.names_food or intent.restaurant or intent.also or intent.target
+    wants_more = (
+        intent.has_limits or intent.light or intent.cheaper or intent.quantity or intent.avoid
+    )
+    if not said or wants_food or wants_more or intent.edit is Edit.REMOVE:
+        return None
+    # "Something jain" is a wish, with a cart and without one.
+    is_wish = intent.action in (Action.ORDER, Action.EDIT) and names_any_food(state["message"])
+    is_other = intent.action in (Action.TRACK, Action.CANCEL, Action.VIEW_CART)
+    has_cart = bool(state["situation"].cart)
+    starts_an_order = intent.action in (Action.ORDER, Action.EDIT) and not has_cart
+    return None if is_wish or is_other or starts_an_order else said
 
 
 SAYS_WHAT_TO_DO = (Action.EDIT, Action.DECLINE, Action.TRACK, Action.CANCEL)

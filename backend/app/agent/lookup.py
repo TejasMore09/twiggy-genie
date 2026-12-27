@@ -10,6 +10,7 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import Any, Protocol
 
+from app.agent.diet_said import strictest, suits
 from app.agent.intent import VAGUE, Situation, TurnIntent
 from app.domain.guardrails import main_reasons
 from app.domain.menu_search import base_name, words
@@ -27,6 +28,7 @@ MAX_CHOICES = 3
 SWEET = frozenset("brownie chikki custard jamun rasmalai".split())
 HEAVY = frozenset("bhature biryani butter fried fry makhani manchurian mutton puri vada".split())
 MAX_SHORTER_NAMES = 4
+ASKED_IN_CHAT = "You asked for that in this chat, and a new chat starts without it."
 DIET_WORDS = {"veg": "vegetarian", "jain": "Jain", "eggetarian": "free of meat and fish"}
 
 
@@ -57,6 +59,9 @@ class Option:
     distance_km: float | None = None
     # The user's own opinion.
     your_vote: Vote | None = None
+    # A dish that was offered before 27 December has neither of these.
+    jain_friendly: bool = False
+    allergens: list[str] | None = None
 
     def __str__(self) -> str:
         return f"{self.dish} from {self.restaurant} (₹{self.price})"
@@ -144,11 +149,15 @@ class _Lookup:
                     alternatives=_choices(suited(closest, intent), intent),
                     complete=complete,
                 )
-        if intent.diet and not reasons:
-            # The tools know only the saved diet, not one that just this message states.
+        said = strictest(intent.diet, self._situation.diet)
+        if said and not reasons:
+            # The tools know only the saved diet, not one that was stated in the chat.
             any_diet = _without_limits(intent).model_copy(update={"diet": None})
-            if (await self._find(restaurant_id, any_diet))[0]:
-                reasons = [f"None of the matches is {DIET_WORDS[intent.diet]}."]
+            without = _Lookup(self._shop, replace(self._situation, diet=None))
+            if (await without._find(restaurant_id, any_diet))[0]:
+                reasons = [f"None of the matches is {DIET_WORDS[said]}."]
+                if said == self._situation.diet:
+                    reasons.append(ASKED_IN_CHAT)
         # Before the alternatives, whose searches say nothing about the wish itself.
         findings = Findings(
             problem=Problem.BLOCKED if reasons else Problem.MISSING,
@@ -266,7 +275,7 @@ def search_arguments(intent: TurnIntent, situation: Situation) -> dict[str, Any]
     arguments = {
         "query": intent.dish,
         "cuisine": intent.cuisine,
-        "veg_only": intent.diet in ("veg", "jain"),
+        "veg_only": strictest(intent.diet, situation.diet) in ("veg", "jain"),
         "max_price": intent.max_total // (intent.quantity or 1) if intent.max_total else None,
         "max_eta_minutes": intent.max_minutes,
         "min_spice": least or None,
@@ -283,14 +292,12 @@ def search_arguments(intent: TurnIntent, situation: Situation) -> dict[str, Any]
 def fits(dish: Mapping[str, Any], intent: TurnIntent, situation: Situation) -> bool:
     """Can this dish be ordered, and does it respect everything the user said?"""
     avoid, _ = parse_allergens([*intent.avoid, *situation.avoid])
-    kinds = {"veg": ["veg"], "jain": ["veg"], "eggetarian": ["veg", "egg"]}
     eta = dish["eta_minutes"]
     least, most = situation.spice_range
     return (
         dish["orderable"]
         and not set(avoid) & set(dish["allergens"])
-        and (intent.diet is None or dish["veg_type"] in kinds[intent.diet])
-        and (intent.diet != "jain" or dish["jain_friendly"])
+        and suits(dish, strictest(intent.diet, situation.diet))
         and (intent.spice != "spicy" or dish["spice_level"] >= SPICY)
         and (intent.spice != "mild" or dish["spice_level"] <= MILD)
         and least <= dish["spice_level"] <= most
@@ -419,4 +426,6 @@ def option_of(dish: Mapping[str, Any], restaurant: Mapping[str, Any]) -> Option:
         place_rating=restaurant["rating"],
         distance_km=restaurant["distance_km"],
         your_vote=dish["your_vote"],
+        jain_friendly=dish["jain_friendly"],
+        allergens=list(dish["allergens"]),
     )

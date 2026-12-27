@@ -6,10 +6,12 @@ from dataclasses import replace
 from typing import Any
 
 from app.agent import cards, texts
+from app.agent.diet_said import suits
 from app.agent.intent import Action, Edit, Line, Situation, TurnIntent
 from app.agent.llm.client import LlmUnavailableError
 from app.agent.llm.wire import Message, tool_result
 from app.agent.lookup import (
+    DIET_WORDS,
     HOTTEST,
     MILD,
     Option,
@@ -20,11 +22,12 @@ from app.agent.lookup import (
     suited,
     worth_comparing,
 )
-from app.agent.order_steps import allergens_said
+from app.agent.order_steps import allergens_said, unsafe_dishes
 from app.agent.policy import Kind, Rule, consider
 from app.agent.state import ChatState, Pending, Waiting
 from app.agent.toolbox import ADD, MENU, SEARCH, Toolbox, describe_options
 from app.agent.turn import MAX_MODEL_CALLS, Run, Turn, announce, remember
+from app.domain.menu_search import base_name
 from app.services.errors import ServiceError
 
 MAX_OPTIONS_FOR_MODEL = 8
@@ -245,7 +248,11 @@ def kind_of_edit(intent: TurnIntent) -> Edit:
 def _with_reason(name: str, old: Mapping[str, Any], situation: Situation) -> str:
     """ "Dal Makhani, which contains dairy", if that is why it goes."""
     allergens = allergens_said(old, situation.avoid)
-    return f"{name}, which contains {texts.listed(allergens)}" if allergens else name
+    if allergens:
+        return f"{name}, which contains {texts.listed(allergens)}"
+    if situation.diet and not suits(old, situation.diet):
+        return f"{name}, which is not {DIET_WORDS[situation.diet]}"
+    return name
 
 
 def _after_edit(state: Turn, cart: Mapping[str, Any], note: str) -> Turn:
@@ -328,9 +335,11 @@ async def _swap(state: Turn, runtime: Run, target: Line) -> Turn:
         arguments["query"] = query
     menu = await tools.call("get_menu", **arguments)
 
-    def distance(dish: Mapping[str, Any]) -> tuple[bool, int, float]:
+    def distance(dish: Mapping[str, Any]) -> tuple[bool, bool, int, float]:
         price = abs(dish["price"] - old["unit_price"])
-        return dish["veg_type"] != old["veg_type"], price, -dish["rating"]
+        # Somebody who finds a dish too spicy does not want its "(Special)".
+        is_same = bool(asked.spice) and base_name(dish["name"]) == base_name(old["name"])
+        return dish["veg_type"] != old["veg_type"], is_same, price, -dish["rating"]
 
     found = _replacements(menu, cart, old, wish, asked, situation)
     if not found and asked.names_food:
@@ -340,7 +349,7 @@ async def _swap(state: Turn, runtime: Run, target: Line) -> Turn:
         decision = await consider(tools, order, replace(situation, spice_range=spice))
         if decision.kind is not Kind.ACT:
             return {"next": decision.kind.value, "decision": decision, "intent": order}
-    if not found and allergens_said(old, situation.avoid):
+    if not found and any(row[0] == target.dish_id for row in unsafe_dishes(cart, situation)):
         # It cannot stay. The preview says why, and offers to take it out.
         return {"next": "preview", "note": f"{place} has nothing else that fits."}
     if not found:

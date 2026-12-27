@@ -79,7 +79,7 @@ TurnsDep = Annotated[Turns, Depends(_turns)]
 
 
 async def _start(
-    body: ChatRequest, user_id: AnyUser, turns: TurnsDep, limits: LimitsDep
+    body: ChatRequest, request: Request, user_id: AnyUser, turns: TurnsDep, limits: LimitsDep
 ) -> AsyncIterator[Event]:
     """Runs before the reply begins, so a refusal is an ordinary HTTP error."""
     if body.message is None:
@@ -87,6 +87,7 @@ async def _start(
         button = Button(confirmation_id=body.confirmation_id, payment_method=body.payment_method)
         return await turns.start(user_id, button, body.session_id, reply_in=body.reply_in)
     limits.chat_per_user.check(str(user_id))
+    limits.chats_per_day.check(request)
     return await turns.start(
         user_id, body.message, body.session_id, body.gemini_only, body.reply_in
     )

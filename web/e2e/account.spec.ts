@@ -29,6 +29,18 @@ const addresses = (page: Page) => page.getByRole("region", { name: "Addresses" }
 const entry = (page: Page, name: string) =>
   addresses(page).getByRole("listitem").filter({ has: page.getByRole("heading", { name }) });
 
+test("a demo account shows no button that the server would refuse", async ({ page }) => {
+  await open(page, {
+    "GET /api/me": { body: { ...ACCOUNT, is_demo: true } },
+    "GET /api/addresses": { body: [HOUSE, OFFICE] },
+  });
+  await expect(details(page)).toContainText("This is a shared demo account");
+  await expect(entry(page, "Office")).toBeVisible();
+  await expect(page.getByRole("button", { name: /edit|delete|add an address|deliver here/i })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Delete account" })).toHaveCount(0);
+  await expect(button(page, "Sign out")).toBeVisible();
+});
+
 test("change the details", async ({ page }) => {
   const { calls, handlers } = await open(page, {
     "PUT /api/profile": () => {

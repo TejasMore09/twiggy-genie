@@ -75,6 +75,11 @@ _SENTENCES = [
     ("I changed {} to {}.", "Maine {0} ki quantity {1} kar di hai."),
     ("I removed {}.", "Maine {0} hata diya hai."),
     ("I removed {}, which contains {}.", "Maine {0} hata diya hai, kyunki usme {1} hai."),
+    ("I removed {}, which is not {}.", "Maine {0} hata diya hai, kyunki woh {1} nahi hai."),
+    (
+        "I swapped {}, which is not {}, for {}.",
+        "Maine {0} ki jagah {2} kar diya hai, kyunki {0} {1} nahi hai.",
+    ),
     ("I swapped {} for {}.", "Maine {0} ki jagah {1} kar diya hai."),
     (
         "I swapped {}, which contains {}, for {}.",
@@ -136,6 +141,11 @@ _SENTENCES = [
     (
         "It takes about {} min from the moment you order.",
         "Order karne ke baad lagbhag {0} min lagenge.",
+    ),
+    ("That's {} for {}.", "Yeh {0} hai, total {1}."),
+    (
+        "The menu data does not track {}, so no dish can be confirmed free of it.",
+        "Menu mein {0} ki jaankari nahi hai, isliye kisi bhi dish ko isse free nahi kaha ja sakta.",
     ),
     ("That's {}, above the {} you mentioned.", "Total {0} hai, jo aapke bataye {1} se zyada hai."),
     (
@@ -237,6 +247,39 @@ _SENTENCES = [
     ("How about {}?", "{0} chalega?"),
     ("How about {} from {}?", "{1} se {0} chalega?"),
     ("None of the matches is {}.", "Inme se koi {0} nahi hai."),
+    (
+        "You asked for that in this chat, and a new chat starts without it.",
+        "Aapne is chat mein yahi maanga tha. Nayi chat mein yeh rule nahi hoga.",
+    ),
+    # A diet that was stated in the chat.
+    (
+        "I'll leave out meat, fish and seafood in this chat.",
+        "Is chat mein main meat, fish aur seafood nahi dikhaunga.",
+    ),
+    (
+        "I'll only suggest vegetarian dishes in this chat.",
+        "Is chat mein main sirf vegetarian dishes dikhaunga.",
+    ),
+    (
+        "I'll only suggest Jain-friendly dishes in this chat, without onion and garlic.",
+        "Is chat mein main sirf Jain-friendly dishes dikhaunga, bina pyaz aur lehsun ke.",
+    ),
+    (
+        "To save that for later, use your account page.",
+        "Ise hamesha ke liye save karna ho to account page par kijiye.",
+    ),
+    (
+        "I can't change your saved diet, allergies or address here.",
+        "Main yahan aapki saved diet, allergies ya address nahi badal sakta.",
+    ),
+    ("You can do that on your account page.", "Yeh aap apne account page par kar sakte hain."),
+    ("Nothing was changed.", "Kuch bhi badla nahi gaya."),
+    ("Sorry, I have no good answer to that.", "Sorry, iska achha jawab mere paas nahi hai."),
+    (
+        "Name a dish or a cuisine, and I'll find it for you.",
+        "Koi dish ya cuisine bataiye, main dhoondh deta hoon.",
+    ),
+    ("What is in your cart fits that.", "Aapke cart mein jo hai, woh iske hisaab se theek hai."),
     # What is in a dish. The words for the food stay as they are on the menu.
     ("The menu does not list the other ingredients.", "Menu mein baaki ingredients nahi likhe."),
     (
@@ -263,6 +306,20 @@ _REASONS = [
     (
         "Not a Jain-friendly dish, and you are Jain.",
         "Yeh Jain-friendly dish nahi hai, aur aap Jain hain.",
+    ),
+]
+_REASONS += [
+    (
+        "Contains meat, fish or seafood, which you asked me to leave out.",
+        "Isme meat, fish ya seafood hai, jo aapne mana kiya tha.",
+    ),
+    (
+        "Not a vegetarian dish, and you asked for vegetarian food.",
+        "Yeh vegetarian dish nahi hai, aur aapne vegetarian khana maanga tha.",
+    ),
+    (
+        "Not a Jain-friendly dish, and you asked for Jain food.",
+        "Yeh Jain-friendly dish nahi hai, aur aapne Jain khana maanga tha.",
     ),
 ]
 _KINDS = [

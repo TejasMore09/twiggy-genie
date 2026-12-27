@@ -19,6 +19,14 @@ export const ALLERGENS: Record<Allergen, string> = {
   tree_nut: "Tree nuts",
 };
 
+/** Null for a dish from a chat that was saved before cards showed this. */
+export function containsText(allergens: string[] | null | undefined): string | null {
+  if (!allergens) return null;
+  if (allergens.length === 0) return "No listed allergens";
+  const names = allergens.map((name) => (ALLERGENS[name as Allergen] ?? name).toLowerCase());
+  return `Contains ${names.join(", ")}`;
+}
+
 export const VEG_TYPES: Record<VegType, string> = { veg: "Veg", egg: "Egg", nonveg: "Non-veg" };
 
 /** By spice level, 0 to 5. */
